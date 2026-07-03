@@ -6,12 +6,12 @@
 
   const BRIDGE_SOURCE = 'job-collector-bridge';
   const AUTO_HOVER_SELECTOR = '.jobinfo__name-row';
-  const AUTO_HOVER_INTERVAL_MS = 1100;
+  const AUTO_HOVER_INTERVAL_MS = 500;
   const AUTO_HOVER_PAUSE_MS = 2500;
   const AUTO_HOVER_JOBS_CACHE_MS = 2500;
   const AUTO_HOVER_RETRY_MS = 45000;
   const AUTO_SCROLL_STEP_RATIO = 0.82;
-  const AUTO_SCROLL_SETTLE_MS = 1400;
+  const AUTO_SCROLL_SETTLE_MS = 650;
   const AUTO_SCROLL_BOTTOM_THRESHOLD_PX = 24;
   const PAGE_CONTEXT_POLL_MS = 1000;
 
@@ -291,12 +291,12 @@
       reason: reason
     });
 
-    scheduleAutoHover(700);
+    scheduleAutoHover(320);
   }
 
   function resetPageState(reason) {
     autoHoverState.bottomReached = false;
-    autoHoverState.pausedUntil = Date.now() + 600;
+    autoHoverState.pausedUntil = Date.now() + 260;
     autoHoverState.ignorePauseUntil = 0;
     autoHoverState.jobsCache.fetchedAt = 0;
     autoHoverState.attemptedAtByJobId = {};
@@ -325,7 +325,7 @@
     resetPageState(urlChanged ? `${reason}_url` : `${reason}_list`);
 
     if (autoHoverState.enabled) {
-      scheduleAutoHover(700);
+      scheduleAutoHover(320);
     }
   }
 
@@ -519,7 +519,7 @@
     }
 
     autoHoverState.enabled = true;
-    autoHoverState.pausedUntil = Date.now() + 1200;
+    autoHoverState.pausedUntil = Date.now() + 450;
     autoHoverState.ignorePauseUntil = 0;
     autoHoverState.bottomReached = false;
     autoHoverState.currentPageUrl = window.location.href;
@@ -531,7 +531,7 @@
     });
 
     schedulePageWatch();
-    scheduleAutoHover(900);
+    scheduleAutoHover(260);
   }
 
   function stopAutoHover() {
