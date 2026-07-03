@@ -1,0 +1,58 @@
+# Job Collector 文档索引
+
+最后更新：2026-07-03
+
+## 0. 总入口
+
+| 文档 | 说明 | 状态 |
+|------|------|------|
+| [完整 PRD](PRD_Job_Collector_v0.1.md) | 产品完整需求文档 | 已完成 v0.1 初稿 |
+| [README](../README.md) | 项目入口说明 | 已创建 |
+| [AGENTS](../AGENTS.md) | Agent 协作入口 | 已创建 |
+
+## 1. 需求与架构层
+
+| 编号 | 文档 | 说明 | 状态 |
+|------|------|------|------|
+| 101 | [产品需求](100_requirements_architecture/101_product_requirements.md) | 产品目标、范围、非目标、成功标准 | 已创建 |
+| 102 | [用户流程](100_requirements_architecture/102_user_flows.md) | 用户主流程、自动 Hover、导出流程 | 已创建 |
+| 103 | [系统架构](100_requirements_architecture/103_architecture.md) | 模块分层、数据流、边界原则 | 已创建 |
+| 104 | [技术选型](100_requirements_architecture/104_technical_choices.md) | 技术栈、关键取舍、后续迁移 | 已创建 |
+
+## 2. 基础层
+
+| 编号 | 文档 | 说明 | 状态 |
+|------|------|------|------|
+| 201 | [环境配置](200_foundation/201_environment_config.md) | 本地开发环境、命令、配置规则 | 已创建 |
+| 202 | [项目结构](200_foundation/202_project_structure.md) | 目录约定、文件放置规则 | 已创建 |
+| 203 | [数据模型](200_foundation/203_data_model.md) | Job、RawCapture、ParsedRecord 等实体 | 已创建 |
+| 204 | [质量计划](200_foundation/204_quality_plan.md) | 测试、验收、发布前检查 | 已创建 |
+| 205 | [构建发布](200_foundation/205_build_release.md) | 构建、版本、发布产物 | 已创建 |
+| 206 | [日志系统](200_foundation/206_logging_system.md) | 日志接口、模块、事件、敏感信息规则 | 已创建 |
+
+## 3. 功能层
+
+功能文档后续按 `301_功能名.md` 递增创建。
+
+当前功能清单见：
+
+- [901 功能索引](900_project_memory/901_feature_index.md)
+
+## 9. 项目记忆层
+
+| 编号 | 文档 | 说明 | 状态 |
+|------|------|------|------|
+| 901 | [功能索引](900_project_memory/901_feature_index.md) | 功能清单、状态、代码路径 | 已创建 |
+| 902 | [实现索引](900_project_memory/902_implementation_index.md) | 可复用实现记录 | 已创建 |
+| 903 | [抽象索引](900_project_memory/903_abstraction_index.md) | 待抽象/已抽象记录 | 已创建 |
+| 904 | [问题索引](900_project_memory/904_issue_index.md) | Bug、风险、解决记录 | 已创建 |
+| 905 | [AI 开发检查清单](900_project_memory/905_ai_dev_checklist.md) | 每次开发前检查 | 已创建 |
+
+## 更新规则
+
+- 产品边界变化：更新 PRD、101、103。
+- 用户流程变化：更新 102。
+- 数据结构变化：更新 203。
+- 技术选型变化：更新 104、201、205。
+- 新增功能：更新 901，并创建对应 `300_features` 文档。
+- 发现问题：更新 904。

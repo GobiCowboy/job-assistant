@@ -1,0 +1,180 @@
+# 103 系统架构
+
+最后更新：2026-07-03
+
+## 总体架构
+
+```text
+Chrome Extension
+        │
+        ▼
+Capture Layer
+Fetch / XHR 监听
+        │
+        ▼
+RawCapture
+原始响应保存
+        │
+        ▼
+Parser Layer
+平台 Adapter + Parser
+        │
+        ▼
+ParsedRecord
+JobSummary / JobDetail
+        │
+        ▼
+Merge Layer
+platform + platformJobId 合并
+        │
+        ▼
+Storage Layer
+IndexedDB
+        │
+        ▼
+Export Layer
+JSON
+```
+
+## 分层职责
+
+### Extension Shell
+
+职责：
+
+- Manifest 配置。
+- 权限声明。
+- Background / Content Script / Popup 组合。
+- 消息通信。
+
+边界：
+
+- 不放业务解析逻辑。
+- 不直接操作职位字段。
+
+### Capture Layer
+
+职责：
+
+- 监听 `fetch`。
+- 监听 `XMLHttpRequest`。
+- 捕获用户浏览过程中已经返回的 JSON。
+- 生成 RawCapture。
+
+边界：
+
+- 不解析业务字段。
+- 不判断列表或详情。
+- 不主动请求招聘网站接口。
+
+### Parser Layer
+
+职责：
+
+- 判断 RawCapture 是否属于支持平台。
+- 判断响应类型：列表或详情。
+- 将平台字段转换为 JobSummary / JobDetail。
+
+边界：
+
+- 不负责存储。
+- 不负责跨请求合并。
+- 不负责 UI 状态。
+
+### Merge Layer
+
+职责：
+
+- 根据 `platform + platformJobId` 合并 Summary 和 Detail。
+- 避免重复 Job。
+- 维护 `detailCaptured`、`firstCapturedAt`、`lastUpdatedAt`。
+
+硬规则：
+
+- 不用标题、公司、薪资等文本字段判断唯一性。
+- 缺失 `platformJobId` 的记录不得写入 Job 表。
+
+### Storage Layer
+
+职责：
+
+- 使用 IndexedDB 保存 RawCapture、ParsedRecord、Job。
+- 为 `platform + platformJobId` 建唯一索引。
+- 提供读写、更新、清空、统计接口。
+
+边界：
+
+- 不包含平台解析逻辑。
+- 不包含 UI 逻辑。
+
+### Auto Hover Controller
+
+职责：
+
+- 在用户开启后扫描当前可见职位卡片。
+- 跳过已采集详情的职位。
+- 按间隔触发页面内 Hover。
+- 在用户操作页面时暂停。
+
+边界：
+
+- 不自动翻页。
+- 不直接调用详情接口。
+- 不绕过登录、验证码或风控。
+
+### Export Layer
+
+职责：
+
+- 从 Job 表读取数据。
+- 导出 JSON。
+
+边界：
+
+- v0.1 不导出 CSV。
+- v0.1 不导出 RawCapture。
+
+## 消息流
+
+```text
+Content Script 捕获响应
+↓
+发送 RawCapture 到 Background
+↓
+Background 调用 Parser
+↓
+Parser 返回 ParsedRecord
+↓
+Merge Layer 生成或更新 Job
+↓
+Storage Layer 写入 IndexedDB
+↓
+Popup 读取统计和导出数据
+```
+
+## 平台扩展方式
+
+新增平台时，不改核心数据流。
+
+只新增：
+
+- Adapter 配置。
+- Parser。
+- DOM 选择器。
+- 平台字段映射。
+
+示例：
+
+```text
+adapters/
+  zhilian/
+  boss/
+  liepin/
+```
+
+## 风险边界
+
+- 页面 DOM 改版会影响自动 Hover。
+- 平台响应字段变化会影响 Parser。
+- Capture 监听能力受浏览器扩展机制限制。
+- v0.1 必须先验证智联主路径，不提前扩展多平台。

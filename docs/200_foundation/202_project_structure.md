@@ -1,0 +1,91 @@
+# 202 项目结构
+
+最后更新：2026-07-03
+
+## 当前结构
+
+```text
+Employee/
+  AGENTS.md
+  README.md
+  docs/
+    000_document_index.md
+    PRD_Job_Collector_v0.1.md
+    100_requirements_architecture/
+    200_foundation/
+    300_features/
+    900_project_memory/
+```
+
+## 计划中的代码结构
+
+正式初始化代码后建议使用：
+
+```text
+Employee/
+  src/
+    background/
+    content/
+    popup/
+    adapters/
+      zhilian/
+    capture/
+    parser/
+    merge/
+    storage/
+    export/
+    logging/
+    shared/
+      models/
+      types/
+      utils/
+  tests/
+    fixtures/
+    unit/
+    integration/
+  docs/
+  manifest.config.ts
+  package.json
+  tsconfig.json
+```
+
+## 目录职责
+
+| 目录 | 职责 |
+|------|------|
+| `src/background/` | Background service worker、消息编排 |
+| `src/content/` | 页面注入、Fetch/XHR 监听、DOM Hover 控制 |
+| `src/popup/` | 插件弹窗 UI |
+| `src/adapters/` | 平台适配器，例如智联、Boss、猎聘 |
+| `src/capture/` | RawCapture 生成和传输 |
+| `src/parser/` | RawCapture 到 ParsedRecord 的转换 |
+| `src/merge/` | Summary / Detail 到 Job 的合并 |
+| `src/storage/` | IndexedDB 读写、索引、迁移 |
+| `src/export/` | JSON 导出 |
+| `src/logging/` | 统一日志 |
+| `src/shared/` | 公共类型、模型、工具函数 |
+| `tests/fixtures/` | 平台响应样例 |
+| `tests/unit/` | Parser、Merge、Storage 单元测试 |
+| `tests/integration/` | 扩展和页面交互测试 |
+
+## 文件放置规则
+
+- 平台字段映射放在 `src/adapters/<platform>/`。
+- 通用 Job Model 放在 `src/shared/models/`。
+- Parser 不写在 Content Script 里。
+- IndexedDB 逻辑不写在 Popup 里。
+- 自动 Hover DOM 选择器属于 Adapter，不写死在通用控制器里。
+
+## 禁止事项
+
+- 禁止把 Capture、Parser、Merge、Storage 混在一个文件。
+- 禁止用页面文本字段做 Job 唯一性判断。
+- 禁止在业务模块中直接散落 `console.log`。
+- 禁止把后续 AI、CRM、云同步提前塞进 v0.1 代码结构。
+
+## 文档结构规则
+
+- 产品和架构文档放在 `docs/100_requirements_architecture/`。
+- 基础配置和数据模型放在 `docs/200_foundation/`。
+- 功能设计放在 `docs/300_features/`。
+- 功能索引、问题索引、抽象索引放在 `docs/900_project_memory/`。

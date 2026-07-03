@@ -1,0 +1,184 @@
+# 203 数据模型
+
+最后更新：2026-07-03
+
+## 设计原则
+
+- Job 是最终业务数据。
+- RawCapture 是原始响应，便于回溯和重跑 Parser。
+- ParsedRecord 是中间结果，便于调试和合并。
+- Job 唯一性必须来自 `platform + platformJobId`。
+- 缺失 `platformJobId` 的数据不得写入 Job 表。
+
+## Job
+
+最终统一职位模型。
+
+```ts
+interface Job {
+  id: string
+  platform: string
+  platformJobId: string
+  title: string
+  company: string
+  salary: string
+  city: string
+  district: string
+  education: string
+  experience: string
+  skills: string[]
+  description: string
+  welfare: string[]
+  publishTime: string
+  url: string
+  detailCaptured: boolean
+  firstCapturedAt: string
+  lastUpdatedAt: string
+  rawSummaryId?: string
+  rawDetailId?: string
+}
+```
+
+### Job 唯一键
+
+```text
+platform + platformJobId
+```
+
+智联招聘：
+
+```text
+platform = zhilian
+platformJobId = positionNumber
+```
+
+`id` 建议由唯一键派生：
+
+```text
+zhilian:<positionNumber>
+```
+
+## RawCapture
+
+原始响应记录。
+
+```ts
+interface RawCapture {
+  id: string
+  platform: string
+  url: string
+  method: string
+  responseType: string
+  responseBody: unknown
+  capturedAt: string
+  source: 'fetch' | 'xhr'
+}
+```
+
+用途：
+
+- 保留原始 JSON。
+- Parser 出错时可回放。
+- 平台字段变化时可排查。
+
+## ParsedRecord
+
+Parser 输出的中间记录。
+
+```ts
+type ParsedRecordType = 'job_summary' | 'job_detail'
+
+interface ParsedRecord {
+  id: string
+  platform: string
+  platformJobId: string
+  type: ParsedRecordType
+  rawCaptureId: string
+  parsedAt: string
+  payload: JobSummary | JobDetail
+}
+```
+
+## JobSummary
+
+列表页职位摘要。
+
+```ts
+interface JobSummary {
+  platform: string
+  platformJobId: string
+  title: string
+  company: string
+  salary: string
+  city: string
+  district: string
+  education: string
+  experience: string
+  welfare: string[]
+  publishTime: string
+  url: string
+}
+```
+
+## JobDetail
+
+详情页职位信息。
+
+```ts
+interface JobDetail {
+  platform: string
+  platformJobId: string
+  description: string
+  skills: string[]
+  welfare: string[]
+  url: string
+}
+```
+
+## AutoHoverState
+
+自动 Hover 运行状态。
+
+```ts
+interface AutoHoverState {
+  enabled: boolean
+  running: boolean
+  total: number
+  completed: number
+  skipped: number
+  failed: number
+  startedAt?: string
+  stoppedAt?: string
+  stopReason?: string
+}
+```
+
+## IndexedDB 建议表
+
+| 表 | 主键 | 索引 |
+|----|------|------|
+| `rawCaptures` | `id` | `platform`, `capturedAt`, `source` |
+| `parsedRecords` | `id` | `platform`, `platformJobId`, `type`, `rawCaptureId` |
+| `jobs` | `id` | unique `platform + platformJobId`, `platform`, `detailCaptured`, `lastUpdatedAt` |
+| `settings` | `key` | 无 |
+
+## 生命周期
+
+```text
+RawCapture
+↓
+ParsedRecord
+↓
+Job
+↓
+Export JSON
+```
+
+## 数据异常处理
+
+| 异常 | 处理 |
+|------|------|
+| 缺失 `platformJobId` | 不写入 Job，保留 RawCapture |
+| Parser 无法识别 | 不生成 ParsedRecord |
+| Summary 和 Detail 字段冲突 | 优先保留 Detail，更新 `lastUpdatedAt` |
+| 重复 Job | 更新已有记录，不创建新记录 |
