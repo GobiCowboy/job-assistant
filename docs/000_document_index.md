@@ -17,7 +17,7 @@
 | 101 | [产品需求](100_requirements_architecture/101_product_requirements.md) | 产品目标、范围、非目标、成功标准 | 已创建 |
 | 102 | [用户流程](100_requirements_architecture/102_user_flows.md) | 用户主流程、自动 Hover、导出流程 | 已创建 |
 | 103 | [系统架构](100_requirements_architecture/103_architecture.md) | 模块分层、数据流、边界原则 | 已创建 |
-| 104 | [技术选型](100_requirements_architecture/104_technical_choices.md) | 技术栈、关键取舍、后续迁移 | 已创建 |
+| 104 | [技术选型](100_requirements_architecture/104_technical_choices.md) | 技术栈、关键取舍、后续迁移 | 已更新为当前工程选择 |
 
 ## 2. 基础层
 
@@ -32,7 +32,11 @@
 
 ## 3. 功能层
 
-功能文档后续按 `301_功能名.md` 递增创建。
+当前已有功能文档：
+
+- [308 Logging](300_features/308_logging.md)
+
+后续按 `301_功能名.md` 递增创建。
 
 当前功能清单见：
 

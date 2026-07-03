@@ -4,7 +4,12 @@
 
 ## 当前状态
 
-当前尚未初始化代码工程，因此构建命令待后续补齐。
+当前已完成基础构建链路：
+
+- `npm run typecheck` 通过。
+- `npm run test` 通过。
+- `npm run build` 通过。
+- `dist/manifest.json`、`dist/background.js`、`dist/content.js`、`dist/popup.html` 已产出。
 
 ## 计划构建产物
 
@@ -22,12 +27,16 @@ dist/
 - popup 页面
 - 相关静态资源
 
-## 计划命令
-
-代码初始化后补齐：
+## 当前命令
 
 ```bash
 npm run build
+```
+
+类型检查命令：
+
+```bash
+npm run typecheck
 ```
 
 测试命令：
@@ -65,7 +74,7 @@ v0.1 只做本地开发者模式加载。
 
 ## 发布检查
 
-- [ ] 构建成功。
+- [x] 构建成功。
 - [ ] `dist/` 可被 Chrome 加载。
 - [ ] 智联列表采集成功。
 - [ ] 自动 Hover 可停止。

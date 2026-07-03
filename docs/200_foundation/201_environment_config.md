@@ -4,7 +4,12 @@
 
 ## 当前状态
 
-当前项目处于文档搭建阶段，尚未初始化前端工程和依赖。
+当前项目已完成基础工程初始化：
+
+- `package.json` 已创建。
+- 本地依赖已安装。
+- `vite build` 已可产出 `dist/`。
+- `vitest` 已可执行单元测试。
 
 ## 目标运行环境
 
@@ -12,16 +17,15 @@
 |----|------|
 | 操作系统 | macOS |
 | 浏览器 | Chrome |
-| Node.js | 待项目初始化时锁定 |
-| 包管理器 | npm / pnpm，待初始化时确认 |
+| Node.js | `v26.0.0` |
+| 包管理器 | `npm 11.12.1` |
 | 扩展平台 | Chrome Extension Manifest V3 |
 
-## 计划中的本地命令
-
-正式初始化代码后补齐：
+## 当前本地命令
 
 ```bash
 npm install
+npm run typecheck
 npm run dev
 npm run build
 npm test
@@ -42,7 +46,7 @@ v0.1 不需要 API Key。
 
 ## Chrome 扩展加载方式
 
-计划流程：
+当前流程：
 
 ```text
 构建扩展

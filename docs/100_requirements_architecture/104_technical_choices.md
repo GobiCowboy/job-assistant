@@ -6,15 +6,15 @@
 
 | 模块 | 选择 | 原因 | 状态 |
 |------|------|------|------|
-| 扩展形态 | Chrome Extension Manifest V3 | 第一阶段贴近用户浏览场景 | 初步锁定 |
-| 语言 | TypeScript | 类型约束 Parser、Job Model 和消息通信 | 初步锁定 |
-| 构建 | Vite 或 tsup | 轻量，适合扩展脚本打包 | 待最终确认 |
-| 存储 | IndexedDB | 适合本地大量 JSON，浏览器原生可用 | 初步锁定 |
+| 扩展形态 | Chrome Extension Manifest V3 | 第一阶段贴近用户浏览场景 | 已落地 |
+| 语言 | TypeScript | 类型约束 Parser、Job Model 和消息通信 | 已落地 |
+| 构建 | Vite 多入口构建 | 同时产出 popup、background、content 和 public 资源 | 已落地 |
+| 存储 | IndexedDB | 适合本地大量 JSON，浏览器原生可用 | 方案锁定，待实现 |
 | IndexedDB 封装 | Dexie 或原生封装 | 简化索引、事务、迁移 | 待最终确认 |
-| UI | 原生 HTML/CSS 或 React | Popup 很简单，优先控制复杂度 | 待最终确认 |
-| 测试 | Vitest | 适合 TypeScript 单元测试 | 初步锁定 |
+| UI | 原生 HTML/CSS/TypeScript | Popup 很简单，优先控制复杂度 | 已落地 |
+| 测试 | Vitest | 适合 TypeScript 单元测试 | 已落地 |
 | E2E | Playwright | 后续验证扩展 UI 和页面交互 | 待最终确认 |
-| 导出 | Blob + download API | 浏览器内直接导出 JSON | 初步锁定 |
+| 导出 | Blob + download API | 浏览器内直接导出 JSON | 方案锁定，待实现 |
 
 ## 关键取舍
 
@@ -53,14 +53,22 @@ CSV、Excel、Notion 都依赖字段稳定后再做。
 - SQLite。
 - 自动化爬虫框架。
 
+## 当前工程已确认
+
+| 项目 | 当前选择 |
+|------|----------|
+| 构建工具 | Vite |
+| Popup UI | 原生 HTML/CSS/TypeScript |
+| 测试工具 | Vitest |
+| Manifest | MV3 |
+| 自动 Hover DOM 定位 | 放入 Adapter |
+
 ## 待确认问题
 
 | 问题 | 候选方案 | 当前倾向 |
 |------|----------|----------|
-| UI 是否使用 React | React / 原生 HTML | Popup 简单时优先原生或轻量 React |
-| IndexedDB 是否使用 Dexie | Dexie / 原生封装 | 如果索引和迁移复杂，使用 Dexie |
-| 构建工具 | Vite / tsup | 如果有 Popup UI，优先 Vite |
-| 自动 Hover DOM 定位 | 平台 Adapter 内配置 / Content Script 写死 | 放入 Adapter |
+| IndexedDB 是否使用 Dexie | Dexie / 原生封装 | 先保留选择权，Storage 开发前再定 |
+| E2E 是否引入 Playwright | Playwright / 手动验收优先 | Capture 和 Popup 稳定后再引入 |
 
 ## 版本迁移预留
 

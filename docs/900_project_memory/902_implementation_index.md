@@ -4,11 +4,10 @@
 
 记录项目中已经出现、后续可以复用的实现。
 
-当前尚未开始编码，暂无实现记录。
-
 | 编号 | 名称 | 类型 | 位置 | 状态 | 说明 |
 |------|------|------|------|------|------|
-| - | - | - | - | - | - |
+| IMP-001 | Extension Shell | 基础设施 | `public/manifest.json`, `src/background/`, `src/content/`, `src/popup/`, `vite.config.ts` | 已落地 | MV3 + Vite 多入口扩展骨架 |
+| IMP-002 | Logger | 公共服务 | `src/logging/` | 已落地 | 统一日志接口和敏感字段脱敏 |
 
 ## 记录规则
 

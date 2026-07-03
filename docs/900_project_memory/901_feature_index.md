@@ -11,9 +11,9 @@
 | 303 | Merge Layer | 计划中 | 待创建 | `src/merge/` | `platform + platformJobId` 合并 |
 | 304 | Storage Layer | 计划中 | 待创建 | `src/storage/` | IndexedDB 和唯一索引 |
 | 305 | Auto Hover | 计划中 | 待创建 | `src/content/`, `src/adapters/zhilian/` | 可配置，默认关闭 |
-| 306 | Popup UI | 计划中 | 待创建 | `src/popup/` | 状态、导出、清空、自动 Hover 开关 |
+| 306 | Popup UI | 开发中 | 待创建 | `src/popup/` | 已有运行骨架，功能未完成 |
 | 307 | JSON Export | 计划中 | 待创建 | `src/export/` | 导出 Job 数组 |
-| 308 | Logging | 计划中 | 待创建 | `src/logging/` | 统一日志模块 |
+| 308 | Logging | 已验收 | [308_logging.md](../300_features/308_logging.md) | `src/logging/` | 统一日志模块 |
 
 ## v0.1 非功能要求
 

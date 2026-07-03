@@ -8,6 +8,13 @@
 Employee/
   AGENTS.md
   README.md
+  package.json
+  package-lock.json
+  tsconfig.json
+  vite.config.ts
+  popup.html
+  public/
+    manifest.json
   docs/
     000_document_index.md
     PRD_Job_Collector_v0.1.md
@@ -15,11 +22,29 @@ Employee/
     200_foundation/
     300_features/
     900_project_memory/
+  src/
+    adapters/
+      zhilian/
+    background/
+    capture/
+    content/
+    export/
+    logging/
+    merge/
+    popup/
+    parser/
+    shared/
+      models/
+      types/
+      utils/
+    storage/
+  tests/
+    unit/
 ```
 
-## 计划中的代码结构
+## 当前代码结构
 
-正式初始化代码后建议使用：
+当前已采用：
 
 ```text
 Employee/
@@ -39,14 +64,14 @@ Employee/
       models/
       types/
       utils/
+  public/
+    manifest.json
   tests/
-    fixtures/
     unit/
-    integration/
   docs/
-  manifest.config.ts
   package.json
   tsconfig.json
+  vite.config.ts
 ```
 
 ## 目录职责
@@ -67,6 +92,11 @@ Employee/
 | `tests/fixtures/` | 平台响应样例 |
 | `tests/unit/` | Parser、Merge、Storage 单元测试 |
 | `tests/integration/` | 扩展和页面交互测试 |
+
+当前已落地但尚未补全的目录：
+
+- `tests/fixtures/`
+- `tests/integration/`
 
 ## 文件放置规则
 

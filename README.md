@@ -7,7 +7,7 @@ Job Collector 是一个职位数据采集器。它在用户正常浏览招聘网
 ## 当前阶段
 
 - 产品版本：v0.1
-- 当前状态：项目文档搭建中
+- 当前状态：扩展工程骨架已初始化
 - 第一版平台：智联招聘
 - 第一版目标：采集职位列表和详情，合并为统一 Job Model，本地保存并导出 JSON
 
@@ -30,13 +30,26 @@ Job Collector 是一个职位数据采集器。它在用户正常浏览招聘网
 - [数据模型](docs/200_foundation/203_data_model.md)
 - [质量计划](docs/200_foundation/204_quality_plan.md)
 
-## 计划中的技术形态
+## 当前技术形态
 
 - Chrome Extension Manifest V3
 - TypeScript
+- Vite 多入口构建
+- 原生 Popup UI
 - IndexedDB
 - JSON Export
 - Adapter + Parser 架构
+
+## 本地命令
+
+```bash
+npm install
+npm run typecheck
+npm run test
+npm run build
+```
+
+构建完成后，Chrome 可直接加载 `dist/` 目录。
 
 ## 开发提醒
 

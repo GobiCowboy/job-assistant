@@ -4,7 +4,19 @@
 
 ## 当前状态
 
-代码尚未初始化，日志模块待实现。
+统一 logger 已实现，位置：
+
+```text
+src/logging/
+```
+
+当前已完成：
+
+- `createLogger()` 工厂。
+- `debug / info / warn / error` 四级接口。
+- 敏感字段脱敏。
+- Background / Content / Popup 已接入。
+- 单元测试已覆盖脱敏逻辑。
 
 ## 目标
 
@@ -88,9 +100,7 @@ interface Logger {
 - 错误类型
 - 统计数量
 
-## 后续实现位置
-
-计划位置：
+## 当前实现位置
 
 ```text
 src/logging/
