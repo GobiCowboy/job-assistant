@@ -12,9 +12,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         popup: resolve(ROOT_DIR, 'popup.html'),
-        background: resolve(ROOT_DIR, 'src/background/index.ts'),
-        content: resolve(ROOT_DIR, 'src/content/index.ts'),
-        'page-bridge': resolve(ROOT_DIR, 'src/content/page-bridge.ts')
+        background: resolve(ROOT_DIR, 'src/background/index.ts')
       },
       output: {
         entryFileNames: '[name].js',
