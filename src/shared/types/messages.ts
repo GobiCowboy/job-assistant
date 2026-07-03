@@ -1,4 +1,4 @@
-import type { ObservedCapture, RuntimeStats } from '../models/job';
+import type { CaptureDebugState, ObservedCapture, RuntimeStats } from '../models/job';
 
 export const MESSAGE_TYPE = {
   PING: 'ping',
@@ -30,6 +30,7 @@ export interface RuntimeStateResponse {
   ok: true;
   autoHoverEnabled: boolean;
   stats: RuntimeStats;
+  debug: CaptureDebugState;
 }
 
 export interface CaptureObservedResponse {

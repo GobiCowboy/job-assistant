@@ -7,6 +7,7 @@ import { parseRawCapture } from '../parser';
 import { createPlatformRawCapture } from '../capture';
 import { PLATFORM } from '../shared/utils/jobs';
 import { matchesZhilianUrl } from '../adapters/zhilian';
+import type { CaptureDebugState } from '../shared/models/job';
 
 const logger = createLogger();
 const storage = createRuntimeStorage();
@@ -17,16 +18,43 @@ const DEFAULT_STATS: RuntimeStats = {
   missingDetails: 0
 };
 
+const DEFAULT_DEBUG_STATE: CaptureDebugState = {
+  observedCaptureCount: 0,
+  parsedRecordCount: 0,
+  lastObservedUrl: '',
+  lastObservedSource: '',
+  lastError: ''
+};
+
 async function getAutoHoverEnabled(): Promise<boolean> {
   const result = await chrome.storage.local.get('autoHoverEnabled');
   return result.autoHoverEnabled === true;
+}
+
+async function getDebugState(): Promise<CaptureDebugState> {
+  const result = await chrome.storage.local.get('captureDebugState');
+  return {
+    ...DEFAULT_DEBUG_STATE,
+    ...(result.captureDebugState as Partial<CaptureDebugState> | undefined)
+  };
+}
+
+async function updateDebugState(patch: Partial<CaptureDebugState>): Promise<void> {
+  const currentState = await getDebugState();
+  await chrome.storage.local.set({
+    captureDebugState: {
+      ...currentState,
+      ...patch
+    }
+  });
 }
 
 async function getRuntimeState(): Promise<RuntimeResponse> {
   return {
     ok: true,
     autoHoverEnabled: await getAutoHoverEnabled(),
-    stats: await storage.getRuntimeStats()
+    stats: await storage.getRuntimeStats(),
+    debug: await getDebugState()
   };
 }
 
@@ -34,6 +62,14 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
   if (!matchesZhilianUrl(message.payload.url)) {
     return;
   }
+
+  const debugState = await getDebugState();
+  await updateDebugState({
+    observedCaptureCount: debugState.observedCaptureCount + 1,
+    lastObservedUrl: message.payload.url,
+    lastObservedSource: message.payload.source,
+    lastError: ''
+  });
 
   const rawCapture = createPlatformRawCapture(PLATFORM.ZHILIAN, message.payload);
   await storage.saveRawCapture(rawCapture);
@@ -58,6 +94,9 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
 
   await storage.saveParsedRecords(parsedRecords);
   await storage.upsertJobs(parsedRecords);
+  await updateDebugState({
+    parsedRecordCount: debugState.parsedRecordCount + parsedRecords.length
+  });
 
   for (const record of parsedRecords) {
     logger.info({
@@ -117,7 +156,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
       sendResponse({
         ok: true,
         autoHoverEnabled: false,
-        stats: DEFAULT_STATS
+        stats: DEFAULT_STATS,
+        debug: {
+          ...DEFAULT_DEBUG_STATE,
+          lastError: getSafeErrorMessage(error)
+        }
       } satisfies RuntimeResponse);
     }
   })();
@@ -133,5 +176,8 @@ void storage.initialize().catch((error) => {
     meta: {
       error: getSafeErrorMessage(error)
     }
+  });
+  void updateDebugState({
+    lastError: getSafeErrorMessage(error)
   });
 });

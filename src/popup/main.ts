@@ -24,6 +24,29 @@ function renderStats(totalJobs: number, detailJobs: number, missingDetails: numb
   `;
 }
 
+function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: unknown }>): string {
+  return `
+    <section class="panel">
+      <div class="row">
+        <h2 class="panel-title">调试状态</h2>
+        <span class="badge">${state.debug.lastObservedSource || '未观测'}</span>
+      </div>
+      <div class="stack">
+        <div class="row">
+          <span class="footer">已观测响应</span>
+          <strong>${state.debug.observedCaptureCount}</strong>
+        </div>
+        <div class="row">
+          <span class="footer">已解析记录</span>
+          <strong>${state.debug.parsedRecordCount}</strong>
+        </div>
+        <p class="footer">${state.debug.lastObservedUrl || '最近还没有捕获到目标接口。'}</p>
+        ${state.debug.lastError ? `<p class="footer">错误：${state.debug.lastError}</p>` : ''}
+      </div>
+    </section>
+  `;
+}
+
 function renderApp(state: RuntimeResponse): string {
   if (state.ok && 'stats' in state) {
     const { totalJobs, detailJobs, missingDetails } = state.stats;
@@ -43,6 +66,8 @@ function renderApp(state: RuntimeResponse): string {
           </div>
           ${renderStats(totalJobs, detailJobs, missingDetails)}
         </section>
+
+        ${renderDebugSection(state)}
 
         <section class="panel stack">
           <button class="button button-primary" id="refresh-state" type="button">刷新状态</button>

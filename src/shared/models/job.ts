@@ -109,3 +109,11 @@ export interface RuntimeStats {
   detailJobs: number;
   missingDetails: number;
 }
+
+export interface CaptureDebugState {
+  observedCaptureCount: number;
+  parsedRecordCount: number;
+  lastObservedUrl: string;
+  lastObservedSource: 'fetch' | 'xhr' | '';
+  lastError: string;
+}
