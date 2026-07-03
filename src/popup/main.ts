@@ -1,205 +1,42 @@
 import './styles.css';
 import { createLogger } from '../logging';
 import { exportJobsAsCsv, exportJobsAsJson } from '../export';
-import type { Job } from '../shared/models/job';
+import type { AiSettings, CandidateProfile, CandidateProfileDraft, Job, JobAnalysis } from '../shared/models/job';
 import { MESSAGE_TYPE, type RuntimeResponse } from '../shared/types/messages';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
+import {
+  buildExportFilename,
+  escapeHtml,
+  normalizeRemotePreference,
+  splitLines,
+  syncSelectionState
+} from './helpers';
+import { renderApp, type JobsPayload, type RuntimeStatePayload } from './render';
+import { uiState, type PopupTab } from './state';
 
 const logger = createLogger();
-const JOB_PREVIEW_LIMIT = 12;
 
-function simplifyObservedUrl(url: string): string {
-  try {
-    const parsed = new URL(url);
-    const number = parsed.searchParams.get('number');
-
-    if (number) {
-      return `${parsed.pathname} · ${number}`;
-    }
-
-    return parsed.pathname;
-  } catch {
-    return url;
-  }
-}
-
-function renderStats(totalJobs: number, detailJobs: number, missingDetails: number): string {
-  return `
-    <div class="metrics">
-      <div class="metric">
-        <span class="metric-label">已保存职位</span>
-        <span class="metric-value">${totalJobs}</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">详情完整</span>
-        <span class="metric-value">${detailJobs}</span>
-      </div>
-      <div class="metric">
-        <span class="metric-label">待补详情</span>
-        <span class="metric-value">${missingDetails}</span>
-      </div>
-    </div>
-  `;
-}
-
-function renderJobs(jobs: Job[]): string {
-  if (jobs.length === 0) {
-    return `
-      <section class="panel stack">
-        <div class="row">
-          <h2 class="panel-title">职位预览</h2>
-          <span class="badge">0 条</span>
-        </div>
-        <p class="footer">当前还没有职位入库。先在智联列表页正常浏览，或触发详情采集。</p>
-      </section>
-    `;
-  }
-
-  const previewJobs = jobs.slice(0, JOB_PREVIEW_LIMIT);
-
-  return `
-    <section class="panel stack">
-      <div class="row">
-        <h2 class="panel-title">职位预览</h2>
-        <span class="badge">最近 ${previewJobs.length} / 共 ${jobs.length}</span>
-      </div>
-      <div class="job-list">
-        ${previewJobs
-          .map(
-            (job) => `
-              <article class="job-item">
-                <div class="row row-start">
-                  <div class="job-main">
-                    <h3 class="job-title">${job.title || '未命名职位'}</h3>
-                    <p class="job-company">${job.company || '未知公司'}</p>
-                  </div>
-                  <span class="mini-badge">${job.detailCaptured ? '详情完整' : '待补详情'}</span>
-                </div>
-                <p class="job-meta">${[job.city, job.district, job.salary].filter(Boolean).join(' · ') || '字段待补充'}</p>
-                <p class="job-meta">${[job.experience, job.education].filter(Boolean).join(' · ') || '经验/学历待补充'}</p>
-                ${
-                  job.url
-                    ? `<a class="job-link" href="${job.url}" target="_blank" rel="noreferrer">打开职位</a>`
-                    : ''
-                }
-              </article>
-            `
-          )
-          .join('')}
-      </div>
-    </section>
-  `;
-}
-
-function renderAutoDetailSection(autoHoverEnabled: boolean): string {
-  return `
-    <section class="panel stack">
-      <div class="row">
-        <h2 class="panel-title">详情补全</h2>
-        <span class="badge">${autoHoverEnabled ? '运行中' : '未开启'}</span>
-      </div>
-      <p class="footer">开启后会记住当前状态。刷新、翻页或列表变化后，会自动继续补全；滚到当前页底部时暂停等待。</p>
-      <button class="button ${autoHoverEnabled ? 'button-secondary' : 'button-primary'}" id="toggle-auto-enrich" type="button">
-        ${autoHoverEnabled ? '停止自动补全' : '自动补全当前页面'}
-      </button>
-    </section>
-  `;
-}
-
-function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: unknown }>): string {
-  const recentObservedUrls = state.debug.recentObservedUrls.length
-    ? `
-        <div class="stack debug-list">
-          ${state.debug.recentObservedUrls
-            .map((url) => `<p class="debug-item" title="${url}">${simplifyObservedUrl(url)}</p>`)
-            .join('')}
-        </div>
-      `
-    : '<p class="footer">最近还没有累计到观测历史。</p>';
-
-  return `
-    <details class="panel debug-panel">
-      <summary class="debug-summary">
-        <span class="panel-title debug-title">调试信息</span>
-        <span class="badge">${state.debug.lastObservedSource || '未观测'}</span>
-      </summary>
-      <div class="stack debug-content">
-        <div class="row">
-          <span class="footer">已观测 API</span>
-          <strong>${state.debug.observedCaptureCount}</strong>
-        </div>
-        <div class="row">
-          <span class="footer">已解析职位记录</span>
-          <strong>${state.debug.parsedRecordCount}</strong>
-        </div>
-        <p class="footer">最近命中：${state.debug.lastObservedUrl ? simplifyObservedUrl(state.debug.lastObservedUrl) : '还没有捕获到目标接口。'}</p>
-        ${recentObservedUrls}
-        ${state.debug.lastError ? `<p class="footer">错误：${state.debug.lastError}</p>` : ''}
-      </div>
-    </details>
-  `;
-}
-
-function renderApp(state: RuntimeResponse): string {
-  if (state.ok && 'stats' in state) {
-    const { totalJobs, detailJobs, missingDetails } = state.stats;
-
-    return `
-      <div class="shell">
-        <section class="panel header-panel">
-          <div class="row row-start">
-            <div class="header-copy">
-              <p class="eyebrow">职位采集器</p>
-              <h1 class="title">本地职位库</h1>
-              <p class="subtitle">浏览职位时，已抓到的数据会自动保存在这里。</p>
-            </div>
-            <span class="status-pill">${state.autoHoverEnabled ? '自动补全详情：已开启' : '自动补全详情：未开启'}</span>
-          </div>
-        </section>
-
-        <section class="panel">
-          <h2 class="panel-title">采集状态</h2>
-          ${renderStats(totalJobs, detailJobs, missingDetails)}
-          <p class="footer">重复职位会自动合并，不会重复保存。</p>
-        </section>
-      </div>
-    `;
-  }
-
-  return `
-    <div class="shell">
-      <section class="panel">
-        <h1 class="title">Job Collector</h1>
-        <p class="subtitle">无法读取运行状态。</p>
-      </section>
-    </div>
-  `;
-}
-
-async function sendRuntimeMessage(message: { type: string }): Promise<RuntimeResponse> {
+async function sendRuntimeMessage(message: Record<string, unknown>): Promise<RuntimeResponse> {
   return new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage(
-      message,
-      (response: RuntimeResponse | undefined) => {
-        const runtimeError = chrome.runtime.lastError;
+    chrome.runtime.sendMessage(message, (response: RuntimeResponse | undefined) => {
+      const runtimeError = chrome.runtime.lastError;
 
-        if (runtimeError) {
-          reject(new Error(runtimeError.message));
-          return;
-        }
-
-        if (!response) {
-          reject(new Error('Background returned empty response.'));
-          return;
-        }
-
-        resolve(response);
+      if (runtimeError) {
+        reject(new Error(runtimeError.message));
+        return;
       }
-    );
+
+      if (!response) {
+        reject(new Error('Background returned empty response.'));
+        return;
+      }
+
+      resolve(response);
+    });
   });
 }
 
-async function fetchRuntimeState(): Promise<Extract<RuntimeResponse, { ok: true; stats: unknown }>> {
+async function fetchRuntimeState(): Promise<RuntimeStatePayload> {
   const response = await sendRuntimeMessage({
     type: MESSAGE_TYPE.GET_RUNTIME_STATE
   });
@@ -211,7 +48,7 @@ async function fetchRuntimeState(): Promise<Extract<RuntimeResponse, { ok: true;
   return response;
 }
 
-async function fetchJobs(): Promise<Job[]> {
+async function fetchJobs(): Promise<JobsPayload> {
   const response = await sendRuntimeMessage({
     type: MESSAGE_TYPE.GET_JOBS
   });
@@ -220,7 +57,96 @@ async function fetchJobs(): Promise<Job[]> {
     throw new Error('Background returned unexpected jobs payload.');
   }
 
-  return response.jobs;
+  return response;
+}
+
+async function fetchCandidateProfile(): Promise<CandidateProfile | null> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.GET_CANDIDATE_PROFILE
+  });
+
+  if (!('profile' in response)) {
+    throw new Error('Background returned unexpected profile payload.');
+  }
+
+  return response.profile;
+}
+
+async function fetchAiSettings(): Promise<AiSettings> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.GET_AI_SETTINGS
+  });
+
+  if (!('settings' in response)) {
+    throw new Error('Background returned unexpected AI settings payload.');
+  }
+
+  return response.settings;
+}
+
+async function saveCandidateProfile(profile: CandidateProfileDraft): Promise<void> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.SAVE_CANDIDATE_PROFILE,
+    profile
+  });
+
+  if (!('profile' in response)) {
+    throw new Error('Background did not confirm candidate profile save.');
+  }
+}
+
+async function saveAiSettings(settings: AiSettings): Promise<void> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.SAVE_AI_SETTINGS,
+    settings
+  });
+
+  if (!('settings' in response)) {
+    throw new Error('Background did not confirm AI settings save.');
+  }
+}
+
+async function enhanceCandidateProfile(text: string): Promise<void> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.ENHANCE_CANDIDATE_PROFILE,
+    text
+  });
+
+  if (!('profileDraft' in response)) {
+    throw new Error('Background did not return profile enhancement result.');
+  }
+}
+
+async function analyzeJob(jobId: string): Promise<void> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.ANALYZE_JOB,
+    jobId
+  });
+
+  if (!('analysis' in response)) {
+    throw new Error('Background did not return analysis payload.');
+  }
+}
+
+async function analyzeJobs(jobIds: string[]): Promise<void> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.ANALYZE_JOBS,
+    jobIds
+  });
+
+  if (!('run' in response)) {
+    throw new Error('Background did not return selected analysis run payload.');
+  }
+}
+
+async function analyzeUnanalyzedJobs(): Promise<void> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.ANALYZE_UNANALYZED_JOBS
+  });
+
+  if (!('run' in response)) {
+    throw new Error('Background did not return analysis run payload.');
+  }
 }
 
 async function setAutoHoverEnabled(enabled: boolean): Promise<void> {
@@ -249,11 +175,6 @@ function downloadTextFile(filename: string, contents: string, mimeType: string):
   setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }
 
-function buildExportFilename(extension: 'json' | 'csv'): string {
-  const timestamp = new Date().toISOString().replaceAll(':', '-');
-  return `job-collector-${timestamp}.${extension}`;
-}
-
 async function mount(): Promise<void> {
   const app = document.querySelector<HTMLDivElement>('#app');
 
@@ -262,66 +183,20 @@ async function mount(): Promise<void> {
   }
 
   try {
-    const [state, jobs] = await Promise.all([fetchRuntimeState(), fetchJobs()]);
-    app.innerHTML = `
-      ${renderApp(state)}
-      ${renderAutoDetailSection(state.autoHoverEnabled)}
-      ${renderJobs(jobs)}
-      <section class="panel stack">
-        <div class="row">
-          <h2 class="panel-title">数据操作</h2>
-          <span class="badge">本地文件</span>
-        </div>
-        <div class="button-row">
-          <button class="button button-primary" id="export-json" type="button">导出 JSON</button>
-          <button class="button button-secondary" id="export-csv" type="button">导出 CSV</button>
-        </div>
-        <div class="button-row button-row-single">
-          <button class="button button-danger" id="clear-data" type="button">清空本地数据</button>
-          <button class="button button-secondary" id="refresh-state" type="button">刷新数据</button>
-        </div>
-        <p class="footer">导出会生成本地文件。清空后，当前职位、解析记录和采集缓存都会一起删除。</p>
-      </section>
-      ${renderDebugSection(state)}
-    `;
+    const [state, jobsPayload, profile, aiSettings] = await Promise.all([
+      fetchRuntimeState(),
+      fetchJobs(),
+      fetchCandidateProfile(),
+      fetchAiSettings()
+    ]);
 
-    app.querySelector<HTMLButtonElement>('#toggle-auto-enrich')?.addEventListener('click', () => {
-      void setAutoHoverEnabled(!state.autoHoverEnabled).then(() => {
-        void mount();
-      });
-    });
+    const jobs = jobsPayload.jobs;
+    const nextSelectionState = syncSelectionState(jobs, uiState.selectedJobIds, uiState.expandedJobIds);
+    uiState.selectedJobIds = nextSelectionState.selectedJobIds;
+    uiState.expandedJobIds = nextSelectionState.expandedJobIds;
 
-    app.querySelector<HTMLButtonElement>('#export-json')?.addEventListener('click', () => {
-      downloadTextFile(
-        buildExportFilename('json'),
-        exportJobsAsJson(jobs),
-        'application/json;charset=utf-8'
-      );
-    });
-
-    app.querySelector<HTMLButtonElement>('#export-csv')?.addEventListener('click', () => {
-      downloadTextFile(
-        buildExportFilename('csv'),
-        exportJobsAsCsv(jobs),
-        'text/csv;charset=utf-8'
-      );
-    });
-
-    app.querySelector<HTMLButtonElement>('#clear-data')?.addEventListener('click', () => {
-      const confirmed = window.confirm('清空后，当前已保存的职位和采集记录都会删除。确定继续吗？');
-
-      if (!confirmed) {
-        return;
-      }
-
-      void clearAllData().then(() => {
-        void mount();
-      });
-    });
-
-    app.querySelector<HTMLButtonElement>('#refresh-state')?.addEventListener('click', () => {
-      void mount();
-    });
+    app.innerHTML = renderApp(state, jobsPayload, profile, aiSettings);
+    bindSharedActions(state, jobs, jobsPayload.analyses, aiSettings);
   } catch (error) {
     logger.error({
       module: 'popup',
@@ -336,11 +211,274 @@ async function mount(): Promise<void> {
       <div class="shell">
         <section class="panel">
           <h1 class="title">Job Collector</h1>
-          <p class="subtitle">启动失败：${getSafeErrorMessage(error)}</p>
+          <p class="subtitle">启动失败：${escapeHtml(getSafeErrorMessage(error))}</p>
         </section>
       </div>
     `;
   }
+}
+
+function bindSharedActions(
+  state: RuntimeStatePayload,
+  jobs: Job[],
+  analyses: Record<string, JobAnalysis | undefined>,
+  aiSettings: AiSettings
+): void {
+  document.querySelectorAll<HTMLButtonElement>('.tab-button').forEach((button) => {
+    button.addEventListener('click', () => {
+      const nextTab = button.dataset.tab as PopupTab | undefined;
+      if (!nextTab) {
+        return;
+      }
+      uiState.activeTab = nextTab;
+      void mount();
+    });
+  });
+
+  document.querySelector<HTMLButtonElement>('#toggle-auto-enrich')?.addEventListener('click', () => {
+    void setAutoHoverEnabled(!state.autoHoverEnabled).then(() => {
+      void mount();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('#refresh-state, #refresh-analysis').forEach((button) => {
+    button.addEventListener('click', () => {
+      void mount();
+    });
+  });
+
+  document.querySelector<HTMLButtonElement>('#export-json')?.addEventListener('click', () => {
+    downloadTextFile(
+      buildExportFilename('json'),
+      exportJobsAsJson(jobs, analyses),
+      'application/json;charset=utf-8'
+    );
+  });
+
+  document.querySelector<HTMLButtonElement>('#export-csv')?.addEventListener('click', () => {
+    downloadTextFile(
+      buildExportFilename('csv'),
+      exportJobsAsCsv(jobs, analyses),
+      'text/csv;charset=utf-8'
+    );
+  });
+
+  document.querySelector<HTMLButtonElement>('#clear-data')?.addEventListener('click', () => {
+    const confirmed = window.confirm('清空后，职位、采集记录和 AI 分析都会删除。画像和 API 设置会保留。确定继续吗？');
+
+    if (!confirmed) {
+      return;
+    }
+
+    void clearAllData().then(() => {
+      uiState.selectedJobIds = [];
+      uiState.expandedJobIds = [];
+      void mount();
+    });
+  });
+
+  bindAnalysisActions(state, jobs);
+  bindSettingsActions(aiSettings);
+}
+
+function bindAnalysisActions(state: RuntimeStatePayload, jobs: Job[]): void {
+  document.querySelector<HTMLButtonElement>('#analyze-pending')?.addEventListener('click', () => {
+    uiState.analyzingAll = true;
+    uiState.error = '';
+    void mount();
+
+    void analyzeUnanalyzedJobs()
+      .then(() => {
+        uiState.analyzingAll = false;
+        void mount();
+      })
+      .catch((error) => {
+        uiState.analyzingAll = false;
+        uiState.error = getSafeErrorMessage(error);
+        void mount();
+      });
+  });
+
+  document.querySelector<HTMLButtonElement>('#analyze-selected')?.addEventListener('click', () => {
+    uiState.analyzingSelected = true;
+    uiState.error = '';
+    void mount();
+
+    void analyzeJobs(uiState.selectedJobIds)
+      .then(() => {
+        uiState.analyzingSelected = false;
+        void mount();
+      })
+      .catch((error) => {
+        uiState.analyzingSelected = false;
+        uiState.error = getSafeErrorMessage(error);
+        void mount();
+      });
+  });
+
+  document.querySelector<HTMLButtonElement>('#toggle-select-all')?.addEventListener('click', () => {
+    uiState.selectedJobIds =
+      jobs.length > 0 && uiState.selectedJobIds.length === jobs.length ? [] : jobs.map((job) => job.id);
+    void mount();
+  });
+
+  document.querySelector<HTMLButtonElement>('#expand-all')?.addEventListener('click', () => {
+    if (uiState.expandedJobIds.length === jobs.length) {
+      uiState.expandedJobIds = [];
+    } else {
+      uiState.expandedJobIds = jobs.map((job) => job.id);
+    }
+    void mount();
+  });
+
+  document.querySelectorAll<HTMLInputElement>('.job-select-input').forEach((input) => {
+    input.addEventListener('change', () => {
+      const jobId = input.dataset.jobId;
+
+      if (!jobId) {
+        return;
+      }
+
+      uiState.selectedJobIds = input.checked
+        ? [...new Set([...uiState.selectedJobIds, jobId])]
+        : uiState.selectedJobIds.filter((id) => id !== jobId);
+      void mount();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.expand-button').forEach((button) => {
+    button.addEventListener('click', () => {
+      const jobId = button.dataset.jobId;
+
+      if (!jobId) {
+        return;
+      }
+
+      uiState.expandedJobIds = uiState.expandedJobIds.includes(jobId)
+        ? uiState.expandedJobIds.filter((id) => id !== jobId)
+        : [...uiState.expandedJobIds, jobId];
+      void mount();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.analyze-job-button').forEach((button) => {
+    button.addEventListener('click', () => {
+      const jobId = button.dataset.jobId;
+
+      if (!jobId) {
+        return;
+      }
+
+      uiState.analyzingJobId = jobId;
+      uiState.error = '';
+      void mount();
+
+      void analyzeJob(jobId)
+        .then(() => {
+          uiState.analyzingJobId = '';
+          void mount();
+        })
+        .catch((error) => {
+          uiState.analyzingJobId = '';
+          uiState.error = getSafeErrorMessage(error);
+          void mount();
+        });
+    });
+  });
+}
+
+function bindSettingsActions(aiSettings: AiSettings): void {
+  document.querySelector<HTMLTextAreaElement>('#profile-assist-text')?.addEventListener('input', (event) => {
+    const target = event.currentTarget as HTMLTextAreaElement | null;
+    uiState.profileAssistText = target?.value ?? '';
+  });
+
+  document.querySelector<HTMLButtonElement>('#enhance-profile')?.addEventListener('click', () => {
+    uiState.enhancingProfile = true;
+    uiState.error = '';
+    void mount();
+
+    void enhanceCandidateProfile(uiState.profileAssistText)
+      .then(() => {
+        uiState.enhancingProfile = false;
+        void mount();
+      })
+      .catch((error) => {
+        uiState.enhancingProfile = false;
+        uiState.error = getSafeErrorMessage(error);
+        void mount();
+      });
+  });
+
+  document.querySelector<HTMLFormElement>('#profile-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement | null;
+
+    if (!form) {
+      return;
+    }
+
+    const formData = new FormData(form);
+    const payload: CandidateProfileDraft = {
+      name: String(formData.get('name') || '').trim() || undefined,
+      targetRoles: splitLines(formData.get('targetRoles')),
+      targetCities: splitLines(formData.get('targetCities')),
+      remotePreference: normalizeRemotePreference(formData.get('remotePreference')),
+      salaryExpectation: String(formData.get('salaryExpectation') || '').trim() || undefined,
+      skills: splitLines(formData.get('skills')),
+      strengths: splitLines(formData.get('strengths')),
+      avoidKeywords: splitLines(formData.get('avoidKeywords')),
+      resumeSummary: String(formData.get('resumeSummary') || '').trim()
+    };
+
+    uiState.savingProfile = true;
+    uiState.error = '';
+    void mount();
+
+    void saveCandidateProfile(payload)
+      .then(() => {
+        uiState.savingProfile = false;
+        void mount();
+      })
+      .catch((error) => {
+        uiState.savingProfile = false;
+        uiState.error = getSafeErrorMessage(error);
+        void mount();
+      });
+  });
+
+  document.querySelector<HTMLFormElement>('#ai-settings-form')?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement | null;
+
+    if (!form) {
+      return;
+    }
+
+    const formData = new FormData(form);
+    const nextSettings: AiSettings = {
+      providerId: String(formData.get('providerId') || '').trim() || aiSettings.providerId,
+      providerLabel: String(formData.get('providerLabel') || '').trim() || aiSettings.providerLabel,
+      baseUrl: String(formData.get('baseUrl') || '').trim(),
+      model: String(formData.get('model') || '').trim(),
+      apiKey: String(formData.get('apiKey') || '').trim()
+    };
+
+    uiState.savingAiSettings = true;
+    uiState.error = '';
+    void mount();
+
+    void saveAiSettings(nextSettings)
+      .then(() => {
+        uiState.savingAiSettings = false;
+        void mount();
+      })
+      .catch((error) => {
+        uiState.savingAiSettings = false;
+        uiState.error = getSafeErrorMessage(error);
+        void mount();
+      });
+  });
 }
 
 void mount();

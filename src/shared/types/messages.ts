@@ -1,9 +1,28 @@
-import type { CaptureDebugState, Job, ObservedCapture, RuntimeStats } from '../models/job';
+import type {
+  AnalysisRun,
+  AnalysisRuntimeStats,
+  AiSettings,
+  CandidateProfile,
+  CandidateProfileDraft,
+  CaptureDebugState,
+  Job,
+  JobAnalysis,
+  ObservedCapture,
+  RuntimeStats
+} from '../models/job';
 
 export const MESSAGE_TYPE = {
   PING: 'ping',
   GET_RUNTIME_STATE: 'get_runtime_state',
   GET_JOBS: 'get_jobs',
+  GET_CANDIDATE_PROFILE: 'get_candidate_profile',
+  GET_AI_SETTINGS: 'get_ai_settings',
+  SAVE_CANDIDATE_PROFILE: 'save_candidate_profile',
+  SAVE_AI_SETTINGS: 'save_ai_settings',
+  ENHANCE_CANDIDATE_PROFILE: 'enhance_candidate_profile',
+  ANALYZE_JOB: 'analyze_job',
+  ANALYZE_JOBS: 'analyze_jobs',
+  ANALYZE_UNANALYZED_JOBS: 'analyze_unanalyzed_jobs',
   CLEAR_ALL_DATA: 'clear_all_data',
   RAW_CAPTURE_OBSERVED: 'raw_capture_observed'
 } as const;
@@ -20,6 +39,43 @@ export interface JobsRequest {
   type: typeof MESSAGE_TYPE.GET_JOBS;
 }
 
+export interface CandidateProfileRequest {
+  type: typeof MESSAGE_TYPE.GET_CANDIDATE_PROFILE;
+}
+
+export interface AiSettingsRequest {
+  type: typeof MESSAGE_TYPE.GET_AI_SETTINGS;
+}
+
+export interface SaveCandidateProfileRequest {
+  type: typeof MESSAGE_TYPE.SAVE_CANDIDATE_PROFILE;
+  profile: CandidateProfileDraft;
+}
+
+export interface SaveAiSettingsRequest {
+  type: typeof MESSAGE_TYPE.SAVE_AI_SETTINGS;
+  settings: AiSettings;
+}
+
+export interface EnhanceCandidateProfileRequest {
+  type: typeof MESSAGE_TYPE.ENHANCE_CANDIDATE_PROFILE;
+  text: string;
+}
+
+export interface AnalyzeJobRequest {
+  type: typeof MESSAGE_TYPE.ANALYZE_JOB;
+  jobId: string;
+}
+
+export interface AnalyzeJobsRequest {
+  type: typeof MESSAGE_TYPE.ANALYZE_JOBS;
+  jobIds: string[];
+}
+
+export interface AnalyzeUnanalyzedJobsRequest {
+  type: typeof MESSAGE_TYPE.ANALYZE_UNANALYZED_JOBS;
+}
+
 export interface ClearAllDataRequest {
   type: typeof MESSAGE_TYPE.CLEAR_ALL_DATA;
 }
@@ -33,6 +89,14 @@ export type RuntimeRequest =
   | PingRequest
   | RuntimeStateRequest
   | JobsRequest
+  | CandidateProfileRequest
+  | AiSettingsRequest
+  | SaveCandidateProfileRequest
+  | SaveAiSettingsRequest
+  | EnhanceCandidateProfileRequest
+  | AnalyzeJobRequest
+  | AnalyzeJobsRequest
+  | AnalyzeUnanalyzedJobsRequest
   | ClearAllDataRequest
   | RawCaptureObservedRequest;
 
@@ -46,11 +110,53 @@ export interface RuntimeStateResponse {
   autoHoverEnabled: boolean;
   stats: RuntimeStats;
   debug: CaptureDebugState;
+  analysis: AnalysisRuntimeStats;
 }
 
 export interface JobsResponse {
   ok: true;
   jobs: Job[];
+  analyses: Record<string, JobAnalysis | undefined>;
+}
+
+export interface CandidateProfileResponse {
+  ok: true;
+  profile: CandidateProfile | null;
+}
+
+export interface AiSettingsResponse {
+  ok: true;
+  settings: AiSettings;
+}
+
+export interface SaveCandidateProfileResponse {
+  ok: true;
+  profile: CandidateProfile;
+}
+
+export interface SaveAiSettingsResponse {
+  ok: true;
+  settings: AiSettings;
+}
+
+export interface EnhanceCandidateProfileResponse {
+  ok: true;
+  profileDraft: CandidateProfileDraft;
+}
+
+export interface AnalyzeJobResponse {
+  ok: true;
+  analysis: JobAnalysis;
+}
+
+export interface AnalyzeJobsResponse {
+  ok: true;
+  run: AnalysisRun;
+}
+
+export interface AnalyzeUnanalyzedJobsResponse {
+  ok: true;
+  run: AnalysisRun;
 }
 
 export interface CaptureObservedResponse {
@@ -67,5 +173,13 @@ export type RuntimeResponse =
   | PingResponse
   | RuntimeStateResponse
   | JobsResponse
+  | CandidateProfileResponse
+  | AiSettingsResponse
+  | SaveCandidateProfileResponse
+  | SaveAiSettingsResponse
+  | EnhanceCandidateProfileResponse
+  | AnalyzeJobResponse
+  | AnalyzeJobsResponse
+  | AnalyzeUnanalyzedJobsResponse
   | CaptureObservedResponse
   | ClearAllDataResponse;

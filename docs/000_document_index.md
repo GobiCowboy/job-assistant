@@ -7,6 +7,7 @@
 | 文档 | 说明 | 状态 |
 |------|------|------|
 | [完整 PRD](PRD_Job_Collector_v0.1.md) | 产品完整需求文档 | 已更新为 v0.1 已落地版本 |
+| [v0.2 AI 分析 PRD](PRD_Job_Collector_v0.2_AI_Analysis.md) | AI 分析、投递建议、技能统计需求 | 已创建 |
 | [README](../README.md) | 项目入口说明 | 已创建 |
 | [AGENTS](../AGENTS.md) | Agent 协作入口 | 已创建 |
 
@@ -42,6 +43,7 @@
 - [306 Popup UI](300_features/306_popup_ui.md)
 - [307 Export Layer](300_features/307_export_layer.md)
 - [308 Logging](300_features/308_logging.md)
+- [309 AI Analysis](300_features/309_ai_analysis.md)
 
 后续按 `301_功能名.md` 递增创建。
 

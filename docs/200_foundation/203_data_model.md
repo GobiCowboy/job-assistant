@@ -211,6 +211,105 @@ interface AutoHoverState {
 }
 ```
 
+## CandidateProfile
+
+AI 分析使用的用户画像。
+
+```ts
+interface CandidateProfile {
+  id: string
+  name?: string
+  targetRoles: string[]
+  targetCities: string[]
+  remotePreference: 'remote' | 'hybrid' | 'onsite' | 'any'
+  salaryExpectation?: string
+  skills: string[]
+  strengths: string[]
+  avoidKeywords: string[]
+  resumeSummary: string
+  createdAt: string
+  updatedAt: string
+}
+```
+
+## JobAnalysis
+
+单个职位的 AI 分析结果。
+
+```ts
+interface JobAnalysis {
+  id: string
+  jobId: string
+  profileId: string
+  scoreOverall: number
+  recommendation: 'apply' | 'consider' | 'skip'
+  roleType: string
+  matchedSkills: string[]
+  missingSkills: string[]
+  hardStops: string[]
+  softGaps: string[]
+  strengths: string[]
+  risks: string[]
+  salaryFit: 'low' | 'ok' | 'good' | 'unknown'
+  locationFit: 'match' | 'acceptable' | 'mismatch' | 'unknown'
+  summary: string
+  nextAction: string
+  confidence: 'low' | 'medium' | 'high'
+  provider: string
+  model: string
+  promptVersion: string
+  analyzedAt: string
+}
+```
+
+唯一性建议：
+
+```text
+jobId + profileId + promptVersion
+```
+
+## SkillInsight
+
+批量职位分析后的技能统计。
+
+```ts
+interface SkillInsight {
+  id: string
+  profileId: string
+  jobCount: number
+  generatedAt: string
+  topRequiredSkills: Array<{
+    skill: string
+    count: number
+    percentage: number
+  }>
+  topMissingSkills: Array<{
+    skill: string
+    count: number
+    percentage: number
+  }>
+  recommendedFocus: string[]
+}
+```
+
+## AnalysisRun
+
+批量分析任务状态。
+
+```ts
+interface AnalysisRun {
+  id: string
+  profileId: string
+  status: 'queued' | 'running' | 'completed' | 'failed' | 'cancelled'
+  totalJobs: number
+  completedJobs: number
+  failedJobs: number
+  startedAt: string
+  finishedAt?: string
+  error?: string
+}
+```
+
 ## IndexedDB 建议表
 
 | 表 | 主键 | 索引 |
@@ -219,6 +318,10 @@ interface AutoHoverState {
 | `parsedRecords` | `id` | `platform`, `platformJobId`, `type`, `rawCaptureId` |
 | `jobs` | `id` | unique `platform + platformJobId`, `platform`, `detailCaptured`, `lastUpdatedAt` |
 | `settings` | `key` | 无 |
+| `candidateProfiles` | `id` | `updatedAt` |
+| `jobAnalyses` | `id` | `jobId`, `profileId`, `recommendation`, `scoreOverall`, `analyzedAt` |
+| `skillInsights` | `id` | `profileId`, `generatedAt` |
+| `analysisRuns` | `id` | `profileId`, `status`, `startedAt` |
 
 ## 生命周期
 
@@ -229,7 +332,9 @@ ParsedRecord
 ↓
 Job
 ↓
-Export JSON
+JobAnalysis
+↓
+Export JSON / CSV
 ```
 
 ## 数据异常处理

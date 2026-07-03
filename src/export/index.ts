@@ -1,7 +1,17 @@
-import type { Job } from '../shared/models/job';
+import type { Job, JobAnalysis } from '../shared/models/job';
 
-export function exportJobsAsJson(jobs: Job[]): string {
-  return JSON.stringify(jobs, null, 2);
+export function exportJobsAsJson(
+  jobs: Job[],
+  analyses: Record<string, JobAnalysis | undefined> = {}
+): string {
+  return JSON.stringify(
+    jobs.map((job) => ({
+      ...job,
+      analysis: analyses[job.id] ?? null
+    })),
+    null,
+    2
+  );
 }
 
 function escapeCsvValue(value: string): string {
@@ -24,7 +34,10 @@ function stringifyCsvValue(value: unknown): string {
   return String(value);
 }
 
-export function exportJobsAsCsv(jobs: Job[]): string {
+export function exportJobsAsCsv(
+  jobs: Job[],
+  analyses: Record<string, JobAnalysis | undefined> = {}
+): string {
   const columns: Array<keyof Job> = [
     'id',
     'platform',
@@ -55,12 +68,30 @@ export function exportJobsAsCsv(jobs: Job[]): string {
     'rawSummaryId',
     'rawDetailId'
   ];
-
-  const header = columns.join(',');
+  const analysisColumns = [
+    'analysisScoreOverall',
+    'analysisRecommendation',
+    'analysisMatchedSkills',
+    'analysisMissingSkills',
+    'analysisNextAction',
+    'analysisConfidence'
+  ];
+  const header = [...columns, ...analysisColumns].join(',');
   const rows = jobs.map((job) =>
-    columns
-      .map((column) => escapeCsvValue(stringifyCsvValue(job[column])))
-      .join(',')
+    {
+      const analysis = analyses[job.id];
+      const baseValues = columns.map((column) => escapeCsvValue(stringifyCsvValue(job[column])));
+      const analysisValues = [
+        escapeCsvValue(stringifyCsvValue(analysis?.scoreOverall ?? '')),
+        escapeCsvValue(stringifyCsvValue(analysis?.recommendation ?? '')),
+        escapeCsvValue(stringifyCsvValue(analysis?.matchedSkills ?? [])),
+        escapeCsvValue(stringifyCsvValue(analysis?.missingSkills ?? [])),
+        escapeCsvValue(stringifyCsvValue(analysis?.nextAction ?? '')),
+        escapeCsvValue(stringifyCsvValue(analysis?.confidence ?? ''))
+      ];
+
+      return [...baseValues, ...analysisValues].join(',');
+    }
   );
 
   return [header, ...rows].join('\n');

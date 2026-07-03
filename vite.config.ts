@@ -4,7 +4,24 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT_DIR = fileURLToPath(new URL('.', import.meta.url));
 
+function resolveAiConfig() {
+  const deepseekUrl = process.env.MODEL_CLOUD_DEEPSEEK_URL || '';
+  const deepseekKey = process.env.MODEL_CLOUD_DEEPSEEK_KEY || '';
+  const deepseekModel = process.env.MODEL_CLOUD_DEEPSEEK || 'deepseek-chat';
+
+  return {
+    providerId: 'deepseek',
+    providerLabel: 'DeepSeek',
+    baseUrl: deepseekUrl,
+    apiKey: deepseekKey,
+    model: deepseekModel
+  };
+}
+
 export default defineConfig({
+  define: {
+    __JOB_COLLECTOR_AI_CONFIG__: JSON.stringify(resolveAiConfig())
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

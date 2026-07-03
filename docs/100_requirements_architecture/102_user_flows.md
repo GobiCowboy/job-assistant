@@ -120,6 +120,49 @@ detailCaptured = true
 刷新统计
 ```
 
+## 主流程六：AI 单职位分析
+
+```text
+用户打开插件弹窗
+↓
+选择一个已采集职位
+↓
+点击分析这个职位
+↓
+读取 Job 和 CandidateProfile
+↓
+调用 AI Analysis Layer
+↓
+保存 JobAnalysis
+↓
+展示匹配分、投递建议、匹配技能、缺口技能
+```
+
+## 主流程七：AI 批量分析
+
+```text
+用户打开插件弹窗
+↓
+点击分析未分析职位
+↓
+创建 AnalysisRun
+↓
+按队列逐条分析 Job
+↓
+保存 JobAnalysis
+↓
+生成 SkillInsight
+↓
+按推荐投递 / 可考虑 / 建议跳过展示职位
+```
+
+## AI 分析边界
+
+- 用户未主动触发分析前，不向 AI Provider 发送职位或画像数据。
+- AI 分析只处理本地 `jobs` 表中已有职位。
+- AI 分析不采集新职位。
+- AI 分析不自动投递、不自动填写表单。
+
 ## 异常流程
 
 ### 缺失平台职位 ID

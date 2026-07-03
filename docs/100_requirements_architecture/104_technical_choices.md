@@ -16,6 +16,8 @@
 | 测试 | Vitest | 适合 TypeScript 单元测试 | 已落地 |
 | E2E | Playwright | 后续验证扩展 UI 和页面交互 | 待最终确认 |
 | 导出 | Blob + download API | 浏览器内直接导出 JSON / CSV | 已落地 |
+| AI Provider | 可替换 Adapter | 先接通一个 Provider，后续支持本地和云端切换 | 方案设计中 |
+| AI 输出格式 | JSON 结构化输出 | 方便保存、统计、排序和导出 | 方案设计中 |
 
 ## 关键取舍
 
@@ -50,7 +52,6 @@ JSON 最适合作为后续 AI、脚本和数据迁移的基础格式。
 - 云数据库。
 - 用户账号。
 - 云同步。
-- AI API。
 - SQLite。
 - 自动化爬虫框架。
 
@@ -65,6 +66,7 @@ JSON 最适合作为后续 AI、脚本和数据迁移的基础格式。
 | 自动 Hover DOM 定位 | 放入 Adapter |
 | 页面网络监听 | Page Bridge |
 | IndexedDB 封装 | 原生封装 |
+| AI 分析 | Provider Adapter + Prompt Builder |
 
 ## 待确认问题
 
@@ -72,12 +74,13 @@ JSON 最适合作为后续 AI、脚本和数据迁移的基础格式。
 |------|----------|----------|
 | IndexedDB 是否使用 Dexie | Dexie / 原生封装 | 先保留选择权，Storage 开发前再定 |
 | E2E 是否引入 Playwright | Playwright / 手动验收优先 | Capture 和 Popup 稳定后再引入 |
+| v0.2 首个 AI Provider | 本地模型服务 / 云端模型服务 | 优先本地服务，云端作为显式配置 |
 
 ## 版本迁移预留
 
 后续可能迁移方向：
 
-- v0.2：新增 Boss Adapter。
-- v0.3：引入本地或云端 AI 分析。
+- v0.2：引入本地或云端 AI 分析。
+- v0.3：新增 Boss Adapter。
 - v0.5：职位 CRM。
 - v1.0：Electron + SQLite 或本地数据库应用。

@@ -32,6 +32,10 @@ Storage Layer
 IndexedDB
         │
         ▼
+AI Analysis Layer
+JobAnalysis / SkillInsight
+        │
+        ▼
 Export Layer
 JSON / CSV
 ```
@@ -142,6 +146,23 @@ JSON / CSV
 
 - v0.1 不导出 RawCapture。
 
+### AI Analysis Layer
+
+职责：
+
+- 读取本地 `Job` 和 `CandidateProfile`。
+- 构造 AI 分析 Prompt。
+- 调用可替换的 AI Provider。
+- 保存 `JobAnalysis`。
+- 汇总生成 `SkillInsight`。
+
+边界：
+
+- 不参与 Capture、Parser、Merge。
+- 不主动请求招聘网站接口。
+- 不自动投递。
+- 用户未主动触发分析前，不发送职位或画像数据。
+
 ## 消息流
 
 ```text
@@ -160,6 +181,26 @@ Merge Layer 生成或更新 Job
 Storage Layer 写入 IndexedDB
 ↓
 Popup 读取统计和导出数据
+```
+
+## AI 分析流
+
+```text
+Popup 触发分析
+↓
+读取 Job + CandidateProfile
+↓
+Prompt Builder
+↓
+AI Provider Adapter
+↓
+结构化 JSON
+↓
+JobAnalysis 入库
+↓
+SkillInsight 聚合
+↓
+Popup 展示投递建议
 ```
 
 ## 平台扩展方式

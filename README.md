@@ -17,12 +17,15 @@ Job Collector 是一个职位数据采集器。它在用户正常浏览招聘网
 - 插件不主动构造、伪造或批量请求招聘网站接口。
 - 自动 Hover 是用户主动开启的页面内交互辅助，不是直接请求接口。
 - 职位去重必须使用平台返回的职位唯一 ID。
-- v0.1 只做数据采集，不做 AI 分析、简历生成、自动投递或职位 CRM。
+- v0.1 只做数据采集。
+- v0.2 开始接入 AI 分析，用于职位筛选和投递决策。
+- 自动提交投递必须单独设计，并且始终需要用户确认。
 
 ## 文档入口
 
 - [文档索引](docs/000_document_index.md)
 - [完整 PRD](docs/PRD_Job_Collector_v0.1.md)
+- [v0.2 AI 分析 PRD](docs/PRD_Job_Collector_v0.2_AI_Analysis.md)
 - [产品需求](docs/100_requirements_architecture/101_product_requirements.md)
 - [用户流程](docs/100_requirements_architecture/102_user_flows.md)
 - [系统架构](docs/100_requirements_architecture/103_architecture.md)

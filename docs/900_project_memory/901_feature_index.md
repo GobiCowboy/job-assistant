@@ -15,6 +15,12 @@
 | 307 | Export Layer | 已验收 | [307_export_layer.md](../300_features/307_export_layer.md) | `src/export/`, `src/popup/` | 已支持 JSON / CSV 导出 |
 | 308 | Logging | 已验收 | [308_logging.md](../300_features/308_logging.md) | `src/logging/` | 统一日志模块 |
 
+## v0.2 P0 功能
+
+| 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
+|------|------|------|------|----------|------|
+| 309 | AI Analysis | 已验收 | [309_ai_analysis.md](../300_features/309_ai_analysis.md) | `src/analysis/`, `src/background/`, `src/storage/`, `src/popup/`, `src/export/` | 已支持单职位分析、批量分析、技能统计、画像和 Provider 设置 |
+
 ## v0.1 非功能要求
 
 | 编号 | 要求 | 状态 | 备注 |

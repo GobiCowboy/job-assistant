@@ -726,17 +726,7 @@ Job Collector 必须坚持：
 
 ## 20. 后续版本规划
 
-### v0.2 Boss Adapter
-
-新增 Boss 直聘支持。
-
-目标：
-
-- 复用 Capture Layer。
-- 新增 Boss Parser。
-- 转换为统一 Job Model。
-
-### v0.3 AI 分析
+### v0.2 AI 分析
 
 基于职位数据库做技能统计。
 
@@ -748,6 +738,25 @@ FastAPI 56%
 Docker 43%
 SQL 38%
 ```
+
+同时新增单职位投递建议：
+
+- 推荐投递
+- 可考虑
+- 建议跳过
+- 匹配技能
+- 缺口技能
+- 下一步动作
+
+### v0.3 Boss Adapter
+
+新增 Boss 直聘支持。
+
+目标：
+
+- 复用 Capture Layer。
+- 新增 Boss Parser。
+- 转换为统一 Job Model。
 
 ### v0.4 AI 简历匹配
 

@@ -1,13 +1,31 @@
-import type { Job, ParsedRecord, RawCapture, RuntimeStats } from '../shared/models/job';
+import type {
+  AnalysisRun,
+  AnalysisRuntimeStats,
+  AiSettings,
+  CandidateProfile,
+  Job,
+  JobAnalysis,
+  ParsedRecord,
+  RawCapture,
+  RuntimeStats,
+  SkillInsight
+} from '../shared/models/job';
 import { createJobId } from '../shared/utils/jobs';
 import { mergeParsedRecord } from '../merge';
+import { DEFAULT_PROFILE_ID } from '../analysis';
+import { AI_PROVIDER_CONFIG } from '../shared/config/ai';
 
 const DB_NAME = 'job-collector';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const RAW_CAPTURE_STORE = 'rawCaptures';
 const PARSED_RECORD_STORE = 'parsedRecords';
 const JOB_STORE = 'jobs';
 const SETTINGS_STORE = 'settings';
+const CANDIDATE_PROFILE_STORE = 'candidateProfiles';
+const JOB_ANALYSIS_STORE = 'jobAnalyses';
+const SKILL_INSIGHT_STORE = 'skillInsights';
+const ANALYSIS_RUN_STORE = 'analysisRuns';
+const AI_SETTINGS_KEY = 'aiSettings';
 
 function promisifyRequest<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -31,6 +49,20 @@ export interface RuntimeStorage {
   upsertJobs(records: ParsedRecord[]): Promise<void>;
   getRuntimeStats(): Promise<RuntimeStats>;
   getJobs(): Promise<Job[]>;
+  getJobById(jobId: string): Promise<Job | undefined>;
+  getAnalysisStats(): Promise<AnalysisRuntimeStats>;
+  getAiSettings(): Promise<AiSettings>;
+  saveAiSettings(settings: AiSettings): Promise<void>;
+  saveCandidateProfile(profile: CandidateProfile): Promise<void>;
+  getCandidateProfile(): Promise<CandidateProfile | null>;
+  clearAnalysisForProfile(profileId: string): Promise<void>;
+  saveJobAnalysis(analysis: JobAnalysis): Promise<void>;
+  getJobAnalyses(profileId: string): Promise<JobAnalysis[]>;
+  getJobAnalysisMap(profileId: string): Promise<Record<string, JobAnalysis | undefined>>;
+  saveSkillInsight(insight: SkillInsight): Promise<void>;
+  getLatestSkillInsight(profileId: string): Promise<SkillInsight | null>;
+  saveAnalysisRun(run: AnalysisRun): Promise<void>;
+  getLatestAnalysisRun(profileId: string): Promise<AnalysisRun | null>;
   clearAll(): Promise<void>;
 }
 
@@ -102,17 +134,168 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
     return jobs.sort((left, right) => right.lastUpdatedAt.localeCompare(left.lastUpdatedAt));
   }
 
+  async getJobById(jobId: string): Promise<Job | undefined> {
+    const db = await this.getDb();
+    const transaction = db.transaction(JOB_STORE, 'readonly');
+    const store = transaction.objectStore(JOB_STORE);
+    return promisifyRequest<Job | undefined>(store.get(jobId));
+  }
+
+  async getAnalysisStats(): Promise<AnalysisRuntimeStats> {
+    const [profile, analyses, latestRun, latestSkillInsight, aiSettings] = await Promise.all([
+      this.getCandidateProfile(),
+      this.getJobAnalyses(DEFAULT_PROFILE_ID),
+      this.getLatestAnalysisRun(DEFAULT_PROFILE_ID),
+      this.getLatestSkillInsight(DEFAULT_PROFILE_ID),
+      this.getAiSettings()
+    ]);
+
+    return {
+      analyzedJobs: analyses.length,
+      applyCount: analyses.filter((analysis) => analysis.recommendation === 'apply').length,
+      considerCount: analyses.filter((analysis) => analysis.recommendation === 'consider').length,
+      skipCount: analyses.filter((analysis) => analysis.recommendation === 'skip').length,
+      providerLabel: aiSettings.providerLabel,
+      providerConfigured: Boolean(aiSettings.baseUrl && aiSettings.apiKey && aiSettings.model),
+      profileConfigured: Boolean(profile && profile.resumeSummary.trim() && profile.targetRoles.length > 0),
+      latestRun,
+      latestSkillInsight
+    };
+  }
+
+  async getAiSettings(): Promise<AiSettings> {
+    const db = await this.getDb();
+    const transaction = db.transaction(SETTINGS_STORE, 'readonly');
+    const store = transaction.objectStore(SETTINGS_STORE);
+    const record = await promisifyRequest<{ key: string; value: AiSettings } | undefined>(
+      store.get(AI_SETTINGS_KEY)
+    );
+
+    return record?.value ?? {
+      ...AI_PROVIDER_CONFIG
+    };
+  }
+
+  async saveAiSettings(settings: AiSettings): Promise<void> {
+    const db = await this.getDb();
+    const transaction = db.transaction(SETTINGS_STORE, 'readwrite');
+    transaction.objectStore(SETTINGS_STORE).put({
+      key: AI_SETTINGS_KEY,
+      value: settings
+    });
+    await promisifyTransaction(transaction);
+  }
+
+  async saveCandidateProfile(profile: CandidateProfile): Promise<void> {
+    const db = await this.getDb();
+    const transaction = db.transaction(CANDIDATE_PROFILE_STORE, 'readwrite');
+    transaction.objectStore(CANDIDATE_PROFILE_STORE).put(profile);
+    await promisifyTransaction(transaction);
+  }
+
+  async getCandidateProfile(): Promise<CandidateProfile | null> {
+    const db = await this.getDb();
+    const transaction = db.transaction(CANDIDATE_PROFILE_STORE, 'readonly');
+    const store = transaction.objectStore(CANDIDATE_PROFILE_STORE);
+    const profile = await promisifyRequest<CandidateProfile | undefined>(store.get(DEFAULT_PROFILE_ID));
+    return profile ?? null;
+  }
+
+  async clearAnalysisForProfile(profileId: string): Promise<void> {
+    const db = await this.getDb();
+    const transaction = db.transaction(
+      [JOB_ANALYSIS_STORE, SKILL_INSIGHT_STORE, ANALYSIS_RUN_STORE],
+      'readwrite'
+    );
+
+    await clearStoreByIndex<JobAnalysis>(transaction.objectStore(JOB_ANALYSIS_STORE), 'profileId', profileId);
+    await clearStoreByIndex<SkillInsight>(transaction.objectStore(SKILL_INSIGHT_STORE), 'profileId', profileId);
+    await clearStoreByIndex<AnalysisRun>(transaction.objectStore(ANALYSIS_RUN_STORE), 'profileId', profileId);
+    await promisifyTransaction(transaction);
+  }
+
+  async saveJobAnalysis(analysis: JobAnalysis): Promise<void> {
+    const db = await this.getDb();
+    const transaction = db.transaction(JOB_ANALYSIS_STORE, 'readwrite');
+    transaction.objectStore(JOB_ANALYSIS_STORE).put(analysis);
+    await promisifyTransaction(transaction);
+  }
+
+  async getJobAnalyses(profileId: string): Promise<JobAnalysis[]> {
+    const db = await this.getDb();
+    const transaction = db.transaction(JOB_ANALYSIS_STORE, 'readonly');
+    const index = transaction.objectStore(JOB_ANALYSIS_STORE).index('profileId');
+    const analyses = await promisifyRequest<JobAnalysis[]>(index.getAll(profileId));
+    return analyses.sort((left, right) => right.analyzedAt.localeCompare(left.analyzedAt));
+  }
+
+  async getJobAnalysisMap(profileId: string): Promise<Record<string, JobAnalysis | undefined>> {
+    const analyses = await this.getJobAnalyses(profileId);
+    return Object.fromEntries(analyses.map((analysis) => [analysis.jobId, analysis]));
+  }
+
+  async saveSkillInsight(insight: SkillInsight): Promise<void> {
+    const db = await this.getDb();
+    const transaction = db.transaction(SKILL_INSIGHT_STORE, 'readwrite');
+    transaction.objectStore(SKILL_INSIGHT_STORE).put(insight);
+    await promisifyTransaction(transaction);
+  }
+
+  async getLatestSkillInsight(profileId: string): Promise<SkillInsight | null> {
+    const db = await this.getDb();
+    const transaction = db.transaction(SKILL_INSIGHT_STORE, 'readonly');
+    const index = transaction.objectStore(SKILL_INSIGHT_STORE).index('profileId');
+    const insights = await promisifyRequest<SkillInsight[]>(index.getAll(profileId));
+
+    if (insights.length === 0) {
+      return null;
+    }
+
+    insights.sort((left, right) => right.generatedAt.localeCompare(left.generatedAt));
+    return insights[0] ?? null;
+  }
+
+  async saveAnalysisRun(run: AnalysisRun): Promise<void> {
+    const db = await this.getDb();
+    const transaction = db.transaction(ANALYSIS_RUN_STORE, 'readwrite');
+    transaction.objectStore(ANALYSIS_RUN_STORE).put(run);
+    await promisifyTransaction(transaction);
+  }
+
+  async getLatestAnalysisRun(profileId: string): Promise<AnalysisRun | null> {
+    const db = await this.getDb();
+    const transaction = db.transaction(ANALYSIS_RUN_STORE, 'readonly');
+    const index = transaction.objectStore(ANALYSIS_RUN_STORE).index('profileId');
+    const runs = await promisifyRequest<AnalysisRun[]>(index.getAll(profileId));
+
+    if (runs.length === 0) {
+      return null;
+    }
+
+    runs.sort((left, right) => right.startedAt.localeCompare(left.startedAt));
+    return runs[0] ?? null;
+  }
+
   async clearAll(): Promise<void> {
     const db = await this.getDb();
     const transaction = db.transaction(
-      [RAW_CAPTURE_STORE, PARSED_RECORD_STORE, JOB_STORE, SETTINGS_STORE],
+      [
+        RAW_CAPTURE_STORE,
+        PARSED_RECORD_STORE,
+        JOB_STORE,
+        JOB_ANALYSIS_STORE,
+        SKILL_INSIGHT_STORE,
+        ANALYSIS_RUN_STORE
+      ],
       'readwrite'
     );
 
     transaction.objectStore(RAW_CAPTURE_STORE).clear();
     transaction.objectStore(PARSED_RECORD_STORE).clear();
     transaction.objectStore(JOB_STORE).clear();
-    transaction.objectStore(SETTINGS_STORE).clear();
+    transaction.objectStore(JOB_ANALYSIS_STORE).clear();
+    transaction.objectStore(SKILL_INSIGHT_STORE).clear();
+    transaction.objectStore(ANALYSIS_RUN_STORE).clear();
 
     await promisifyTransaction(transaction);
   }
@@ -149,6 +332,33 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
           if (!db.objectStoreNames.contains(SETTINGS_STORE)) {
             db.createObjectStore(SETTINGS_STORE, { keyPath: 'key' });
           }
+
+          if (!db.objectStoreNames.contains(CANDIDATE_PROFILE_STORE)) {
+            const profileStore = db.createObjectStore(CANDIDATE_PROFILE_STORE, { keyPath: 'id' });
+            profileStore.createIndex('updatedAt', 'updatedAt', { unique: false });
+          }
+
+          if (!db.objectStoreNames.contains(JOB_ANALYSIS_STORE)) {
+            const analysisStore = db.createObjectStore(JOB_ANALYSIS_STORE, { keyPath: 'id' });
+            analysisStore.createIndex('jobId', 'jobId', { unique: false });
+            analysisStore.createIndex('profileId', 'profileId', { unique: false });
+            analysisStore.createIndex('recommendation', 'recommendation', { unique: false });
+            analysisStore.createIndex('scoreOverall', 'scoreOverall', { unique: false });
+            analysisStore.createIndex('analyzedAt', 'analyzedAt', { unique: false });
+          }
+
+          if (!db.objectStoreNames.contains(SKILL_INSIGHT_STORE)) {
+            const skillInsightStore = db.createObjectStore(SKILL_INSIGHT_STORE, { keyPath: 'id' });
+            skillInsightStore.createIndex('profileId', 'profileId', { unique: false });
+            skillInsightStore.createIndex('generatedAt', 'generatedAt', { unique: false });
+          }
+
+          if (!db.objectStoreNames.contains(ANALYSIS_RUN_STORE)) {
+            const analysisRunStore = db.createObjectStore(ANALYSIS_RUN_STORE, { keyPath: 'id' });
+            analysisRunStore.createIndex('profileId', 'profileId', { unique: false });
+            analysisRunStore.createIndex('status', 'status', { unique: false });
+            analysisRunStore.createIndex('startedAt', 'startedAt', { unique: false });
+          }
         };
 
         request.onsuccess = () => resolve(request.result);
@@ -158,14 +368,6 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
 
     return this.dbPromise;
   }
-
-  private async getJobById(jobId: string): Promise<Job | undefined> {
-    const db = await this.getDb();
-    const transaction = db.transaction(JOB_STORE, 'readonly');
-    const store = transaction.objectStore(JOB_STORE);
-    return promisifyRequest<Job | undefined>(store.get(jobId));
-  }
-
   private async putJob(job: Job): Promise<void> {
     const db = await this.getDb();
     const transaction = db.transaction(JOB_STORE, 'readwrite');
@@ -176,4 +378,16 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
 
 export function createRuntimeStorage(): RuntimeStorage {
   return new IndexedDbRuntimeStorage();
+}
+
+async function clearStoreByIndex<T extends { id: string }>(
+  store: IDBObjectStore,
+  indexName: string,
+  value: string
+): Promise<void> {
+  const records = await promisifyRequest<T[]>(store.index(indexName).getAll(value));
+
+  for (const record of records) {
+    store.delete(record.id);
+  }
 }
