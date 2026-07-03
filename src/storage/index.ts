@@ -1,5 +1,6 @@
 import type { Job, ParsedRecord, RawCapture, RuntimeStats } from '../shared/models/job';
 import { createJobId } from '../shared/utils/jobs';
+import { mergeParsedRecord } from '../merge';
 
 const DB_NAME = 'job-collector';
 const DB_VERSION = 1;
@@ -66,8 +67,6 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
     if (records.length === 0) {
       return;
     }
-
-    const { mergeParsedRecord } = await import('../merge');
 
     for (const record of records) {
       const jobId = createJobId(record.platform, record.platformJobId);

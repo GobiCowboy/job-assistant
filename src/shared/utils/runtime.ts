@@ -3,6 +3,18 @@ export function getSafeErrorMessage(error: unknown): string {
     return error.message;
   }
 
+  if (isPlainObject(error)) {
+    if (typeof error.message === 'string' && error.message) {
+      return error.message;
+    }
+
+    try {
+      return JSON.stringify(error);
+    } catch {
+      return '[object Object]';
+    }
+  }
+
   return String(error);
 }
 
