@@ -1,10 +1,6 @@
-import type { RawCapture } from '../shared/models/job';
+import type { ObservedCapture, RawCapture } from '../shared/models/job';
+import { createRawCapture } from '../shared/utils/jobs';
 
-export function createRawCapture(input: Omit<RawCapture, 'id' | 'capturedAt'>): RawCapture {
-  return {
-    ...input,
-    id: crypto.randomUUID(),
-    capturedAt: new Date().toISOString()
-  };
+export function createPlatformRawCapture(platform: string, observed: ObservedCapture): RawCapture {
+  return createRawCapture(platform, observed);
 }
-

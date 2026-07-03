@@ -1,0 +1,38 @@
+{
+  "code": 200,
+  "apiCode": 200,
+  "data": {
+    "detailedCompany": {
+      "companyName": "贵州鼎联数据有限公司",
+      "companyNumber": "CZL1482503800",
+      "industryNameLevel": "人工智能",
+      "companySize": "20-99人"
+    },
+    "detailedPosition": {
+      "welfareLabel": [],
+      "workType": "兼职/临时",
+      "skillLabel": [
+        {
+          "state": 0,
+          "value": "图像标注"
+        }
+      ],
+      "jobDescPC": "工作内容完成图片、文本、2D/3D、商品要素等 标注与质检",
+      "latitude": "37.731473236067934",
+      "longitude": "112.60580405387456",
+      "positionPublishTime": "2026-07-02 01:20:41",
+      "education": "不限",
+      "positionUrl": "http://jobs.zhaopin.com/CCL1482503800J40845196507.htm",
+      "salary60": "80-160元",
+      "positionWorkingExp": "不限",
+      "recruitNumber": 16,
+      "positionNumber": "CCL1482503800J40845196507",
+      "positionName": "居家办公商品采集",
+      "positionWorkCity": "太原",
+      "positionCityDistrict": "小店区",
+      "jobTypeLevelName": "业务运营",
+      "companyName": "贵州鼎联数据有限公司",
+      "companyNumber": "CZL1482503800"
+    }
+  }
+}

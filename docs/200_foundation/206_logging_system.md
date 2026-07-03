@@ -16,6 +16,7 @@ src/logging/
 - `debug / info / warn / error` 四级接口。
 - 敏感字段脱敏。
 - Background / Content / Popup 已接入。
+- Capture / Parser / Storage 关键路径已接入。
 - 单元测试已覆盖脱敏逻辑。
 
 ## 目标

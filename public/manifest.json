@@ -5,6 +5,12 @@
   "description": "在用户正常浏览招聘网站时，自动采集职位数据并统一为标准结构。",
   "permissions": ["storage"],
   "host_permissions": ["https://*.zhaopin.com/*"],
+  "web_accessible_resources": [
+    {
+      "resources": ["page-bridge.js"],
+      "matches": ["https://*.zhaopin.com/*"]
+    }
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -21,4 +27,3 @@
     }
   ]
 }
-

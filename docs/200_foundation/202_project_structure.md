@@ -28,6 +28,7 @@ Employee/
     background/
     capture/
     content/
+      page-bridge.ts
     export/
     logging/
     merge/
@@ -103,6 +104,7 @@ Employee/
 - 平台字段映射放在 `src/adapters/<platform>/`。
 - 通用 Job Model 放在 `src/shared/models/`。
 - Parser 不写在 Content Script 里。
+- 页面原生 `fetch / XHR` 拦截逻辑放在 `src/content/page-bridge.ts`。
 - IndexedDB 逻辑不写在 Popup 里。
 - 自动 Hover DOM 选择器属于 Adapter，不写死在通用控制器里。
 

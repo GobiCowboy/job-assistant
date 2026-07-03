@@ -8,6 +8,8 @@
 |------|------|------|------|------|------|
 | IMP-001 | Extension Shell | 基础设施 | `public/manifest.json`, `src/background/`, `src/content/`, `src/popup/`, `vite.config.ts` | 已落地 | MV3 + Vite 多入口扩展骨架 |
 | IMP-002 | Logger | 公共服务 | `src/logging/` | 已落地 | 统一日志接口和敏感字段脱敏 |
+| IMP-003 | Page Bridge Capture | 基础设施 | `src/content/page-bridge.ts`, `src/content/index.ts` | 已落地 | 页面上下文 `fetch / XHR` 观察与转发 |
+| IMP-004 | IndexedDB Runtime Storage | 基础设施 | `src/storage/` | 已落地 | RawCapture / ParsedRecord / Job 分层存储 |
 
 ## 记录规则
 

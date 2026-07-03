@@ -2,8 +2,14 @@ import { createLogger } from '../logging';
 import { MESSAGE_TYPE, type RuntimeRequest, type RuntimeResponse } from '../shared/types/messages';
 import type { RuntimeStats } from '../shared/models/job';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
+import { createRuntimeStorage } from '../storage';
+import { parseRawCapture } from '../parser';
+import { createPlatformRawCapture } from '../capture';
+import { PLATFORM } from '../shared/utils/jobs';
+import { matchesZhilianUrl } from '../adapters/zhilian';
 
 const logger = createLogger();
+const storage = createRuntimeStorage();
 
 const DEFAULT_STATS: RuntimeStats = {
   totalJobs: 0,
@@ -20,8 +26,51 @@ async function getRuntimeState(): Promise<RuntimeResponse> {
   return {
     ok: true,
     autoHoverEnabled: await getAutoHoverEnabled(),
-    stats: DEFAULT_STATS
+    stats: await storage.getRuntimeStats()
   };
+}
+
+async function processObservedCapture(message: Extract<RuntimeRequest, { type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED }>): Promise<void> {
+  if (!matchesZhilianUrl(message.payload.url)) {
+    return;
+  }
+
+  const rawCapture = createPlatformRawCapture(PLATFORM.ZHILIAN, message.payload);
+  await storage.saveRawCapture(rawCapture);
+
+  logger.debug({
+    module: 'capture',
+    action: 'raw_captured',
+    message: 'Observed matching network response.',
+    meta: {
+      platform: rawCapture.platform,
+      source: rawCapture.source,
+      url: rawCapture.url,
+      rawCaptureId: rawCapture.id
+    }
+  });
+
+  const parsedRecords = parseRawCapture(rawCapture);
+
+  if (parsedRecords.length === 0) {
+    return;
+  }
+
+  await storage.saveParsedRecords(parsedRecords);
+  await storage.upsertJobs(parsedRecords);
+
+  for (const record of parsedRecords) {
+    logger.info({
+      module: 'parser',
+      action: record.type === 'job_detail' ? 'detail_parsed' : 'summary_parsed',
+      message: 'Parsed job record from raw capture.',
+      meta: {
+        platform: record.platform,
+        platformJobId: record.platformJobId,
+        rawCaptureId: record.rawCaptureId
+      }
+    });
+  }
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -45,6 +94,15 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 
       if (message.type === MESSAGE_TYPE.GET_RUNTIME_STATE) {
         sendResponse(await getRuntimeState());
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPE.RAW_CAPTURE_OBSERVED) {
+        await processObservedCapture(message);
+        sendResponse({
+          ok: true,
+          accepted: true
+        } satisfies RuntimeResponse);
       }
     } catch (error) {
       logger.error({
@@ -67,3 +125,13 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
   return true;
 });
 
+void storage.initialize().catch((error) => {
+  logger.error({
+    module: 'storage',
+    action: 'initialize_failed',
+    message: 'Failed to initialize IndexedDB runtime storage.',
+    meta: {
+      error: getSafeErrorMessage(error)
+    }
+  });
+});

@@ -46,7 +46,7 @@ function renderApp(state: RuntimeResponse): string {
 
         <section class="panel stack">
           <button class="button button-primary" id="refresh-state" type="button">刷新状态</button>
-          <p class="footer">当前版本仅完成工程骨架和运行入口，不包含真实职位采集逻辑。</p>
+          <p class="footer">当前版本已接入采集观察、基础解析、合并和本地存储链路。</p>
         </section>
       </div>
     `;

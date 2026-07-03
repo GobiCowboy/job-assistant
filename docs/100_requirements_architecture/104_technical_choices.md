@@ -9,6 +9,7 @@
 | 扩展形态 | Chrome Extension Manifest V3 | 第一阶段贴近用户浏览场景 | 已落地 |
 | 语言 | TypeScript | 类型约束 Parser、Job Model 和消息通信 | 已落地 |
 | 构建 | Vite 多入口构建 | 同时产出 popup、background、content 和 public 资源 | 已落地 |
+| 页面拦截方式 | Page Bridge + Content Script 转发 | Chrome content script 隔离环境无法直接拦页面原生 `fetch / XHR` | 已落地 |
 | 存储 | IndexedDB | 适合本地大量 JSON，浏览器原生可用 | 方案锁定，待实现 |
 | IndexedDB 封装 | Dexie 或原生封装 | 简化索引、事务、迁移 | 待最终确认 |
 | UI | 原生 HTML/CSS/TypeScript | Popup 很简单，优先控制复杂度 | 已落地 |
@@ -62,6 +63,7 @@ CSV、Excel、Notion 都依赖字段稳定后再做。
 | 测试工具 | Vitest |
 | Manifest | MV3 |
 | 自动 Hover DOM 定位 | 放入 Adapter |
+| 页面网络监听 | Page Bridge |
 
 ## 待确认问题
 

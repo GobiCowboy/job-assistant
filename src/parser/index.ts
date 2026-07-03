@@ -1,6 +1,10 @@
 import type { ParsedRecord, RawCapture } from '../shared/models/job';
+import { matchesZhilianUrl, parseZhilianCapture } from '../adapters/zhilian';
 
-export function parseRawCapture(_capture: RawCapture): ParsedRecord | null {
-  return null;
+export function parseRawCapture(capture: RawCapture): ParsedRecord[] {
+  if (matchesZhilianUrl(capture.url)) {
+    return parseZhilianCapture(capture);
+  }
+
+  return [];
 }
-

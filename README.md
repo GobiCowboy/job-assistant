@@ -7,7 +7,7 @@ Job Collector 是一个职位数据采集器。它在用户正常浏览招聘网
 ## 当前阶段
 
 - 产品版本：v0.1
-- 当前状态：扩展工程骨架已初始化
+- 当前状态：采集链路第一版已接通
 - 第一版平台：智联招聘
 - 第一版目标：采集职位列表和详情，合并为统一 Job Model，本地保存并导出 JSON
 
@@ -35,6 +35,7 @@ Job Collector 是一个职位数据采集器。它在用户正常浏览招聘网
 - Chrome Extension Manifest V3
 - TypeScript
 - Vite 多入口构建
+- Page Bridge 注入拦截页面 `fetch / XHR`
 - 原生 Popup UI
 - IndexedDB
 - JSON Export

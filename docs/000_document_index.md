@@ -34,6 +34,10 @@
 
 当前已有功能文档：
 
+- [301 Capture Layer](300_features/301_capture_layer.md)
+- [302 Zhilian Parser](300_features/302_zhilian_parser.md)
+- [303 Merge Layer](300_features/303_merge_layer.md)
+- [304 Storage Layer](300_features/304_storage_layer.md)
 - [308 Logging](300_features/308_logging.md)
 
 后续按 `301_功能名.md` 递增创建。

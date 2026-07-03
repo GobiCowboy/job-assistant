@@ -45,6 +45,7 @@ JSON
 - Manifest 配置。
 - 权限声明。
 - Background / Content Script / Popup 组合。
+- Page Bridge 注入。
 - 消息通信。
 
 边界：
@@ -56,6 +57,7 @@ JSON
 
 职责：
 
+- 在页面上下文注入 Page Bridge。
 - 监听 `fetch`。
 - 监听 `XMLHttpRequest`。
 - 捕获用户浏览过程中已经返回的 JSON。
@@ -66,6 +68,12 @@ JSON
 - 不解析业务字段。
 - 不判断列表或详情。
 - 不主动请求招聘网站接口。
+
+当前实现说明：
+
+- `Content Script` 负责注入 `page-bridge.js`。
+- `Page Bridge` 运行在页面上下文，真正拦截招聘网站页面自己的 `fetch / XHR`。
+- 捕获结果通过 `window.postMessage` 传回扩展，再由 Background 处理。
 
 ### Parser Layer
 
@@ -137,7 +145,9 @@ JSON
 ## 消息流
 
 ```text
-Content Script 捕获响应
+Page Bridge 捕获响应
+↓
+Content Script 转发 RawCapture
 ↓
 发送 RawCapture 到 Background
 ↓

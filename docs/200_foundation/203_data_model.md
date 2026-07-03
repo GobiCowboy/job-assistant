@@ -19,13 +19,21 @@ interface Job {
   id: string
   platform: string
   platformJobId: string
+  companyId?: string
   title: string
   company: string
+  companySize?: string
+  industry?: string
   salary: string
   city: string
   district: string
   education: string
   experience: string
+  employmentType?: string
+  jobType?: string
+  recruitNumber?: number
+  latitude?: string
+  longitude?: string
   skills: string[]
   description: string
   welfare: string[]
@@ -107,6 +115,7 @@ interface ParsedRecord {
 interface JobSummary {
   platform: string
   platformJobId: string
+  companyId?: string
   title: string
   company: string
   salary: string
@@ -114,6 +123,7 @@ interface JobSummary {
   district: string
   education: string
   experience: string
+  employmentType?: string
   welfare: string[]
   publishTime: string
   url: string
@@ -128,12 +138,59 @@ interface JobSummary {
 interface JobDetail {
   platform: string
   platformJobId: string
+  companyId?: string
+  companySize?: string
+  industry?: string
+  title: string
+  company: string
+  salary: string
+  city: string
+  district: string
+  education: string
+  experience: string
+  employmentType?: string
+  jobType?: string
+  recruitNumber?: number
+  latitude?: string
+  longitude?: string
   description: string
   skills: string[]
   welfare: string[]
+  publishTime: string
   url: string
 }
 ```
+
+## 已确认的智联详情字段
+
+根据 `position-detail-new` 实际响应，当前已确认并接入的字段包括：
+
+- `positionNumber / number`
+- `positionName / name`
+- `companyName`
+- `companyNumber`
+- `companySize`
+- `industryNameLevel`
+- `salary60`
+- `positionWorkCity / workCity`
+- `positionCityDistrict / cityDistrict`
+- `education`
+- `positionWorkingExp / workingExp`
+- `workType / emplType`
+- `jobTypeLevelName`
+- `recruitNumber`
+- `latitude`
+- `longitude`
+- `skillLabel`
+- `jobDescPC / jobDesc`
+- `welfareLabel`
+- `positionPublishTime / publishTime`
+- `positionUrl`
+
+当前说明：
+
+- 详情字段已经按真实响应接入。
+- 列表字段解析已经实现第一版启发式映射，但仍以真实浏览抓到的列表样本继续校正为准。
 
 ## AutoHoverState
 

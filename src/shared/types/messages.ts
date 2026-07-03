@@ -1,8 +1,9 @@
-import type { RuntimeStats } from '../models/job';
+import type { ObservedCapture, RuntimeStats } from '../models/job';
 
 export const MESSAGE_TYPE = {
   PING: 'ping',
-  GET_RUNTIME_STATE: 'get_runtime_state'
+  GET_RUNTIME_STATE: 'get_runtime_state',
+  RAW_CAPTURE_OBSERVED: 'raw_capture_observed'
 } as const;
 
 export interface PingRequest {
@@ -13,7 +14,12 @@ export interface RuntimeStateRequest {
   type: typeof MESSAGE_TYPE.GET_RUNTIME_STATE;
 }
 
-export type RuntimeRequest = PingRequest | RuntimeStateRequest;
+export interface RawCaptureObservedRequest {
+  type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED;
+  payload: ObservedCapture;
+}
+
+export type RuntimeRequest = PingRequest | RuntimeStateRequest | RawCaptureObservedRequest;
 
 export interface PingResponse {
   ok: true;
@@ -26,5 +32,9 @@ export interface RuntimeStateResponse {
   stats: RuntimeStats;
 }
 
-export type RuntimeResponse = PingResponse | RuntimeStateResponse;
+export interface CaptureObservedResponse {
+  ok: true;
+  accepted: boolean;
+}
 
+export type RuntimeResponse = PingResponse | RuntimeStateResponse | CaptureObservedResponse;

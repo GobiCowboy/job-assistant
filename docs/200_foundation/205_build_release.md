@@ -10,6 +10,7 @@
 - `npm run test` 通过。
 - `npm run build` 通过。
 - `dist/manifest.json`、`dist/background.js`、`dist/content.js`、`dist/popup.html` 已产出。
+- `dist/page-bridge.js` 已产出。
 
 ## 计划构建产物
 
