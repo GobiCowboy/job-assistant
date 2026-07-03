@@ -43,7 +43,7 @@ v0.1 只解决一个问题：
 | 捕获 Fetch / XHR | 监听用户正常浏览产生的网络响应 | P0 |
 | 采集职位列表 | 从智联列表响应中解析 JobSummary | P0 |
 | 采集职位详情 | 从详情响应中解析 JobDetail | P0 |
-| 自动 Hover | 用户开启后，模拟 Hover 当前可见职位卡片 | P0 |
+| 自动 Hover | 用户开启后，模拟 Hover 当前可见职位卡片，并按需向下滚动补全当前页详情 | P0 |
 | 自动合并 | 根据 `platform + platformJobId` 合并列表和详情 | P0 |
 | 本地保存 | 使用 IndexedDB 保存 RawCapture、ParsedRecord、Job | P0 |
 | 导出 JSON | 导出统一 Job 数组 | P0 |

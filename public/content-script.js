@@ -10,16 +10,22 @@
   const AUTO_HOVER_PAUSE_MS = 2500;
   const AUTO_HOVER_JOBS_CACHE_MS = 2500;
   const AUTO_HOVER_RETRY_MS = 45000;
+  const AUTO_SCROLL_STEP_RATIO = 0.82;
+  const AUTO_SCROLL_SETTLE_MS = 1400;
+  const AUTO_SCROLL_BOTTOM_THRESHOLD_PX = 24;
 
   const autoHoverState = {
     enabled: false,
     timerId: null,
     pausedUntil: 0,
+    ignorePauseUntil: 0,
+    bottomReached: false,
     attemptedAtByJobId: {},
     jobsCache: {
       fetchedAt: 0,
       jobs: []
-    }
+    },
+    mutationObserver: null
   };
 
   function log(level, module, action, message, meta) {
@@ -124,6 +130,10 @@
           return;
         }
 
+        if (reason === 'scroll' && Date.now() < autoHoverState.ignorePauseUntil) {
+          return;
+        }
+
         setPausedUntil(Date.now() + AUTO_HOVER_PAUSE_MS, reason);
       };
     };
@@ -173,6 +183,106 @@
     }
 
     return Date.now() - attemptedAt < AUTO_HOVER_RETRY_MS;
+  }
+
+  function getScrollRoot() {
+    return document.scrollingElement || document.documentElement;
+  }
+
+  function canScrollFurther() {
+    const root = getScrollRoot();
+    const remaining = root.scrollHeight - (root.scrollTop + window.innerHeight);
+    return remaining > AUTO_SCROLL_BOTTOM_THRESHOLD_PX;
+  }
+
+  function scrollForward() {
+    const root = getScrollRoot();
+    const maxScrollTop = Math.max(root.scrollHeight - window.innerHeight, 0);
+    const nextScrollTop = Math.min(
+      root.scrollTop + Math.max(window.innerHeight * AUTO_SCROLL_STEP_RATIO, 240),
+      maxScrollTop
+    );
+
+    if (nextScrollTop <= root.scrollTop + 2) {
+      return false;
+    }
+
+    autoHoverState.ignorePauseUntil = Date.now() + AUTO_SCROLL_SETTLE_MS;
+    window.scrollTo({
+      top: nextScrollTop,
+      behavior: 'smooth'
+    });
+
+    log('info', 'auto_hover', 'page_scrolled', 'Scrolled down to continue completing job details.', {
+      nextScrollTop: nextScrollTop
+    });
+
+    return true;
+  }
+
+  function pauseAtBottom() {
+    if (autoHoverState.bottomReached) {
+      return;
+    }
+
+    autoHoverState.bottomReached = true;
+
+    if (autoHoverState.timerId !== null) {
+      window.clearTimeout(autoHoverState.timerId);
+      autoHoverState.timerId = null;
+    }
+
+    log('info', 'auto_hover', 'bottom_reached', 'Reached the bottom of the current results page. Waiting for page changes.', {
+      selector: AUTO_HOVER_SELECTOR
+    });
+  }
+
+  function resumeFromPageChange(reason) {
+    if (!autoHoverState.enabled || !autoHoverState.bottomReached) {
+      return;
+    }
+
+    autoHoverState.bottomReached = false;
+    autoHoverState.jobsCache.fetchedAt = 0;
+
+    log('info', 'auto_hover', 'resumed', 'Detected page changes and resumed automatic detail completion.', {
+      reason: reason
+    });
+
+    scheduleAutoHover(700);
+  }
+
+  function installMutationObserver() {
+    if (autoHoverState.mutationObserver) {
+      return;
+    }
+
+    const observer = new MutationObserver(function (mutations) {
+      if (!autoHoverState.enabled) {
+        return;
+      }
+
+      const hasMeaningfulChange = mutations.some(function (mutation) {
+        if (mutation.type !== 'childList') {
+          return false;
+        }
+
+        return mutation.addedNodes.length > 0 || mutation.removedNodes.length > 0;
+      });
+
+      if (!hasMeaningfulChange) {
+        return;
+      }
+
+      resumeFromPageChange('mutation');
+    });
+
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true
+    });
+
+    autoHoverState.mutationObserver = observer;
   }
 
   function requestJobs() {
@@ -253,6 +363,10 @@
       return;
     }
 
+    if (autoHoverState.bottomReached) {
+      return;
+    }
+
     if (!isSearchResultPage()) {
       scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
       return;
@@ -298,7 +412,17 @@
 
       if (nextRow) {
         triggerAutoHover(nextRow, getJobIdFromRow(nextRow));
+        scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
+        return;
       }
+
+      if (canScrollFurther() && scrollForward()) {
+        scheduleAutoHover(AUTO_SCROLL_SETTLE_MS);
+        return;
+      }
+
+      pauseAtBottom();
+      return;
     } catch (error) {
       log('error', 'auto_hover', 'run_failed', 'Auto detail completion loop failed.', {
         error: error instanceof Error ? error.message : String(error)
@@ -315,6 +439,8 @@
 
     autoHoverState.enabled = true;
     autoHoverState.pausedUntil = Date.now() + 1200;
+    autoHoverState.ignorePauseUntil = 0;
+    autoHoverState.bottomReached = false;
     autoHoverState.jobsCache.fetchedAt = 0;
 
     log('info', 'auto_hover', 'started', 'Auto detail completion started.', {
@@ -331,6 +457,8 @@
 
     autoHoverState.enabled = false;
     autoHoverState.pausedUntil = 0;
+    autoHoverState.ignorePauseUntil = 0;
+    autoHoverState.bottomReached = false;
     autoHoverState.jobsCache.fetchedAt = 0;
 
     if (autoHoverState.timerId !== null) {
@@ -366,6 +494,7 @@
   });
 
   installPauseListeners();
+  installMutationObserver();
   syncAutoHoverSetting();
 
   log('info', 'capture', 'content_loaded', 'Content script loaded and bridge injected.', {
