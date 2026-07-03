@@ -59,10 +59,6 @@ async function getRuntimeState(): Promise<RuntimeResponse> {
 }
 
 async function processObservedCapture(message: Extract<RuntimeRequest, { type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED }>): Promise<void> {
-  if (!matchesZhilianUrl(message.payload.url)) {
-    return;
-  }
-
   const debugState = await getDebugState();
   await updateDebugState({
     observedCaptureCount: debugState.observedCaptureCount + 1,
@@ -70,6 +66,19 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
     lastObservedSource: message.payload.source,
     lastError: ''
   });
+
+  if (!matchesZhilianUrl(message.payload.url)) {
+    logger.debug({
+      module: 'capture',
+      action: 'unmatched_capture_url',
+      message: 'Observed a Zhilian API response that does not match supported parser paths yet.',
+      meta: {
+        url: message.payload.url,
+        source: message.payload.source
+      }
+    });
+    return;
+  }
 
   const rawCapture = createPlatformRawCapture(PLATFORM.ZHILIAN, message.payload);
   await storage.saveRawCapture(rawCapture);

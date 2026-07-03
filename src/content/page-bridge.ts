@@ -9,14 +9,20 @@ declare global {
 }
 
 const BRIDGE_SOURCE = 'job-collector-bridge';
-const LIST_PATH = '/c/i/search/positions';
-const DETAIL_PATH = '/c/i/jobs/position-detail-new';
 const logger = createLogger();
 
 function shouldCaptureUrl(url: string): boolean {
   try {
     const parsedUrl = new URL(url, window.location.origin);
-    return parsedUrl.pathname === LIST_PATH || parsedUrl.pathname === DETAIL_PATH;
+    const isZhilianApiHost =
+      parsedUrl.hostname === 'fe-api.zhaopin.com' ||
+      parsedUrl.hostname.endsWith('.zhaopin.com');
+
+    if (!isZhilianApiHost) {
+      return false;
+    }
+
+    return parsedUrl.pathname.startsWith('/c/i/');
   } catch {
     return false;
   }

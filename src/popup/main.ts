@@ -33,11 +33,11 @@ function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: u
       </div>
       <div class="stack">
         <div class="row">
-          <span class="footer">已观测响应</span>
+          <span class="footer">已观测 API</span>
           <strong>${state.debug.observedCaptureCount}</strong>
         </div>
         <div class="row">
-          <span class="footer">已解析记录</span>
+          <span class="footer">已解析职位记录</span>
           <strong>${state.debug.parsedRecordCount}</strong>
         </div>
         <p class="footer">${state.debug.lastObservedUrl || '最近还没有捕获到目标接口。'}</p>
