@@ -13,13 +13,17 @@
   const AUTO_SCROLL_STEP_RATIO = 0.82;
   const AUTO_SCROLL_SETTLE_MS = 1400;
   const AUTO_SCROLL_BOTTOM_THRESHOLD_PX = 24;
+  const PAGE_CONTEXT_POLL_MS = 1000;
 
   const autoHoverState = {
     enabled: false,
     timerId: null,
+    pageWatchTimerId: null,
     pausedUntil: 0,
     ignorePauseUntil: 0,
     bottomReached: false,
+    currentPageUrl: window.location.href,
+    currentListSignature: '',
     attemptedAtByJobId: {},
     jobsCache: {
       fetchedAt: 0,
@@ -110,6 +114,29 @@
     autoHoverState.timerId = window.setTimeout(runAutoHoverLoop, delay);
   }
 
+  function schedulePageWatch() {
+    if (autoHoverState.pageWatchTimerId !== null) {
+      return;
+    }
+
+    autoHoverState.pageWatchTimerId = window.setInterval(function () {
+      if (!autoHoverState.enabled) {
+        return;
+      }
+
+      checkPageContextChanges('poll');
+    }, PAGE_CONTEXT_POLL_MS);
+  }
+
+  function clearPageWatch() {
+    if (autoHoverState.pageWatchTimerId === null) {
+      return;
+    }
+
+    window.clearInterval(autoHoverState.pageWatchTimerId);
+    autoHoverState.pageWatchTimerId = null;
+  }
+
   function setPausedUntil(nextTimestamp, reason) {
     const previousPausedUntil = autoHoverState.pausedUntil;
     autoHoverState.pausedUntil = Math.max(autoHoverState.pausedUntil, nextTimestamp);
@@ -185,6 +212,21 @@
     return Date.now() - attemptedAt < AUTO_HOVER_RETRY_MS;
   }
 
+  function getAllRows() {
+    return Array.prototype.slice.call(document.querySelectorAll(AUTO_HOVER_SELECTOR));
+  }
+
+  function buildListSignature(rows) {
+    const ids = rows
+      .slice(0, 8)
+      .map(function (rowElement) {
+        return getJobIdFromRow(rowElement);
+      })
+      .filter(Boolean);
+
+    return `${window.location.href}::${rows.length}::${ids.join('|')}`;
+  }
+
   function getScrollRoot() {
     return document.scrollingElement || document.documentElement;
   }
@@ -252,6 +294,41 @@
     scheduleAutoHover(700);
   }
 
+  function resetPageState(reason) {
+    autoHoverState.bottomReached = false;
+    autoHoverState.pausedUntil = Date.now() + 600;
+    autoHoverState.ignorePauseUntil = 0;
+    autoHoverState.jobsCache.fetchedAt = 0;
+    autoHoverState.attemptedAtByJobId = {};
+    autoHoverState.currentPageUrl = window.location.href;
+    autoHoverState.currentListSignature = buildListSignature(getAllRows());
+
+    log('info', 'auto_hover', 'page_context_reset', 'Detected a refreshed or changed results page and reset auto detail completion state.', {
+      reason: reason,
+      url: window.location.href
+    });
+  }
+
+  function checkPageContextChanges(reason) {
+    const rows = getAllRows();
+    const nextSignature = buildListSignature(rows);
+    const urlChanged = autoHoverState.currentPageUrl !== window.location.href;
+    const listChanged = autoHoverState.currentListSignature && autoHoverState.currentListSignature !== nextSignature;
+
+    if (!urlChanged && !listChanged) {
+      if (!autoHoverState.currentListSignature && nextSignature) {
+        autoHoverState.currentListSignature = nextSignature;
+      }
+      return;
+    }
+
+    resetPageState(urlChanged ? `${reason}_url` : `${reason}_list`);
+
+    if (autoHoverState.enabled) {
+      scheduleAutoHover(700);
+    }
+  }
+
   function installMutationObserver() {
     if (autoHoverState.mutationObserver) {
       return;
@@ -274,7 +351,11 @@
         return;
       }
 
-      resumeFromPageChange('mutation');
+      if (autoHoverState.bottomReached) {
+        resumeFromPageChange('mutation');
+      }
+
+      checkPageContextChanges('mutation');
     });
 
     observer.observe(document.body, {
@@ -441,12 +522,15 @@
     autoHoverState.pausedUntil = Date.now() + 1200;
     autoHoverState.ignorePauseUntil = 0;
     autoHoverState.bottomReached = false;
+    autoHoverState.currentPageUrl = window.location.href;
+    autoHoverState.currentListSignature = buildListSignature(getAllRows());
     autoHoverState.jobsCache.fetchedAt = 0;
 
     log('info', 'auto_hover', 'started', 'Auto detail completion started.', {
       selector: AUTO_HOVER_SELECTOR
     });
 
+    schedulePageWatch();
     scheduleAutoHover(900);
   }
 
@@ -459,12 +543,17 @@
     autoHoverState.pausedUntil = 0;
     autoHoverState.ignorePauseUntil = 0;
     autoHoverState.bottomReached = false;
+    autoHoverState.currentPageUrl = window.location.href;
+    autoHoverState.currentListSignature = '';
     autoHoverState.jobsCache.fetchedAt = 0;
+    autoHoverState.attemptedAtByJobId = {};
 
     if (autoHoverState.timerId !== null) {
       window.clearTimeout(autoHoverState.timerId);
       autoHoverState.timerId = null;
     }
+
+    clearPageWatch();
 
     log('info', 'auto_hover', 'stopped', 'Auto detail completion stopped.');
   }
@@ -496,6 +585,24 @@
   installPauseListeners();
   installMutationObserver();
   syncAutoHoverSetting();
+
+  window.addEventListener('pageshow', function () {
+    checkPageContextChanges('pageshow');
+    syncAutoHoverSetting();
+  });
+
+  window.addEventListener('load', function () {
+    checkPageContextChanges('load');
+    syncAutoHoverSetting();
+  });
+
+  window.addEventListener('popstate', function () {
+    checkPageContextChanges('popstate');
+  });
+
+  window.addEventListener('hashchange', function () {
+    checkPageContextChanges('hashchange');
+  });
 
   log('info', 'capture', 'content_loaded', 'Content script loaded and bridge injected.', {
     url: window.location.href

@@ -98,7 +98,7 @@ function renderAutoDetailSection(autoHoverEnabled: boolean): string {
         <h2 class="panel-title">详情补全</h2>
         <span class="badge">${autoHoverEnabled ? '运行中' : '未开启'}</span>
       </div>
-      <p class="footer">会从当前页面一路往下补全详情。滚到列表底部后会暂停，等页面有新变化再继续。</p>
+      <p class="footer">开启后会记住当前状态。刷新、翻页或列表变化后，会自动继续补全；滚到当前页底部时暂停等待。</p>
       <button class="button ${autoHoverEnabled ? 'button-secondary' : 'button-primary'}" id="toggle-auto-enrich" type="button">
         ${autoHoverEnabled ? '停止自动补全' : '自动补全当前页面'}
       </button>
