@@ -14,7 +14,7 @@
 
 - `Content Script` 注入 `page-bridge.js`。
 - `Page Bridge` 运行在页面上下文，拦截招聘网站页面自己的 `fetch / XHR`。
-- 命中智联职位列表或详情接口后，将响应体通过 `window.postMessage` 发回扩展。
+- 命中智联 `/c/i/` 候选接口后，将响应体通过 `window.postMessage` 发回扩展。
 - `Content Script` 将观察结果转发给 Background。
 
 ## 为什么要用 Page Bridge
@@ -37,10 +37,16 @@ chrome.runtime.sendMessage
 background
 ```
 
-## 当前已接入的智联接口
+## 当前已接入的智联接口族
 
-- `/c/i/search/positions`
+- `/c/i/search/*`
 - `/c/i/jobs/position-detail-new`
+
+说明：
+
+- 列表捕获不再只依赖固定的 `/c/i/search/positions`。
+- 当前会先保留 `search` 家族接口，再由 Parser 按响应体内容识别是否真的是职位列表。
+- 这样即使智联把列表接口换成别的 `search` 子路径，也不会立刻失效。
 
 ## 文件位置
 

@@ -5,19 +5,34 @@ import { getSafeErrorMessage } from '../shared/utils/runtime';
 
 const logger = createLogger();
 
+function simplifyObservedUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    const number = parsed.searchParams.get('number');
+
+    if (number) {
+      return `${parsed.pathname} · ${number}`;
+    }
+
+    return parsed.pathname;
+  } catch {
+    return url;
+  }
+}
+
 function renderStats(totalJobs: number, detailJobs: number, missingDetails: number): string {
   return `
     <div class="metrics">
       <div class="metric">
-        <span class="metric-label">职位</span>
+        <span class="metric-label">唯一职位</span>
         <span class="metric-value">${totalJobs}</span>
       </div>
       <div class="metric">
-        <span class="metric-label">详情</span>
+        <span class="metric-label">详情已抓</span>
         <span class="metric-value">${detailJobs}</span>
       </div>
       <div class="metric">
-        <span class="metric-label">缺失</span>
+        <span class="metric-label">待补详情</span>
         <span class="metric-value">${missingDetails}</span>
       </div>
     </div>
@@ -27,9 +42,9 @@ function renderStats(totalJobs: number, detailJobs: number, missingDetails: numb
 function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: unknown }>): string {
   const recentObservedUrls = state.debug.recentObservedUrls.length
     ? `
-        <div class="stack">
+        <div class="stack debug-list">
           ${state.debug.recentObservedUrls
-            .map((url) => `<p class="footer">${url}</p>`)
+            .map((url) => `<p class="debug-item" title="${url}">${simplifyObservedUrl(url)}</p>`)
             .join('')}
         </div>
       `
@@ -50,7 +65,7 @@ function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: u
           <span class="footer">已解析职位记录</span>
           <strong>${state.debug.parsedRecordCount}</strong>
         </div>
-        <p class="footer">${state.debug.lastObservedUrl || '最近还没有捕获到目标接口。'}</p>
+        <p class="footer">最近命中：${state.debug.lastObservedUrl ? simplifyObservedUrl(state.debug.lastObservedUrl) : '还没有捕获到目标接口。'}</p>
         ${recentObservedUrls}
         ${state.debug.lastError ? `<p class="footer">错误：${state.debug.lastError}</p>` : ''}
       </div>
@@ -76,6 +91,7 @@ function renderApp(state: RuntimeResponse): string {
             <span class="badge">${state.autoHoverEnabled ? '自动 Hover 已开' : '自动 Hover 未开'}</span>
           </div>
           ${renderStats(totalJobs, detailJobs, missingDetails)}
+          <p class="footer">按 <code>platformJobId</code> 去重统计；同一职位重复打开不会重复计数。</p>
         </section>
 
         ${renderDebugSection(state)}

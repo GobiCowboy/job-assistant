@@ -71,11 +71,11 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
     recentObservedUrls: nextRecentObservedUrls
   });
 
-  if (!matchesZhilianUrl(message.payload.url)) {
+  if (!matchesZhilianUrl(message.payload.url, message.payload.responseBody)) {
     logger.debug({
       module: 'capture',
       action: 'unmatched_capture_url',
-      message: 'Observed a Zhilian API response that does not match supported parser paths yet.',
+      message: 'Observed a Zhilian API response outside current capture candidates.',
       meta: {
         url: message.payload.url,
         source: message.payload.source
@@ -102,6 +102,17 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
   const parsedRecords = parseRawCapture(rawCapture);
 
   if (parsedRecords.length === 0) {
+    logger.debug({
+      module: 'parser',
+      action: 'candidate_capture_unparsed',
+      message: 'Saved a candidate capture but did not recognize it as a job list or detail payload.',
+      meta: {
+        platform: rawCapture.platform,
+        source: rawCapture.source,
+        url: rawCapture.url,
+        rawCaptureId: rawCapture.id
+      }
+    });
     return;
   }
 

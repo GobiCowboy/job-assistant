@@ -2,6 +2,8 @@ import type { CaptureKind, JobDetail, JobSummary, ParsedRecord, RawCapture } fro
 import { createParsedRecordId, normalizeSkillLabel, normalizeWelfareLabel, PLATFORM } from '../../shared/utils/jobs';
 import { isPlainObject } from '../../shared/utils/runtime';
 
+const API_PREFIX = '/c/i/';
+const SEARCH_PREFIX = '/c/i/search/';
 const LIST_PATH = '/c/i/search/positions';
 const DETAIL_PATH = '/c/i/jobs/position-detail-new';
 
@@ -90,7 +92,38 @@ function findSummaryCandidates(data: unknown): Record<string, unknown>[] {
   return [];
 }
 
-export function detectZhilianCaptureKind(url: string): CaptureKind | null {
+function isZhilianApiUrl(url: string): boolean {
+  try {
+    const parsedUrl = new URL(url);
+    return parsedUrl.hostname.endsWith('zhaopin.com') && parsedUrl.pathname.startsWith(API_PREFIX);
+  } catch {
+    return false;
+  }
+}
+
+function detectCaptureKindFromBody(body: unknown): CaptureKind | null {
+  if (!isPlainObject(body) || !isPlainObject(body.data)) {
+    return null;
+  }
+
+  const detail = isPlainObject(body.data.detailedPosition) ? body.data.detailedPosition : null;
+
+  if (detail && getString(detail, ['positionNumber', 'number'])) {
+    return 'job_detail';
+  }
+
+  if (findSummaryCandidates(body.data).length > 0) {
+    return 'job_list';
+  }
+
+  return null;
+}
+
+export function detectZhilianCaptureKind(url: string, responseBody?: unknown): CaptureKind | null {
+  if (!isZhilianApiUrl(url)) {
+    return null;
+  }
+
   try {
     const parsedUrl = new URL(url);
 
@@ -102,14 +135,34 @@ export function detectZhilianCaptureKind(url: string): CaptureKind | null {
       return 'job_detail';
     }
 
-    return null;
+    const parsedBody = parseJsonBody(responseBody);
+    return detectCaptureKindFromBody(parsedBody);
   } catch {
     return null;
   }
 }
 
-export function matchesZhilianUrl(url: string): boolean {
-  return detectZhilianCaptureKind(url) !== null;
+export function matchesZhilianUrl(url: string, responseBody?: unknown): boolean {
+  if (!isZhilianApiUrl(url)) {
+    return false;
+  }
+
+  try {
+    const parsedUrl = new URL(url);
+
+    if (
+      parsedUrl.pathname === LIST_PATH ||
+      parsedUrl.pathname === DETAIL_PATH ||
+      parsedUrl.pathname.startsWith(SEARCH_PREFIX)
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  const parsedBody = parseJsonBody(responseBody);
+  return detectCaptureKindFromBody(parsedBody) !== null;
 }
 
 function parseSummaryRecords(capture: RawCapture, body: unknown): ParsedRecord[] {
@@ -215,13 +268,12 @@ function parseDetailRecord(capture: RawCapture, body: unknown): ParsedRecord[] {
 }
 
 export function parseZhilianCapture(capture: RawCapture): ParsedRecord[] {
-  const captureKind = detectZhilianCaptureKind(capture.url);
+  const parsedBody = parseJsonBody(capture.responseBody);
+  const captureKind = detectZhilianCaptureKind(capture.url, parsedBody);
 
   if (!captureKind) {
     return [];
   }
-
-  const parsedBody = parseJsonBody(capture.responseBody);
 
   if (captureKind === 'job_list') {
     return parseSummaryRecords(capture, parsedBody);

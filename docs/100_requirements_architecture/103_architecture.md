@@ -74,6 +74,7 @@ JSON
 - `Content Script` 负责注入 `page-bridge.js`。
 - `Page Bridge` 运行在页面上下文，真正拦截招聘网站页面自己的 `fetch / XHR`。
 - 捕获结果通过 `window.postMessage` 传回扩展，再由 Background 处理。
+- 智联当前先保留 `/c/i/search/*` 与详情接口，再由 Parser 基于响应体识别列表或详情。
 
 ### Parser Layer
 
@@ -185,6 +186,6 @@ adapters/
 ## 风险边界
 
 - 页面 DOM 改版会影响自动 Hover。
-- 平台响应字段变化会影响 Parser。
+- 平台响应字段变化会影响 Parser，但当前已从固定路径识别升级为“候选接口 + 响应体识别”。
 - Capture 监听能力受浏览器扩展机制限制。
 - v0.1 必须先验证智联主路径，不提前扩展多平台。
