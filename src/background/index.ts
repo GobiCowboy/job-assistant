@@ -59,6 +59,13 @@ async function getRuntimeState(): Promise<RuntimeResponse> {
   };
 }
 
+async function getJobsState(): Promise<RuntimeResponse> {
+  return {
+    ok: true,
+    jobs: await storage.getJobs()
+  };
+}
+
 async function processObservedCapture(message: Extract<RuntimeRequest, { type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED }>): Promise<void> {
   const debugState = await getDebugState();
   const nextRecentObservedUrls = [message.payload.url, ...debugState.recentObservedUrls.filter((url) => url !== message.payload.url)].slice(0, 8);
@@ -157,6 +164,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 
       if (message.type === MESSAGE_TYPE.GET_RUNTIME_STATE) {
         sendResponse(await getRuntimeState());
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPE.GET_JOBS) {
+        sendResponse(await getJobsState());
         return;
       }
 

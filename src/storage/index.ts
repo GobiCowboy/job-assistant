@@ -30,6 +30,7 @@ export interface RuntimeStorage {
   saveParsedRecords(records: ParsedRecord[]): Promise<void>;
   upsertJobs(records: ParsedRecord[]): Promise<void>;
   getRuntimeStats(): Promise<RuntimeStats>;
+  getJobs(): Promise<Job[]>;
   clearAll(): Promise<void>;
 }
 
@@ -90,6 +91,15 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
       detailJobs: jobs.filter((job) => job.detailCaptured).length,
       missingDetails: jobs.filter((job) => !job.detailCaptured).length
     };
+  }
+
+  async getJobs(): Promise<Job[]> {
+    const db = await this.getDb();
+    const transaction = db.transaction(JOB_STORE, 'readonly');
+    const store = transaction.objectStore(JOB_STORE);
+    const jobs = await promisifyRequest<Job[]>(store.getAll());
+
+    return jobs.sort((left, right) => right.lastUpdatedAt.localeCompare(left.lastUpdatedAt));
   }
 
   async clearAll(): Promise<void> {

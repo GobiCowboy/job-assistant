@@ -1,9 +1,12 @@
 import './styles.css';
 import { createLogger } from '../logging';
+import { exportJobsAsCsv, exportJobsAsJson } from '../export';
+import type { Job } from '../shared/models/job';
 import { MESSAGE_TYPE, type RuntimeResponse } from '../shared/types/messages';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
 
 const logger = createLogger();
+const JOB_PREVIEW_LIMIT = 12;
 
 function simplifyObservedUrl(url: string): string {
   try {
@@ -36,6 +39,51 @@ function renderStats(totalJobs: number, detailJobs: number, missingDetails: numb
         <span class="metric-value">${missingDetails}</span>
       </div>
     </div>
+  `;
+}
+
+function renderJobs(jobs: Job[]): string {
+  if (jobs.length === 0) {
+    return `
+      <section class="panel stack">
+        <div class="row">
+          <h2 class="panel-title">职位预览</h2>
+          <span class="badge">0 条</span>
+        </div>
+        <p class="footer">当前还没有职位入库。先在智联列表页正常浏览，或触发详情采集。</p>
+      </section>
+    `;
+  }
+
+  const previewJobs = jobs.slice(0, JOB_PREVIEW_LIMIT);
+
+  return `
+    <section class="panel stack">
+      <div class="row">
+        <h2 class="panel-title">职位预览</h2>
+        <span class="badge">最近 ${previewJobs.length} / 共 ${jobs.length}</span>
+      </div>
+      <div class="job-list">
+        ${previewJobs
+          .map(
+            (job) => `
+              <article class="job-item">
+                <div class="row row-start">
+                  <div class="job-main">
+                    <h3 class="job-title">${job.title || '未命名职位'}</h3>
+                    <p class="job-company">${job.company || '未知公司'}</p>
+                  </div>
+                  <span class="mini-badge">${job.detailCaptured ? '详情已抓' : '仅列表'}</span>
+                </div>
+                <p class="job-meta">${[job.city, job.district, job.salary].filter(Boolean).join(' · ') || '字段待补充'}</p>
+                <p class="job-meta">${[job.experience, job.education].filter(Boolean).join(' · ') || '经验/学历待补充'}</p>
+                <p class="job-id"><code>${job.platformJobId}</code></p>
+              </article>
+            `
+          )
+          .join('')}
+      </div>
+    </section>
   `;
 }
 
@@ -95,11 +143,6 @@ function renderApp(state: RuntimeResponse): string {
         </section>
 
         ${renderDebugSection(state)}
-
-        <section class="panel stack">
-          <button class="button button-primary" id="refresh-state" type="button">刷新状态</button>
-          <p class="footer">当前版本已接入采集观察、基础解析、合并和本地存储链路。</p>
-        </section>
       </div>
     `;
   }
@@ -114,12 +157,10 @@ function renderApp(state: RuntimeResponse): string {
   `;
 }
 
-async function fetchRuntimeState(): Promise<RuntimeResponse> {
+async function sendRuntimeMessage(message: { type: string }): Promise<RuntimeResponse> {
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(
-      {
-        type: MESSAGE_TYPE.GET_RUNTIME_STATE
-      },
+      message,
       (response: RuntimeResponse | undefined) => {
         const runtimeError = chrome.runtime.lastError;
 
@@ -139,6 +180,45 @@ async function fetchRuntimeState(): Promise<RuntimeResponse> {
   });
 }
 
+async function fetchRuntimeState(): Promise<Extract<RuntimeResponse, { ok: true; stats: unknown }>> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.GET_RUNTIME_STATE
+  });
+
+  if (!('stats' in response)) {
+    throw new Error('Background returned unexpected runtime state payload.');
+  }
+
+  return response;
+}
+
+async function fetchJobs(): Promise<Job[]> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.GET_JOBS
+  });
+
+  if (!('jobs' in response)) {
+    throw new Error('Background returned unexpected jobs payload.');
+  }
+
+  return response.jobs;
+}
+
+function downloadTextFile(filename: string, contents: string, mimeType: string): void {
+  const blob = new Blob([contents], { type: mimeType });
+  const objectUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objectUrl;
+  anchor.download = filename;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+}
+
+function buildExportFilename(extension: 'json' | 'csv'): string {
+  const timestamp = new Date().toISOString().replaceAll(':', '-');
+  return `job-collector-${timestamp}.${extension}`;
+}
+
 async function mount(): Promise<void> {
   const app = document.querySelector<HTMLDivElement>('#app');
 
@@ -147,8 +227,39 @@ async function mount(): Promise<void> {
   }
 
   try {
-    const state = await fetchRuntimeState();
-    app.innerHTML = renderApp(state);
+    const [state, jobs] = await Promise.all([fetchRuntimeState(), fetchJobs()]);
+    app.innerHTML = `
+      ${renderApp(state)}
+      ${renderJobs(jobs)}
+      <section class="panel stack">
+        <div class="row">
+          <h2 class="panel-title">导出</h2>
+          <span class="badge">本地文件</span>
+        </div>
+        <div class="button-row">
+          <button class="button button-primary" id="export-json" type="button">导出 JSON</button>
+          <button class="button button-secondary" id="export-csv" type="button">导出 CSV</button>
+        </div>
+        <button class="button button-secondary" id="refresh-state" type="button">刷新状态</button>
+        <p class="footer">当前数据保存在扩展自己的 IndexedDB 中，导出时会生成本地下载文件。</p>
+      </section>
+    `;
+
+    app.querySelector<HTMLButtonElement>('#export-json')?.addEventListener('click', () => {
+      downloadTextFile(
+        buildExportFilename('json'),
+        exportJobsAsJson(jobs),
+        'application/json;charset=utf-8'
+      );
+    });
+
+    app.querySelector<HTMLButtonElement>('#export-csv')?.addEventListener('click', () => {
+      downloadTextFile(
+        buildExportFilename('csv'),
+        exportJobsAsCsv(jobs),
+        'text/csv;charset=utf-8'
+      );
+    });
 
     app.querySelector<HTMLButtonElement>('#refresh-state')?.addEventListener('click', () => {
       void mount();
