@@ -50,8 +50,9 @@ background
 
 ## 文件位置
 
-- [content index.ts](/Users/jago/Documents/docker/project/Employee/src/content/index.ts)
-- [page-bridge.ts](/Users/jago/Documents/docker/project/Employee/src/content/page-bridge.ts)
+- [content-script.js](/Users/jago/Documents/docker/project/Employee/public/content-script.js)
+- [page-bridge.js](/Users/jago/Documents/docker/project/Employee/public/page-bridge.js)
+- [background index.ts](/Users/jago/Documents/docker/project/Employee/src/background/index.ts)
 - [manifest.json](/Users/jago/Documents/docker/project/Employee/public/manifest.json)
 
 ## 边界

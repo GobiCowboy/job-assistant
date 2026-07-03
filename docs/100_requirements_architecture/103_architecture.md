@@ -33,7 +33,7 @@ IndexedDB
         │
         ▼
 Export Layer
-JSON
+JSON / CSV
 ```
 
 ## 分层职责
@@ -136,11 +136,10 @@ JSON
 职责：
 
 - 从 Job 表读取数据。
-- 导出 JSON。
+- 导出 JSON / CSV。
 
 边界：
 
-- v0.1 不导出 CSV。
 - v0.1 不导出 RawCapture。
 
 ## 消息流

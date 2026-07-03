@@ -6,7 +6,7 @@
 
 | 文档 | 说明 | 状态 |
 |------|------|------|
-| [完整 PRD](PRD_Job_Collector_v0.1.md) | 产品完整需求文档 | 已完成 v0.1 初稿 |
+| [完整 PRD](PRD_Job_Collector_v0.1.md) | 产品完整需求文档 | 已更新为 v0.1 已落地版本 |
 | [README](../README.md) | 项目入口说明 | 已创建 |
 | [AGENTS](../AGENTS.md) | Agent 协作入口 | 已创建 |
 
@@ -38,6 +38,9 @@
 - [302 Zhilian Parser](300_features/302_zhilian_parser.md)
 - [303 Merge Layer](300_features/303_merge_layer.md)
 - [304 Storage Layer](300_features/304_storage_layer.md)
+- [305 Auto Hover](300_features/305_auto_hover.md)
+- [306 Popup UI](300_features/306_popup_ui.md)
+- [307 Export Layer](300_features/307_export_layer.md)
 - [308 Logging](300_features/308_logging.md)
 
 后续按 `301_功能名.md` 递增创建。

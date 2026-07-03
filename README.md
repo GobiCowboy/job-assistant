@@ -7,9 +7,9 @@ Job Collector 是一个职位数据采集器。它在用户正常浏览招聘网
 ## 当前阶段
 
 - 产品版本：v0.1
-- 当前状态：采集链路第一版已接通
+- 当前状态：v0.1 已完成并可本地加载使用
 - 第一版平台：智联招聘
-- 第一版目标：采集职位列表和详情，合并为统一 Job Model，本地保存并导出 JSON
+- 第一版目标：采集职位列表和详情，合并为统一 Job Model，本地保存并导出 JSON / CSV
 
 ## 核心原则
 
@@ -38,7 +38,7 @@ Job Collector 是一个职位数据采集器。它在用户正常浏览招聘网
 - Page Bridge 注入拦截页面 `fetch / XHR`
 - 原生 Popup UI
 - IndexedDB
-- JSON Export
+- JSON / CSV Export
 - Adapter + Parser 架构
 
 ## 本地命令

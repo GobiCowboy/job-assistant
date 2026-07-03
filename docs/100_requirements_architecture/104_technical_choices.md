@@ -10,12 +10,12 @@
 | 语言 | TypeScript | 类型约束 Parser、Job Model 和消息通信 | 已落地 |
 | 构建 | Vite 多入口构建 | 同时产出 popup、background、content 和 public 资源 | 已落地 |
 | 页面拦截方式 | Page Bridge + Content Script 转发 | Chrome content script 隔离环境无法直接拦页面原生 `fetch / XHR` | 已落地 |
-| 存储 | IndexedDB | 适合本地大量 JSON，浏览器原生可用 | 方案锁定，待实现 |
-| IndexedDB 封装 | Dexie 或原生封装 | 简化索引、事务、迁移 | 待最终确认 |
+| 存储 | IndexedDB | 适合本地大量 JSON，浏览器原生可用 | 已落地 |
+| IndexedDB 封装 | 原生封装 | 当前结构简单，先控制依赖和迁移成本 | 已落地 |
 | UI | 原生 HTML/CSS/TypeScript | Popup 很简单，优先控制复杂度 | 已落地 |
 | 测试 | Vitest | 适合 TypeScript 单元测试 | 已落地 |
 | E2E | Playwright | 后续验证扩展 UI 和页面交互 | 待最终确认 |
-| 导出 | Blob + download API | 浏览器内直接导出 JSON | 方案锁定，待实现 |
+| 导出 | Blob + download API | 浏览器内直接导出 JSON / CSV | 已落地 |
 
 ## 关键取舍
 
@@ -38,11 +38,11 @@ Electron 可以作为后续 SQLite 和本地应用阶段，不进入 v0.1。
 
 Parser 独立后，新增 Boss、猎聘时只增加 Adapter，不改核心合并和存储逻辑。
 
-### 为什么 v0.1 只导出 JSON
+### 为什么 v0.1 先做浏览器内文件导出
 
 JSON 最适合作为后续 AI、脚本和数据迁移的基础格式。
 
-CSV、Excel、Notion 都依赖字段稳定后再做。
+同时补一个轻量 CSV，方便非技术用户先在表格工具里快速查看。
 
 ## 暂不引入
 
@@ -64,6 +64,7 @@ CSV、Excel、Notion 都依赖字段稳定后再做。
 | Manifest | MV3 |
 | 自动 Hover DOM 定位 | 放入 Adapter |
 | 页面网络监听 | Page Bridge |
+| IndexedDB 封装 | 原生封装 |
 
 ## 待确认问题
 

@@ -24,7 +24,7 @@
 - 自动 Hover 必须用户主动开启，且只作用于当前页面可见职位。
 - Job 唯一键为 `platform + platformJobId`。
 - 缺失 `platformJobId` 的记录不得写入最终 Job 表。
-- v0.1 不做 AI、CRM、云同步、自动翻页、主动补全详情。
+- v0.1 不做 AI、CRM、云同步、自动翻页、后台主动补全详情接口调用。
 
 ## 开发顺序
 

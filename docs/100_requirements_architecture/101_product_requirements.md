@@ -46,7 +46,7 @@ v0.1 只解决一个问题：
 | 自动 Hover | 用户开启后，模拟 Hover 当前可见职位卡片，并按需向下滚动补全当前页详情 | P0 |
 | 自动合并 | 根据 `platform + platformJobId` 合并列表和详情 | P0 |
 | 本地保存 | 使用 IndexedDB 保存 RawCapture、ParsedRecord、Job | P0 |
-| 导出 JSON | 导出统一 Job 数组 | P0 |
+| 导出 JSON / CSV | 导出统一 Job 数组，满足本地查看和二次分析 | P0 |
 
 ## v0.1 不做
 
@@ -79,8 +79,8 @@ v0.1 完成时应满足：
 - 可以通过用户浏览、手动 Hover 或自动 Hover 采集详情。
 - 连续采集 100 条职位后不产生重复 Job。
 - 已保存数据刷新页面和重启浏览器后仍然存在。
-- 可以导出 JSON。
-- 导出的 JSON 字段符合统一 Job Model。
+- 可以导出 JSON / CSV。
+- 导出的 JSON / CSV 字段符合统一 Job Model。
 - 插件不主动请求招聘网站接口。
 
 ## 权威来源

@@ -9,7 +9,7 @@
 - `npm run typecheck` 通过。
 - `npm run test` 通过。
 - `npm run build` 通过。
-- `dist/manifest.json`、`dist/background.js`、`dist/content.js`、`dist/popup.html` 已产出。
+- `dist/manifest.json`、`dist/background.js`、`dist/content-script.js`、`dist/popup.html` 已产出。
 - `dist/page-bridge.js` 已产出。
 
 ## 计划构建产物
@@ -76,11 +76,11 @@ v0.1 只做本地开发者模式加载。
 ## 发布检查
 
 - [x] 构建成功。
-- [ ] `dist/` 可被 Chrome 加载。
-- [ ] 智联列表采集成功。
-- [ ] 自动 Hover 可停止。
-- [ ] JSON 导出成功。
-- [ ] 插件没有主动请求招聘网站接口。
+- [x] `dist/` 可被 Chrome 加载。
+- [x] 智联列表采集成功。
+- [x] 自动 Hover 可停止。
+- [x] JSON / CSV 导出成功。
+- [x] 插件没有主动请求招聘网站接口。
 
 ## 回滚方式
 
