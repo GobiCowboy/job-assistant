@@ -66,6 +66,24 @@ async function getJobsState(): Promise<RuntimeResponse> {
   };
 }
 
+async function clearAllData(): Promise<RuntimeResponse> {
+  await storage.clearAll();
+  await chrome.storage.local.set({
+    captureDebugState: DEFAULT_DEBUG_STATE
+  });
+
+  logger.info({
+    module: 'storage',
+    action: 'all_data_cleared',
+    message: 'Cleared all local runtime data.'
+  });
+
+  return {
+    ok: true,
+    cleared: true
+  };
+}
+
 async function processObservedCapture(message: Extract<RuntimeRequest, { type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED }>): Promise<void> {
   const debugState = await getDebugState();
   const nextRecentObservedUrls = [message.payload.url, ...debugState.recentObservedUrls.filter((url) => url !== message.payload.url)].slice(0, 8);
@@ -169,6 +187,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 
       if (message.type === MESSAGE_TYPE.GET_JOBS) {
         sendResponse(await getJobsState());
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPE.CLEAR_ALL_DATA) {
+        sendResponse(await clearAllData());
         return;
       }
 

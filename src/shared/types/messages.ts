@@ -4,6 +4,7 @@ export const MESSAGE_TYPE = {
   PING: 'ping',
   GET_RUNTIME_STATE: 'get_runtime_state',
   GET_JOBS: 'get_jobs',
+  CLEAR_ALL_DATA: 'clear_all_data',
   RAW_CAPTURE_OBSERVED: 'raw_capture_observed'
 } as const;
 
@@ -19,12 +20,21 @@ export interface JobsRequest {
   type: typeof MESSAGE_TYPE.GET_JOBS;
 }
 
+export interface ClearAllDataRequest {
+  type: typeof MESSAGE_TYPE.CLEAR_ALL_DATA;
+}
+
 export interface RawCaptureObservedRequest {
   type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED;
   payload: ObservedCapture;
 }
 
-export type RuntimeRequest = PingRequest | RuntimeStateRequest | JobsRequest | RawCaptureObservedRequest;
+export type RuntimeRequest =
+  | PingRequest
+  | RuntimeStateRequest
+  | JobsRequest
+  | ClearAllDataRequest
+  | RawCaptureObservedRequest;
 
 export interface PingResponse {
   ok: true;
@@ -48,4 +58,14 @@ export interface CaptureObservedResponse {
   accepted: boolean;
 }
 
-export type RuntimeResponse = PingResponse | RuntimeStateResponse | JobsResponse | CaptureObservedResponse;
+export interface ClearAllDataResponse {
+  ok: true;
+  cleared: true;
+}
+
+export type RuntimeResponse =
+  | PingResponse
+  | RuntimeStateResponse
+  | JobsResponse
+  | CaptureObservedResponse
+  | ClearAllDataResponse;

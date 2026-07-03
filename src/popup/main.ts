@@ -27,11 +27,11 @@ function renderStats(totalJobs: number, detailJobs: number, missingDetails: numb
   return `
     <div class="metrics">
       <div class="metric">
-        <span class="metric-label">唯一职位</span>
+        <span class="metric-label">已保存职位</span>
         <span class="metric-value">${totalJobs}</span>
       </div>
       <div class="metric">
-        <span class="metric-label">详情已抓</span>
+        <span class="metric-label">详情完整</span>
         <span class="metric-value">${detailJobs}</span>
       </div>
       <div class="metric">
@@ -73,11 +73,15 @@ function renderJobs(jobs: Job[]): string {
                     <h3 class="job-title">${job.title || '未命名职位'}</h3>
                     <p class="job-company">${job.company || '未知公司'}</p>
                   </div>
-                  <span class="mini-badge">${job.detailCaptured ? '详情已抓' : '仅列表'}</span>
+                  <span class="mini-badge">${job.detailCaptured ? '详情完整' : '待补详情'}</span>
                 </div>
                 <p class="job-meta">${[job.city, job.district, job.salary].filter(Boolean).join(' · ') || '字段待补充'}</p>
                 <p class="job-meta">${[job.experience, job.education].filter(Boolean).join(' · ') || '经验/学历待补充'}</p>
-                <p class="job-id"><code>${job.platformJobId}</code></p>
+                ${
+                  job.url
+                    ? `<a class="job-link" href="${job.url}" target="_blank" rel="noreferrer">打开职位</a>`
+                    : ''
+                }
               </article>
             `
           )
@@ -99,12 +103,12 @@ function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: u
     : '<p class="footer">最近还没有累计到观测历史。</p>';
 
   return `
-    <section class="panel">
-      <div class="row">
-        <h2 class="panel-title">调试状态</h2>
+    <details class="panel debug-panel">
+      <summary class="debug-summary">
+        <span class="panel-title debug-title">调试信息</span>
         <span class="badge">${state.debug.lastObservedSource || '未观测'}</span>
-      </div>
-      <div class="stack">
+      </summary>
+      <div class="stack debug-content">
         <div class="row">
           <span class="footer">已观测 API</span>
           <strong>${state.debug.observedCaptureCount}</strong>
@@ -117,7 +121,7 @@ function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: u
         ${recentObservedUrls}
         ${state.debug.lastError ? `<p class="footer">错误：${state.debug.lastError}</p>` : ''}
       </div>
-    </section>
+    </details>
   `;
 }
 
@@ -127,22 +131,22 @@ function renderApp(state: RuntimeResponse): string {
 
     return `
       <div class="shell">
-        <section class="hero">
-          <p class="eyebrow">Job Collector</p>
-          <h1 class="title">0.1</h1>
-          <p class="subtitle">扩展骨架已经就位。下一步我们会把采集、解析、合并和存储逐块接上。</p>
+        <section class="panel header-panel">
+          <div class="row row-start">
+            <div class="header-copy">
+              <p class="eyebrow">职位采集器</p>
+              <h1 class="title">本地职位库</h1>
+              <p class="subtitle">浏览职位时，已抓到的数据会自动保存在这里。</p>
+            </div>
+            <span class="status-pill">${state.autoHoverEnabled ? '自动补全详情：已开启' : '自动补全详情：未开启'}</span>
+          </div>
         </section>
 
         <section class="panel">
-          <div class="row">
-            <h2 class="panel-title">当前状态</h2>
-            <span class="badge">${state.autoHoverEnabled ? '自动 Hover 已开' : '自动 Hover 未开'}</span>
-          </div>
+          <h2 class="panel-title">采集状态</h2>
           ${renderStats(totalJobs, detailJobs, missingDetails)}
-          <p class="footer">按 <code>platformJobId</code> 去重统计；同一职位重复打开不会重复计数。</p>
+          <p class="footer">重复职位会自动合并，不会重复保存。</p>
         </section>
-
-        ${renderDebugSection(state)}
       </div>
     `;
   }
@@ -204,6 +208,16 @@ async function fetchJobs(): Promise<Job[]> {
   return response.jobs;
 }
 
+async function clearAllData(): Promise<void> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.CLEAR_ALL_DATA
+  });
+
+  if (!('cleared' in response) || response.cleared !== true) {
+    throw new Error('Background did not confirm data clearing.');
+  }
+}
+
 function downloadTextFile(filename: string, contents: string, mimeType: string): void {
   const blob = new Blob([contents], { type: mimeType });
   const objectUrl = URL.createObjectURL(blob);
@@ -233,16 +247,20 @@ async function mount(): Promise<void> {
       ${renderJobs(jobs)}
       <section class="panel stack">
         <div class="row">
-          <h2 class="panel-title">导出</h2>
+          <h2 class="panel-title">数据操作</h2>
           <span class="badge">本地文件</span>
         </div>
         <div class="button-row">
           <button class="button button-primary" id="export-json" type="button">导出 JSON</button>
           <button class="button button-secondary" id="export-csv" type="button">导出 CSV</button>
         </div>
-        <button class="button button-secondary" id="refresh-state" type="button">刷新状态</button>
-        <p class="footer">当前数据保存在扩展自己的 IndexedDB 中，导出时会生成本地下载文件。</p>
+        <div class="button-row button-row-single">
+          <button class="button button-danger" id="clear-data" type="button">清空本地数据</button>
+          <button class="button button-secondary" id="refresh-state" type="button">刷新数据</button>
+        </div>
+        <p class="footer">导出会生成本地文件。清空后，当前职位、解析记录和采集缓存都会一起删除。</p>
       </section>
+      ${renderDebugSection(state)}
     `;
 
     app.querySelector<HTMLButtonElement>('#export-json')?.addEventListener('click', () => {
@@ -259,6 +277,18 @@ async function mount(): Promise<void> {
         exportJobsAsCsv(jobs),
         'text/csv;charset=utf-8'
       );
+    });
+
+    app.querySelector<HTMLButtonElement>('#clear-data')?.addEventListener('click', () => {
+      const confirmed = window.confirm('清空后，当前已保存的职位和采集记录都会删除。确定继续吗？');
+
+      if (!confirmed) {
+        return;
+      }
+
+      void clearAllData().then(() => {
+        void mount();
+      });
     });
 
     app.querySelector<HTMLButtonElement>('#refresh-state')?.addEventListener('click', () => {
