@@ -334,6 +334,19 @@
       return;
     }
 
+    const targetNode = document.body || document.documentElement;
+
+    if (!targetNode) {
+      window.addEventListener(
+        'DOMContentLoaded',
+        function handleObserverInstall() {
+          installMutationObserver();
+        },
+        { once: true }
+      );
+      return;
+    }
+
     const observer = new MutationObserver(function (mutations) {
       if (!autoHoverState.enabled) {
         return;
@@ -358,7 +371,7 @@
       checkPageContextChanges('mutation');
     });
 
-    observer.observe(document.body, {
+    observer.observe(targetNode, {
       childList: true,
       subtree: true
     });
