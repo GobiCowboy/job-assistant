@@ -1,13 +1,30 @@
 (function () {
   const MESSAGE_TYPE = {
-    RAW_CAPTURE_OBSERVED: 'raw_capture_observed'
+    RAW_CAPTURE_OBSERVED: 'raw_capture_observed',
+    GET_JOBS: 'get_jobs'
   };
 
   const BRIDGE_SOURCE = 'job-collector-bridge';
+  const AUTO_HOVER_SELECTOR = '.jobinfo__name-row';
+  const AUTO_HOVER_INTERVAL_MS = 1100;
+  const AUTO_HOVER_PAUSE_MS = 2500;
+  const AUTO_HOVER_JOBS_CACHE_MS = 2500;
+  const AUTO_HOVER_RETRY_MS = 45000;
 
-  function log(level, action, message, meta) {
+  const autoHoverState = {
+    enabled: false,
+    timerId: null,
+    pausedUntil: 0,
+    attemptedAtByJobId: {},
+    jobsCache: {
+      fetchedAt: 0,
+      jobs: []
+    }
+  };
+
+  function log(level, module, action, message, meta) {
     const payload = meta || {};
-    const prefix = `[job-collector][capture][${action}]`;
+    const prefix = `[job-collector][${module}][${action}]`;
     const method = level === 'debug' ? console.debug : console[level];
     method(prefix, message, payload);
   }
@@ -53,7 +70,7 @@
           const runtimeError = chrome.runtime.lastError;
 
           if (runtimeError) {
-            log('error', 'forward_capture_failed', 'Failed to forward observed capture to background.', {
+            log('error', 'capture', 'forward_capture_failed', 'Failed to forward observed capture to background.', {
               error: runtimeError.message
             });
             return;
@@ -62,6 +79,7 @@
           if (!response) {
             log(
               'warn',
+              'capture',
               'forward_capture_empty_response',
               'Background returned empty response for observed capture.'
             );
@@ -74,12 +92,288 @@
   injectBridgeScript();
   listenBridgeMessages();
 
-  log('info', 'content_loaded', 'Content script loaded and bridge injected.', {
+  function isSearchResultPage() {
+    return window.location.pathname.indexOf('/sou/') !== -1;
+  }
+
+  function scheduleAutoHover(delay) {
+    if (autoHoverState.timerId !== null) {
+      window.clearTimeout(autoHoverState.timerId);
+    }
+
+    autoHoverState.timerId = window.setTimeout(runAutoHoverLoop, delay);
+  }
+
+  function setPausedUntil(nextTimestamp, reason) {
+    const previousPausedUntil = autoHoverState.pausedUntil;
+    autoHoverState.pausedUntil = Math.max(autoHoverState.pausedUntil, nextTimestamp);
+
+    if (previousPausedUntil >= Date.now()) {
+      return;
+    }
+
+    log('info', 'auto_hover', 'paused', 'Auto detail completion paused for current user activity.', {
+      reason: reason
+    });
+  }
+
+  function installPauseListeners() {
+    const pauseHandler = function (reason) {
+      return function () {
+        if (!autoHoverState.enabled) {
+          return;
+        }
+
+        setPausedUntil(Date.now() + AUTO_HOVER_PAUSE_MS, reason);
+      };
+    };
+
+    window.addEventListener('mousemove', pauseHandler('mousemove'), { passive: true });
+    window.addEventListener('wheel', pauseHandler('wheel'), { passive: true });
+    window.addEventListener('scroll', pauseHandler('scroll'), { passive: true });
+    window.addEventListener('mousedown', pauseHandler('mousedown'), { passive: true });
+    window.addEventListener('keydown', pauseHandler('keydown'));
+    window.addEventListener('blur', pauseHandler('blur'));
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) {
+        setPausedUntil(Date.now() + AUTO_HOVER_PAUSE_MS, 'hidden');
+      }
+    });
+  }
+
+  function parseJobIdFromHref(href) {
+    const match = String(href || '').match(/\/jobdetail\/([A-Z0-9]+)\.htm/i);
+    return match ? match[1].toUpperCase() : '';
+  }
+
+  function getRowLink(rowElement) {
+    return rowElement.querySelector('a[href*="/jobdetail/"]');
+  }
+
+  function getJobIdFromRow(rowElement) {
+    const link = getRowLink(rowElement);
+    return link ? parseJobIdFromHref(link.href) : '';
+  }
+
+  function isRowVisible(rowElement) {
+    const rect = rowElement.getBoundingClientRect();
+
+    if (rect.width === 0 || rect.height === 0) {
+      return false;
+    }
+
+    return rect.bottom > 0 && rect.top < window.innerHeight;
+  }
+
+  function isRetryCoolingDown(jobId) {
+    const attemptedAt = autoHoverState.attemptedAtByJobId[jobId];
+
+    if (!attemptedAt) {
+      return false;
+    }
+
+    return Date.now() - attemptedAt < AUTO_HOVER_RETRY_MS;
+  }
+
+  function requestJobs() {
+    return new Promise(function (resolve, reject) {
+      chrome.runtime.sendMessage(
+        {
+          type: MESSAGE_TYPE.GET_JOBS
+        },
+        function (response) {
+          const runtimeError = chrome.runtime.lastError;
+
+          if (runtimeError) {
+            reject(new Error(runtimeError.message));
+            return;
+          }
+
+          if (!response || !response.jobs) {
+            resolve([]);
+            return;
+          }
+
+          resolve(response.jobs);
+        }
+      );
+    });
+  }
+
+  async function getJobsCache() {
+    if (Date.now() - autoHoverState.jobsCache.fetchedAt < AUTO_HOVER_JOBS_CACHE_MS) {
+      return autoHoverState.jobsCache.jobs;
+    }
+
+    const jobs = await requestJobs();
+    autoHoverState.jobsCache = {
+      fetchedAt: Date.now(),
+      jobs: Array.isArray(jobs) ? jobs : []
+    };
+
+    return autoHoverState.jobsCache.jobs;
+  }
+
+  function dispatchHoverEvent(element, type) {
+    const rect = element.getBoundingClientRect();
+    const event = new MouseEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      view: window,
+      clientX: rect.left + Math.min(rect.width / 2, Math.max(rect.width - 6, 1)),
+      clientY: rect.top + Math.min(rect.height / 2, Math.max(rect.height - 6, 1))
+    });
+    element.dispatchEvent(event);
+  }
+
+  function triggerAutoHover(rowElement, jobId) {
+    const link = getRowLink(rowElement);
+    const targets = [rowElement];
+
+    if (link) {
+      targets.push(link);
+    }
+
+    targets.forEach(function (target) {
+      dispatchHoverEvent(target, 'pointerover');
+      dispatchHoverEvent(target, 'mouseover');
+      dispatchHoverEvent(target, 'mouseenter');
+      dispatchHoverEvent(target, 'mousemove');
+    });
+
+    autoHoverState.attemptedAtByJobId[jobId] = Date.now();
+
+    log('info', 'auto_hover', 'job_hovered', 'Triggered automatic detail completion for one job.', {
+      jobId: jobId
+    });
+  }
+
+  async function runAutoHoverLoop() {
+    if (!autoHoverState.enabled) {
+      return;
+    }
+
+    if (!isSearchResultPage()) {
+      scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
+      return;
+    }
+
+    if (document.hidden || Date.now() < autoHoverState.pausedUntil) {
+      scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
+      return;
+    }
+
+    try {
+      const rows = Array.prototype.slice
+        .call(document.querySelectorAll(AUTO_HOVER_SELECTOR))
+        .filter(isRowVisible);
+
+      if (rows.length === 0) {
+        scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
+        return;
+      }
+
+      const jobs = await getJobsCache();
+      const completedJobIds = {};
+
+      jobs.forEach(function (job) {
+        if (job && job.platformJobId && job.detailCaptured) {
+          completedJobIds[String(job.platformJobId).toUpperCase()] = true;
+        }
+      });
+
+      const nextRow = rows.find(function (rowElement) {
+        const jobId = getJobIdFromRow(rowElement);
+
+        if (!jobId) {
+          return false;
+        }
+
+        if (completedJobIds[jobId]) {
+          return false;
+        }
+
+        return !isRetryCoolingDown(jobId);
+      });
+
+      if (nextRow) {
+        triggerAutoHover(nextRow, getJobIdFromRow(nextRow));
+      }
+    } catch (error) {
+      log('error', 'auto_hover', 'run_failed', 'Auto detail completion loop failed.', {
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+
+    scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
+  }
+
+  function startAutoHover() {
+    if (autoHoverState.enabled) {
+      return;
+    }
+
+    autoHoverState.enabled = true;
+    autoHoverState.pausedUntil = Date.now() + 1200;
+    autoHoverState.jobsCache.fetchedAt = 0;
+
+    log('info', 'auto_hover', 'started', 'Auto detail completion started.', {
+      selector: AUTO_HOVER_SELECTOR
+    });
+
+    scheduleAutoHover(900);
+  }
+
+  function stopAutoHover() {
+    if (!autoHoverState.enabled) {
+      return;
+    }
+
+    autoHoverState.enabled = false;
+    autoHoverState.pausedUntil = 0;
+    autoHoverState.jobsCache.fetchedAt = 0;
+
+    if (autoHoverState.timerId !== null) {
+      window.clearTimeout(autoHoverState.timerId);
+      autoHoverState.timerId = null;
+    }
+
+    log('info', 'auto_hover', 'stopped', 'Auto detail completion stopped.');
+  }
+
+  function syncAutoHoverSetting() {
+    chrome.storage.local.get('autoHoverEnabled', function (result) {
+      if (result && result.autoHoverEnabled === true) {
+        startAutoHover();
+        return;
+      }
+
+      stopAutoHover();
+    });
+  }
+
+  chrome.storage.onChanged.addListener(function (changes, areaName) {
+    if (areaName !== 'local' || !changes.autoHoverEnabled) {
+      return;
+    }
+
+    if (changes.autoHoverEnabled.newValue === true) {
+      startAutoHover();
+      return;
+    }
+
+    stopAutoHover();
+  });
+
+  installPauseListeners();
+  syncAutoHoverSetting();
+
+  log('info', 'capture', 'content_loaded', 'Content script loaded and bridge injected.', {
     url: window.location.href
   });
 
   window.addEventListener('error', function (event) {
-    log('error', 'content_error', 'Content script runtime error.', {
+    log('error', 'capture', 'content_error', 'Content script runtime error.', {
       error: event.error instanceof Error ? event.error.message : String(event.error)
     });
   });

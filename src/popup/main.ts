@@ -91,6 +91,21 @@ function renderJobs(jobs: Job[]): string {
   `;
 }
 
+function renderAutoDetailSection(autoHoverEnabled: boolean): string {
+  return `
+    <section class="panel stack">
+      <div class="row">
+        <h2 class="panel-title">详情补全</h2>
+        <span class="badge">${autoHoverEnabled ? '运行中' : '未开启'}</span>
+      </div>
+      <p class="footer">会在当前页面按顺序补全还缺详情的职位。你操作页面时，它会先停一下。</p>
+      <button class="button ${autoHoverEnabled ? 'button-secondary' : 'button-primary'}" id="toggle-auto-enrich" type="button">
+        ${autoHoverEnabled ? '停止自动补全' : '自动补全当前页面'}
+      </button>
+    </section>
+  `;
+}
+
 function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: unknown }>): string {
   const recentObservedUrls = state.debug.recentObservedUrls.length
     ? `
@@ -208,6 +223,12 @@ async function fetchJobs(): Promise<Job[]> {
   return response.jobs;
 }
 
+async function setAutoHoverEnabled(enabled: boolean): Promise<void> {
+  await chrome.storage.local.set({
+    autoHoverEnabled: enabled
+  });
+}
+
 async function clearAllData(): Promise<void> {
   const response = await sendRuntimeMessage({
     type: MESSAGE_TYPE.CLEAR_ALL_DATA
@@ -244,6 +265,7 @@ async function mount(): Promise<void> {
     const [state, jobs] = await Promise.all([fetchRuntimeState(), fetchJobs()]);
     app.innerHTML = `
       ${renderApp(state)}
+      ${renderAutoDetailSection(state.autoHoverEnabled)}
       ${renderJobs(jobs)}
       <section class="panel stack">
         <div class="row">
@@ -262,6 +284,12 @@ async function mount(): Promise<void> {
       </section>
       ${renderDebugSection(state)}
     `;
+
+    app.querySelector<HTMLButtonElement>('#toggle-auto-enrich')?.addEventListener('click', () => {
+      void setAutoHoverEnabled(!state.autoHoverEnabled).then(() => {
+        void mount();
+      });
+    });
 
     app.querySelector<HTMLButtonElement>('#export-json')?.addEventListener('click', () => {
       downloadTextFile(

@@ -10,9 +10,9 @@
 | 302 | Zhilian Parser | 开发中 | [302_zhilian_parser.md](../300_features/302_zhilian_parser.md) | `src/adapters/zhilian/`, `src/parser/` | 详情字段已确认，列表待继续校正 |
 | 303 | Merge Layer | 开发中 | [303_merge_layer.md](../300_features/303_merge_layer.md) | `src/merge/` | `platform + platformJobId` 合并 |
 | 304 | Storage Layer | 开发中 | [304_storage_layer.md](../300_features/304_storage_layer.md) | `src/storage/` | IndexedDB 已接入 |
-| 305 | Auto Hover | 计划中 | 待创建 | `src/content/`, `src/adapters/zhilian/` | 可配置，默认关闭 |
-| 306 | Popup UI | 开发中 | 待创建 | `src/popup/` | 已有运行骨架，功能未完成 |
-| 307 | JSON Export | 计划中 | 待创建 | `src/export/` | 导出 Job 数组 |
+| 305 | Auto Hover | 开发中 | 待创建 | `public/content-script.js`, `src/adapters/zhilian/` | 已接入第一版自动补全详情 |
+| 306 | Popup UI | 开发中 | 待创建 | `src/popup/` | 已支持职位预览、导出、清空和自动补全开关 |
+| 307 | JSON Export | 开发中 | 待创建 | `src/export/` | 已支持 JSON / CSV 导出 |
 | 308 | Logging | 已验收 | [308_logging.md](../300_features/308_logging.md) | `src/logging/` | 统一日志模块 |
 
 ## v0.1 非功能要求
