@@ -116,4 +116,5 @@ export interface CaptureDebugState {
   lastObservedUrl: string;
   lastObservedSource: 'fetch' | 'xhr' | '';
   lastError: string;
+  recentObservedUrls: string[];
 }

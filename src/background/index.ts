@@ -23,7 +23,8 @@ const DEFAULT_DEBUG_STATE: CaptureDebugState = {
   parsedRecordCount: 0,
   lastObservedUrl: '',
   lastObservedSource: '',
-  lastError: ''
+  lastError: '',
+  recentObservedUrls: []
 };
 
 async function getAutoHoverEnabled(): Promise<boolean> {
@@ -60,11 +61,14 @@ async function getRuntimeState(): Promise<RuntimeResponse> {
 
 async function processObservedCapture(message: Extract<RuntimeRequest, { type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED }>): Promise<void> {
   const debugState = await getDebugState();
+  const nextRecentObservedUrls = [message.payload.url, ...debugState.recentObservedUrls.filter((url) => url !== message.payload.url)].slice(0, 8);
+
   await updateDebugState({
     observedCaptureCount: debugState.observedCaptureCount + 1,
     lastObservedUrl: message.payload.url,
     lastObservedSource: message.payload.source,
-    lastError: ''
+    lastError: '',
+    recentObservedUrls: nextRecentObservedUrls
   });
 
   if (!matchesZhilianUrl(message.payload.url)) {

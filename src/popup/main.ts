@@ -25,6 +25,16 @@ function renderStats(totalJobs: number, detailJobs: number, missingDetails: numb
 }
 
 function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: unknown }>): string {
+  const recentObservedUrls = state.debug.recentObservedUrls.length
+    ? `
+        <div class="stack">
+          ${state.debug.recentObservedUrls
+            .map((url) => `<p class="footer">${url}</p>`)
+            .join('')}
+        </div>
+      `
+    : '<p class="footer">最近还没有累计到观测历史。</p>';
+
   return `
     <section class="panel">
       <div class="row">
@@ -41,6 +51,7 @@ function renderDebugSection(state: Extract<RuntimeResponse, { ok: true; stats: u
           <strong>${state.debug.parsedRecordCount}</strong>
         </div>
         <p class="footer">${state.debug.lastObservedUrl || '最近还没有捕获到目标接口。'}</p>
+        ${recentObservedUrls}
         ${state.debug.lastError ? `<p class="footer">错误：${state.debug.lastError}</p>` : ''}
       </div>
     </section>
