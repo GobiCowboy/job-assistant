@@ -1,5 +1,6 @@
 import type { AiSettings, CandidateProfile, Job, JobAnalysis, RuntimeStats, SkillInsight } from '../shared/models/job';
 import type { RuntimeResponse } from '../shared/types/messages';
+import { buildResumePlan } from '../resume';
 import {
   createEmptyProfile,
   escapeAttribute,
@@ -61,6 +62,7 @@ function renderTabs(): string {
     <nav class="tabs" aria-label="Popup tabs">
       ${renderTabButton('capture', '数据')}
       ${renderTabButton('analysis', 'AI 分析')}
+      ${renderTabButton('resume', '简历策略')}
     </nav>
   `;
 }
@@ -88,6 +90,10 @@ function renderActiveTab(
 
   if (uiState.activeTab === 'settings') {
     return `<div class="tab-pane tab-pane-scroll">${renderSettingsTab(profile, aiSettings, state)}</div>`;
+  }
+
+  if (uiState.activeTab === 'resume') {
+    return `<div class="tab-pane tab-pane-scroll">${renderResumeTab(jobs, analyses, profile)}</div>`;
   }
 
   return `<div class="tab-pane tab-pane-scroll">${renderCaptureTab(state, jobs, analyses)}</div>`;
@@ -327,6 +333,156 @@ function getBucketLabel(bucket: 'pending' | 'apply' | 'consider' | 'skip'): stri
   }
 
   return '跳过';
+}
+
+function renderResumeTab(
+  jobs: Job[],
+  analyses: Record<string, JobAnalysis | undefined>,
+  profile: CandidateProfile | null
+): string {
+  const plan = buildResumePlan(jobs, analyses, profile);
+
+  if (!profile || !profile.resumeSummary.trim()) {
+    return `
+      <section class="page-workspace stack resume-workspace">
+        ${renderPageHero({
+          title: '简历策略',
+          meta: '需要画像'
+        })}
+        <section class="content-panel stack">
+          <h3 class="section-title">先补个人画像</h3>
+          <p class="footer">简历图片需要候选人摘要、技能和目标方向。请先点右上角人形图标补齐个人画像。</p>
+        </section>
+      </section>
+    `;
+  }
+
+  if (plan.buckets.length === 0) {
+    return `
+      <section class="page-workspace stack resume-workspace">
+        ${renderPageHero({
+          title: '简历策略',
+          meta: '等待分析'
+        })}
+        <section class="content-panel stack">
+          <h3 class="section-title">先完成 AI 分析</h3>
+          <p class="footer">简历桶基于已分析职位生成。请先到 AI 分析页完成一批职位分析，再回来生成图片简历。</p>
+        </section>
+      </section>
+    `;
+  }
+
+  return `
+    <section class="page-workspace stack resume-workspace">
+      ${renderPageHero({
+        title: '简历策略',
+        meta: `${plan.buckets.length} 个桶`,
+        secondaryMeta: `重点定制 ${plan.customStrategies.length}`
+      })}
+      <section class="resume-summary-grid">
+        <div class="resume-summary-card">
+          <span>可批量投</span>
+          <strong>${plan.batchJobCount}</strong>
+        </div>
+        <div class="resume-summary-card">
+          <span>可下载简历</span>
+          <strong>${plan.buckets.length}</strong>
+        </div>
+        <div class="resume-summary-card">
+          <span>重点定制</span>
+          <strong>${plan.customStrategies.length}</strong>
+        </div>
+      </section>
+      <section class="stack">
+        ${plan.buckets.map((bucket) => renderResumeBucketCard(bucket, jobs)).join('')}
+      </section>
+      ${renderCustomResumeList(plan.customStrategies, jobs)}
+      ${uiState.error ? `<section class="panel stack"><p class="footer">${escapeHtml(uiState.error)}</p></section>` : ''}
+    </section>
+  `;
+}
+
+function renderResumeBucketCard(bucket: ReturnType<typeof buildResumePlan>['buckets'][number], jobs: Job[]): string {
+  const jobById = new Map(jobs.map((job) => [job.id, job]));
+  const bucketJobs = bucket.jobIds.map((jobId) => jobById.get(jobId)).filter((job): job is Job => Boolean(job));
+
+  return `
+    <article class="content-panel stack resume-bucket-card">
+      <div class="section-heading">
+        <div>
+          <h3 class="section-title">${escapeHtml(bucket.name)}</h3>
+          <p class="footer">${escapeHtml(bucket.evidenceSummary)}</p>
+        </div>
+        <span class="status-pill">${Math.round(bucket.confidence * 100)}%</span>
+      </div>
+      <p class="footer">${escapeHtml(bucket.resumeAngle)}</p>
+      <div class="skill-pill-row resume-keywords">
+        ${bucket.sharedKeywords.map((keyword) => `<span class="skill-pill">${escapeHtml(keyword)}</span>`).join('')}
+      </div>
+      <div class="resume-bucket-jobs">
+        ${bucketJobs
+          .map(
+            (job) => `
+              <article class="resume-bucket-job">
+                <div>
+                  <strong>${escapeHtml(job.title || '未命名职位')}</strong>
+                  <p>${escapeHtml([job.company, job.salary, job.city].filter(Boolean).join(' · ') || '职位信息待补充')}</p>
+                </div>
+                ${
+                  job.url
+                    ? `<a class="button button-link resume-job-link" href="${escapeAttribute(job.url)}" target="_blank" rel="noreferrer">打开</a>`
+                    : '<span class="badge badge-neutral">无链接</span>'
+                }
+              </article>
+            `
+          )
+          .join('')}
+      </div>
+      <div class="button-row">
+        <button class="button button-secondary download-resume-png" data-resume-bucket-id="${escapeAttribute(
+          bucket.id
+        )}" type="button">下载 PNG</button>
+        <button class="button button-secondary download-resume-html" data-resume-bucket-id="${escapeAttribute(
+          bucket.id
+        )}" type="button">下载 HTML</button>
+      </div>
+    </article>
+  `;
+}
+
+function renderCustomResumeList(
+  strategies: ReturnType<typeof buildResumePlan>['customStrategies'],
+  jobs: Job[]
+): string {
+  if (strategies.length === 0) {
+    return '';
+  }
+
+  const jobById = new Map(jobs.map((job) => [job.id, job]));
+
+  return `
+    <section class="content-panel stack">
+      <div class="section-heading">
+        <h3 class="section-title">重点定制</h3>
+        <span class="badge">${strategies.length} 条</span>
+      </div>
+      <div class="stack">
+        ${strategies
+          .slice(0, 5)
+          .map((strategy) => {
+            const job = jobById.get(strategy.jobId);
+            return `
+              <article class="resume-custom-item">
+                <strong>${escapeHtml(job?.title || '未知职位')}</strong>
+                <span>${Math.round(strategy.customPriority * 100)}%</span>
+                <p>${escapeHtml(strategy.reason)}</p>
+              </article>
+            `;
+          })
+          .join('')}
+      </div>
+    </section>
+  `;
 }
 
 function renderSettingsTab(

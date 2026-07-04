@@ -1,4 +1,4 @@
-export type PopupTab = 'capture' | 'analysis' | 'settings';
+export type PopupTab = 'capture' | 'analysis' | 'resume' | 'settings';
 export type AnalysisBucket = 'pending' | 'apply' | 'consider' | 'skip';
 export type SettingsPanel = 'profile' | 'api';
 

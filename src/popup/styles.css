@@ -134,7 +134,7 @@ body {
 
 .tabs {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0;
   padding: 0 18px;
   border-top: 1px solid rgba(227, 233, 243, 0.7);
@@ -175,6 +175,7 @@ body {
 }
 
 .capture-workspace,
+.resume-workspace,
 .settings-panel {
   display: grid;
   gap: 14px;
@@ -498,6 +499,116 @@ body {
 
 .stat-caption {
   display: none;
+}
+
+.resume-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.resume-summary-card {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  min-width: 0;
+  padding: 9px 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.resume-summary-card span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.resume-summary-card strong {
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+}
+
+.resume-bucket-card .button {
+  padding: 10px 12px;
+  font-size: 12px;
+}
+
+.resume-keywords {
+  padding-bottom: 2px;
+}
+
+.resume-bucket-jobs {
+  display: grid;
+  gap: 8px;
+}
+
+.resume-bucket-job {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8faff;
+}
+
+.resume-bucket-job strong {
+  display: block;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resume-bucket-job p {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.resume-job-link {
+  width: auto;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+
+.resume-custom-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+
+.resume-custom-item:first-child {
+  border-top: 0;
+}
+
+.resume-custom-item strong {
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.resume-custom-item span {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.resume-custom-item p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .analysis-status-strip {

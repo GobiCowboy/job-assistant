@@ -1,6 +1,12 @@
 import './styles.css';
 import { createLogger } from '../logging';
 import { exportJobsAsCsv, exportJobsAsJson } from '../export';
+import {
+  buildResumeHtmlDocument,
+  buildResumePlan,
+  createResumeHtmlFilename,
+  createResumeFilename
+} from '../resume';
 import type { AiSettings, CandidateProfile, CandidateProfileDraft, Job, JobAnalysis } from '../shared/models/job';
 import { MESSAGE_TYPE, type RuntimeResponse } from '../shared/types/messages';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
@@ -13,6 +19,7 @@ import {
   syncSelectionState
 } from './helpers';
 import { renderApp, type JobsPayload, type RuntimeStatePayload } from './render';
+import { downloadResumePng } from './resume-image';
 import { uiState, type PopupTab } from './state';
 
 const logger = createLogger();
@@ -198,7 +205,7 @@ async function mount(): Promise<void> {
     uiState.expandedJobIds = nextSelectionState.expandedJobIds;
 
     app.innerHTML = renderApp(state, jobsPayload, profile, aiSettings);
-    bindSharedActions(state, jobs, jobsPayload.analyses, aiSettings);
+    bindSharedActions(state, jobs, jobsPayload.analyses, profile, aiSettings);
   } catch (error) {
     logger.error({
       module: 'popup',
@@ -224,6 +231,7 @@ function bindSharedActions(
   state: RuntimeStatePayload,
   jobs: Job[],
   analyses: Record<string, JobAnalysis | undefined>,
+  profile: CandidateProfile | null,
   aiSettings: AiSettings
 ): void {
   document.querySelectorAll<HTMLButtonElement>('.tab-button').forEach((button) => {
@@ -291,6 +299,53 @@ function bindSharedActions(
         buildExportFilename('csv'),
         exportJobsAsCsv(jobs, analyses),
         'text/csv;charset=utf-8'
+      );
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.download-resume-png').forEach((button) => {
+    button.addEventListener('click', () => {
+      const bucketId = button.dataset.resumeBucketId;
+
+      if (!profile || !bucketId) {
+        return;
+      }
+
+      const plan = buildResumePlan(jobs, analyses, profile);
+      const bucket = plan.buckets.find((item) => item.id === bucketId);
+
+      if (!bucket) {
+        return;
+      }
+
+      const filename = createResumeFilename(bucket, 'png');
+
+      void downloadResumePng(bucket, jobs, profile, filename).catch((error) => {
+        uiState.error = getSafeErrorMessage(error);
+        void mount();
+      });
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.download-resume-html').forEach((button) => {
+    button.addEventListener('click', () => {
+      const bucketId = button.dataset.resumeBucketId;
+
+      if (!profile || !bucketId) {
+        return;
+      }
+
+      const plan = buildResumePlan(jobs, analyses, profile);
+      const bucket = plan.buckets.find((item) => item.id === bucketId);
+
+      if (!bucket) {
+        return;
+      }
+
+      downloadTextFile(
+        createResumeHtmlFilename(bucket),
+        buildResumeHtmlDocument(bucket, jobs, profile),
+        'text/html;charset=utf-8'
       );
     });
   });

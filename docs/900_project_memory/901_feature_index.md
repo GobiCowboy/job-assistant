@@ -25,7 +25,7 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 310 | Resume Strategy | 计划中 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | 待实现 | 基于已分析职位生成简历桶、批量模板策略和重点定制建议 |
+| 310 | Resume Strategy | 已验收 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | `src/resume/`, `src/popup/` | 基于已分析职位生成简历桶、批量模板策略、重点定制建议，并支持 PNG 图片简历和 HTML 打印版下载 |
 
 ## v0.1 非功能要求
 
