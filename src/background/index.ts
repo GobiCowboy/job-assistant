@@ -311,6 +311,32 @@ async function analyzeSelectedJobs(jobIds: string[]): Promise<RuntimeResponse> {
   };
 }
 
+async function clearJobAnalyses(jobIds: string[]): Promise<RuntimeResponse> {
+  const profile = await getOrCreateCandidateProfile();
+
+  await storage.clearJobAnalyses(profile.id, jobIds);
+
+  const jobs = await storage.getJobs();
+  const nextAnalyses = await storage.getJobAnalyses(profile.id);
+  const skillInsight = buildSkillInsight(nextAnalyses, jobs, profile.id);
+  await storage.saveSkillInsight(skillInsight);
+
+  logger.info({
+    module: 'analysis',
+    action: 'job_analyses_cleared',
+    message: 'Cleared analysis results for selected jobs.',
+    meta: {
+      profileId: profile.id,
+      clearedCount: jobIds.length
+    }
+  });
+
+  return {
+    ok: true,
+    clearedJobIds: jobIds
+  };
+}
+
 async function enhanceCandidateProfileState(text: string): Promise<RuntimeResponse> {
   if (!text.trim()) {
     throw new Error('请先输入一段个人描述。');
@@ -499,6 +525,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 
       if (message.type === MESSAGE_TYPE.ANALYZE_UNANALYZED_JOBS) {
         sendResponse(await analyzeUnanalyzedJobs());
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPE.CLEAR_JOB_ANALYSES) {
+        sendResponse(await clearJobAnalyses(message.jobIds));
         return;
       }
 

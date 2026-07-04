@@ -1,7 +1,11 @@
 export type PopupTab = 'capture' | 'analysis' | 'settings';
+export type AnalysisBucket = 'pending' | 'apply' | 'consider' | 'skip';
+export type SettingsPanel = 'profile' | 'api';
 
 export interface PopupUiState {
   activeTab: PopupTab;
+  activeAnalysisBucket: AnalysisBucket;
+  activeSettingsPanel: SettingsPanel;
   savingProfile: boolean;
   savingAiSettings: boolean;
   enhancingProfile: boolean;
@@ -9,6 +13,7 @@ export interface PopupUiState {
   analyzingSelected: boolean;
   analyzingJobId: string;
   error: string;
+  notice: string;
   expandedJobIds: string[];
   selectedJobIds: string[];
   profileAssistText: string;
@@ -16,6 +21,8 @@ export interface PopupUiState {
 
 export const uiState: PopupUiState = {
   activeTab: 'capture',
+  activeAnalysisBucket: 'pending',
+  activeSettingsPanel: 'profile',
   savingProfile: false,
   savingAiSettings: false,
   enhancingProfile: false,
@@ -23,6 +30,7 @@ export const uiState: PopupUiState = {
   analyzingSelected: false,
   analyzingJobId: '',
   error: '',
+  notice: '',
   expandedJobIds: [],
   selectedJobIds: [],
   profileAssistText: ''

@@ -1,4 +1,5 @@
 import type { CandidateProfile, CandidateProfileDraft, Job, JobAnalysis } from '../shared/models/job';
+import type { AnalysisBucket } from './state';
 
 export function simplifyObservedUrl(url: string): string {
   try {
@@ -82,6 +83,22 @@ export function formatConfidence(value: JobAnalysis['confidence']): string {
   }
 
   return '中等把握';
+}
+
+export function filterJobsByBucket(
+  jobs: Job[],
+  analyses: Record<string, JobAnalysis | undefined>,
+  bucket: AnalysisBucket
+): Job[] {
+  return jobs.filter((job) => {
+    const analysis = analyses[job.id];
+
+    if (bucket === 'pending') {
+      return !analysis;
+    }
+
+    return analysis?.recommendation === bucket;
+  });
 }
 
 export function syncSelectionState(

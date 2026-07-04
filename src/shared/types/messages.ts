@@ -23,6 +23,7 @@ export const MESSAGE_TYPE = {
   ANALYZE_JOB: 'analyze_job',
   ANALYZE_JOBS: 'analyze_jobs',
   ANALYZE_UNANALYZED_JOBS: 'analyze_unanalyzed_jobs',
+  CLEAR_JOB_ANALYSES: 'clear_job_analyses',
   CLEAR_ALL_DATA: 'clear_all_data',
   RAW_CAPTURE_OBSERVED: 'raw_capture_observed'
 } as const;
@@ -76,6 +77,11 @@ export interface AnalyzeUnanalyzedJobsRequest {
   type: typeof MESSAGE_TYPE.ANALYZE_UNANALYZED_JOBS;
 }
 
+export interface ClearJobAnalysesRequest {
+  type: typeof MESSAGE_TYPE.CLEAR_JOB_ANALYSES;
+  jobIds: string[];
+}
+
 export interface ClearAllDataRequest {
   type: typeof MESSAGE_TYPE.CLEAR_ALL_DATA;
 }
@@ -97,6 +103,7 @@ export type RuntimeRequest =
   | AnalyzeJobRequest
   | AnalyzeJobsRequest
   | AnalyzeUnanalyzedJobsRequest
+  | ClearJobAnalysesRequest
   | ClearAllDataRequest
   | RawCaptureObservedRequest;
 
@@ -159,6 +166,11 @@ export interface AnalyzeUnanalyzedJobsResponse {
   run: AnalysisRun;
 }
 
+export interface ClearJobAnalysesResponse {
+  ok: true;
+  clearedJobIds: string[];
+}
+
 export interface CaptureObservedResponse {
   ok: true;
   accepted: boolean;
@@ -181,5 +193,6 @@ export type RuntimeResponse =
   | AnalyzeJobResponse
   | AnalyzeJobsResponse
   | AnalyzeUnanalyzedJobsResponse
+  | ClearJobAnalysesResponse
   | CaptureObservedResponse
   | ClearAllDataResponse;

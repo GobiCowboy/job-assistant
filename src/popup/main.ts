@@ -7,6 +7,7 @@ import { getSafeErrorMessage } from '../shared/utils/runtime';
 import {
   buildExportFilename,
   escapeHtml,
+  filterJobsByBucket,
   normalizeRemotePreference,
   splitLines,
   syncSelectionState
@@ -139,13 +140,14 @@ async function analyzeJobs(jobIds: string[]): Promise<void> {
   }
 }
 
-async function analyzeUnanalyzedJobs(): Promise<void> {
+async function clearJobAnalyses(jobIds: string[]): Promise<void> {
   const response = await sendRuntimeMessage({
-    type: MESSAGE_TYPE.ANALYZE_UNANALYZED_JOBS
+    type: MESSAGE_TYPE.CLEAR_JOB_ANALYSES,
+    jobIds
   });
 
-  if (!('run' in response)) {
-    throw new Error('Background did not return analysis run payload.');
+  if (!('clearedJobIds' in response)) {
+    throw new Error('Background did not confirm analysis clearing.');
   }
 }
 
@@ -231,6 +233,10 @@ function bindSharedActions(
         return;
       }
       uiState.activeTab = nextTab;
+      if (nextTab === 'settings') {
+        uiState.activeSettingsPanel = 'profile';
+      }
+      uiState.notice = '';
       void mount();
     });
   });
@@ -241,26 +247,43 @@ function bindSharedActions(
     });
   });
 
-  document.querySelectorAll<HTMLButtonElement>('#refresh-state, #refresh-analysis').forEach((button) => {
+  document
+    .querySelectorAll<HTMLButtonElement>(
+      '#refresh-state, #refresh-analysis, .refresh-state-button, .refresh-analysis-button'
+    )
+    .forEach((button) => {
+      button.addEventListener('click', () => {
+        void mount();
+      });
+    });
+
+  document.querySelectorAll<HTMLButtonElement>('.api-settings-button').forEach((button) => {
     button.addEventListener('click', () => {
+      uiState.activeTab = 'settings';
+      uiState.activeSettingsPanel = 'api';
+      uiState.notice = '';
       void mount();
     });
   });
 
-  document.querySelector<HTMLButtonElement>('#export-json')?.addEventListener('click', () => {
-    downloadTextFile(
-      buildExportFilename('json'),
-      exportJobsAsJson(jobs, analyses),
-      'application/json;charset=utf-8'
-    );
+  document.querySelectorAll<HTMLButtonElement>('#export-json, .export-json-button').forEach((button) => {
+    button.addEventListener('click', () => {
+      downloadTextFile(
+        buildExportFilename('json'),
+        exportJobsAsJson(jobs, analyses),
+        'application/json;charset=utf-8'
+      );
+    });
   });
 
-  document.querySelector<HTMLButtonElement>('#export-csv')?.addEventListener('click', () => {
-    downloadTextFile(
-      buildExportFilename('csv'),
-      exportJobsAsCsv(jobs, analyses),
-      'text/csv;charset=utf-8'
-    );
+  document.querySelectorAll<HTMLButtonElement>('#export-csv, .export-csv-button').forEach((button) => {
+    button.addEventListener('click', () => {
+      downloadTextFile(
+        buildExportFilename('csv'),
+        exportJobsAsCsv(jobs, analyses),
+        'text/csv;charset=utf-8'
+      );
+    });
   });
 
   document.querySelector<HTMLButtonElement>('#clear-data')?.addEventListener('click', () => {
@@ -277,36 +300,94 @@ function bindSharedActions(
     });
   });
 
-  bindAnalysisActions(state, jobs);
+  bindAnalysisActions(state, jobs, analyses);
   bindSettingsActions(aiSettings);
 }
 
-function bindAnalysisActions(state: RuntimeStatePayload, jobs: Job[]): void {
-  document.querySelector<HTMLButtonElement>('#analyze-pending')?.addEventListener('click', () => {
-    uiState.analyzingAll = true;
-    uiState.error = '';
-    void mount();
+function bindAnalysisActions(
+  state: RuntimeStatePayload,
+  jobs: Job[],
+  analyses: Record<string, JobAnalysis | undefined>
+): void {
+  const analysisMap = analyses;
 
-    void analyzeUnanalyzedJobs()
-      .then(() => {
-        uiState.analyzingAll = false;
-        void mount();
-      })
-      .catch((error) => {
-        uiState.analyzingAll = false;
-        uiState.error = getSafeErrorMessage(error);
-        void mount();
-      });
-  });
+  function getVisibleJobs(): Job[] {
+    return filterJobsByBucket(jobs, analysisMap, uiState.activeAnalysisBucket);
+  }
+
+  function getVisibleJobIds(): string[] {
+    return getVisibleJobs().map((job) => job.id);
+  }
+
+  function getSelectedVisibleJobIds(): string[] {
+    const visibleJobIds = new Set(getVisibleJobIds());
+    return uiState.selectedJobIds.filter((jobId) => visibleJobIds.has(jobId));
+  }
+
+  async function focusFirstAnalyzedBucket(): Promise<void> {
+    const jobsPayload = await fetchJobs();
+    const nextJobs = jobsPayload.jobs;
+    const nextAnalyses = jobsPayload.analyses;
+
+    if (filterJobsByBucket(nextJobs, nextAnalyses, 'apply').length > 0) {
+      uiState.activeAnalysisBucket = 'apply';
+      return;
+    }
+
+    if (filterJobsByBucket(nextJobs, nextAnalyses, 'consider').length > 0) {
+      uiState.activeAnalysisBucket = 'consider';
+      return;
+    }
+
+    if (filterJobsByBucket(nextJobs, nextAnalyses, 'skip').length > 0) {
+      uiState.activeAnalysisBucket = 'skip';
+      return;
+    }
+
+    uiState.activeAnalysisBucket = 'pending';
+  }
+
+  function ensureAnalysisReady(): boolean {
+    const missingItems: string[] = [];
+
+    if (!state.analysis.profileConfigured) {
+      missingItems.push('求职画像');
+    }
+
+    if (!state.analysis.providerConfigured) {
+      missingItems.push('API 配置');
+    }
+
+    if (missingItems.length === 0) {
+      return true;
+    }
+
+    window.alert(`开始分析前，请先到“设置”页补齐：${missingItems.join('、')}`);
+    uiState.activeTab = 'settings';
+    uiState.activeSettingsPanel = !state.analysis.providerConfigured ? 'api' : 'profile';
+    void mount();
+    return false;
+  }
 
   document.querySelector<HTMLButtonElement>('#analyze-selected')?.addEventListener('click', () => {
+    if (!ensureAnalysisReady()) {
+      return;
+    }
+
+    const selectedVisibleJobIds = getSelectedVisibleJobIds();
+
+    if (selectedVisibleJobIds.length === 0) {
+      return;
+    }
+
     uiState.analyzingSelected = true;
     uiState.error = '';
     void mount();
 
-    void analyzeJobs(uiState.selectedJobIds)
-      .then(() => {
+    void analyzeJobs(selectedVisibleJobIds)
+      .then(async () => {
         uiState.analyzingSelected = false;
+        await focusFirstAnalyzedBucket();
         void mount();
       })
       .catch((error) => {
@@ -316,19 +397,70 @@ function bindAnalysisActions(state: RuntimeStatePayload, jobs: Job[]): void {
       });
   });
 
-  document.querySelector<HTMLButtonElement>('#toggle-select-all')?.addEventListener('click', () => {
-    uiState.selectedJobIds =
-      jobs.length > 0 && uiState.selectedJobIds.length === jobs.length ? [] : jobs.map((job) => job.id);
+  document.querySelectorAll<HTMLButtonElement>('[data-analysis-bucket]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const bucket = button.dataset.analysisBucket;
+
+      if (bucket !== 'pending' && bucket !== 'apply' && bucket !== 'consider' && bucket !== 'skip') {
+        return;
+      }
+
+      uiState.activeAnalysisBucket = bucket;
+      void mount();
+    });
+  });
+
+  document.querySelector<HTMLInputElement>('#toggle-select-visible-checkbox')?.addEventListener('change', () => {
+    const visibleJobIds = getVisibleJobIds();
+    const selectedVisibleJobIds = new Set(getSelectedVisibleJobIds());
+    const allVisibleSelected = visibleJobIds.length > 0 && selectedVisibleJobIds.size === visibleJobIds.length;
+
+    if (allVisibleSelected) {
+      uiState.selectedJobIds = uiState.selectedJobIds.filter((jobId) => !selectedVisibleJobIds.has(jobId));
+    } else {
+      uiState.selectedJobIds = [...new Set([...uiState.selectedJobIds, ...visibleJobIds])];
+    }
+
     void mount();
   });
 
-  document.querySelector<HTMLButtonElement>('#expand-all')?.addEventListener('click', () => {
-    if (uiState.expandedJobIds.length === jobs.length) {
-      uiState.expandedJobIds = [];
+  document.querySelector<HTMLButtonElement>('#toggle-expand-visible')?.addEventListener('click', () => {
+    const visibleJobIds = getVisibleJobIds();
+    const allVisibleExpanded =
+      visibleJobIds.length > 0 && visibleJobIds.every((jobId) => uiState.expandedJobIds.includes(jobId));
+
+    if (allVisibleExpanded) {
+      uiState.expandedJobIds = uiState.expandedJobIds.filter((jobId) => !visibleJobIds.includes(jobId));
     } else {
-      uiState.expandedJobIds = jobs.map((job) => job.id);
+      uiState.expandedJobIds = [...new Set([...uiState.expandedJobIds, ...visibleJobIds])];
     }
+
     void mount();
+  });
+
+  document.querySelector<HTMLButtonElement>('#clear-selected-analysis')?.addEventListener('click', () => {
+    const selectedVisibleJobIds = getSelectedVisibleJobIds();
+
+    if (selectedVisibleJobIds.length === 0) {
+      return;
+    }
+
+    const confirmed = window.confirm(`清空后，这 ${selectedVisibleJobIds.length} 条职位会回到“未分析”。确定继续吗？`);
+
+    if (!confirmed) {
+      return;
+    }
+
+    void clearJobAnalyses(selectedVisibleJobIds)
+      .then(() => {
+        uiState.selectedJobIds = uiState.selectedJobIds.filter((jobId) => !selectedVisibleJobIds.includes(jobId));
+        uiState.activeAnalysisBucket = 'pending';
+        void mount();
+      })
+      .catch((error) => {
+        uiState.error = getSafeErrorMessage(error);
+        void mount();
+      });
   });
 
   document.querySelectorAll<HTMLInputElement>('.job-select-input').forEach((input) => {
@@ -369,13 +501,18 @@ function bindAnalysisActions(state: RuntimeStatePayload, jobs: Job[]): void {
         return;
       }
 
+      if (!ensureAnalysisReady()) {
+        return;
+      }
+
       uiState.analyzingJobId = jobId;
       uiState.error = '';
       void mount();
 
       void analyzeJob(jobId)
-        .then(() => {
+        .then(async () => {
           uiState.analyzingJobId = '';
+          await focusFirstAnalyzedBucket();
           void mount();
         })
         .catch((error) => {
@@ -396,6 +533,7 @@ function bindSettingsActions(aiSettings: AiSettings): void {
   document.querySelector<HTMLButtonElement>('#enhance-profile')?.addEventListener('click', () => {
     uiState.enhancingProfile = true;
     uiState.error = '';
+    uiState.notice = '';
     void mount();
 
     void enhanceCandidateProfile(uiState.profileAssistText)
@@ -433,11 +571,13 @@ function bindSettingsActions(aiSettings: AiSettings): void {
 
     uiState.savingProfile = true;
     uiState.error = '';
+    uiState.notice = '';
     void mount();
 
     void saveCandidateProfile(payload)
       .then(() => {
         uiState.savingProfile = false;
+        uiState.notice = '资料已保存';
         void mount();
       })
       .catch((error) => {
@@ -466,6 +606,7 @@ function bindSettingsActions(aiSettings: AiSettings): void {
 
     uiState.savingAiSettings = true;
     uiState.error = '';
+    uiState.notice = '';
     void mount();
 
     void saveAiSettings(nextSettings)

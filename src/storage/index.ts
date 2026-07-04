@@ -56,6 +56,7 @@ export interface RuntimeStorage {
   saveCandidateProfile(profile: CandidateProfile): Promise<void>;
   getCandidateProfile(): Promise<CandidateProfile | null>;
   clearAnalysisForProfile(profileId: string): Promise<void>;
+  clearJobAnalyses(profileId: string, jobIds: string[]): Promise<void>;
   saveJobAnalysis(analysis: JobAnalysis): Promise<void>;
   getJobAnalyses(profileId: string): Promise<JobAnalysis[]>;
   getJobAnalysisMap(profileId: string): Promise<Record<string, JobAnalysis | undefined>>;
@@ -211,6 +212,25 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
     await clearStoreByIndex<JobAnalysis>(transaction.objectStore(JOB_ANALYSIS_STORE), 'profileId', profileId);
     await clearStoreByIndex<SkillInsight>(transaction.objectStore(SKILL_INSIGHT_STORE), 'profileId', profileId);
     await clearStoreByIndex<AnalysisRun>(transaction.objectStore(ANALYSIS_RUN_STORE), 'profileId', profileId);
+    await promisifyTransaction(transaction);
+  }
+
+  async clearJobAnalyses(profileId: string, jobIds: string[]): Promise<void> {
+    if (jobIds.length === 0) {
+      return;
+    }
+
+    const db = await this.getDb();
+    const transaction = db.transaction(JOB_ANALYSIS_STORE, 'readwrite');
+    const store = transaction.objectStore(JOB_ANALYSIS_STORE);
+    const analyses = await promisifyRequest<JobAnalysis[]>(store.index('profileId').getAll(profileId));
+
+    for (const analysis of analyses) {
+      if (jobIds.includes(analysis.jobId)) {
+        store.delete(analysis.id);
+      }
+    }
+
     await promisifyTransaction(transaction);
   }
 
