@@ -266,6 +266,15 @@ function bindSharedActions(
     });
   });
 
+  document.querySelectorAll<HTMLButtonElement>('.profile-settings-button').forEach((button) => {
+    button.addEventListener('click', () => {
+      uiState.activeTab = 'settings';
+      uiState.activeSettingsPanel = 'profile';
+      uiState.notice = '';
+      void mount();
+    });
+  });
+
   document.querySelectorAll<HTMLButtonElement>('#export-json, .export-json-button').forEach((button) => {
     button.addEventListener('click', () => {
       downloadTextFile(

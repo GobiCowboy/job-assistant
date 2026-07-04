@@ -44,6 +44,12 @@ function renderAppHeader(): string {
       <h1 class="app-brand">职位采集器</h1>
       <div class="app-tools" aria-label="全局工具">
         <button class="tool-button ${refreshClass}" type="button" aria-label="刷新" title="刷新">↻</button>
+        <button class="tool-button profile-settings-button" type="button" aria-label="个人画像" title="个人画像">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 12.4a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Z" />
+            <path d="M4.8 20.2c.8-3.8 3.4-5.8 7.2-5.8s6.4 2 7.2 5.8" />
+          </svg>
+        </button>
         <button class="tool-button api-settings-button" type="button" aria-label="API 设置" title="API 设置">⚙</button>
       </div>
     </header>
@@ -55,7 +61,6 @@ function renderTabs(): string {
     <nav class="tabs" aria-label="Popup tabs">
       ${renderTabButton('capture', '数据')}
       ${renderTabButton('analysis', 'AI 分析')}
-      ${renderTabButton('settings', '个人画像')}
     </nav>
   `;
 }
