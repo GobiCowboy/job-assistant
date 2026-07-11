@@ -1,6 +1,6 @@
 # 901 功能索引
 
-最后更新：2026-07-04
+最后更新：2026-07-06
 
 ## v0.1 P0 功能
 
@@ -25,7 +25,7 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 310 | Resume Strategy | 已验收 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | `src/resume/`, `src/popup/` | 基于已分析职位生成简历桶、批量模板策略、重点定制建议，并支持 PNG 图片简历和 HTML 打印版下载 |
+| 310 | Resume Strategy | 已验收 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | `src/resume/`, `src/popup/` | 基于已分析职位生成简历桶、AI 简历草稿、重点定制建议；模板层已独立，支持中文单页 HTML 和浏览器保存 PDF |
 
 ## v0.1 非功能要求
 

@@ -1,6 +1,6 @@
 # 203 数据模型
 
-最后更新：2026-07-03
+最后更新：2026-07-05
 
 ## 设计原则
 
@@ -219,18 +219,69 @@ AI 分析使用的用户画像。
 interface CandidateProfile {
   id: string
   name?: string
+  profilePhotoDataUrl?: string
+  age?: string
+  phone?: string
+  email?: string
+  currentCity?: string
   targetRoles: string[]
   targetCities: string[]
   remotePreference: 'remote' | 'hybrid' | 'onsite' | 'any'
   salaryExpectation?: string
   skills: string[]
   strengths: string[]
+  workExperiences: string[]
+  projectExperiences: string[]
+  educationExperiences: string[]
   avoidKeywords: string[]
   resumeSummary: string
   createdAt: string
   updatedAt: string
 }
 ```
+
+## ResumeDraft
+
+AI 生成的结构化简历草稿，用于同一份内容渲染 HTML、PNG 和浏览器打印版 PDF。
+
+AI 可以对已有经历做适当包装和语言美化，但不得编造不存在的公司、学历、证书、项目、任职时间、量化结果或工作成果。
+
+```ts
+interface ResumeDraft {
+  id: string
+  profileId: string
+  bucketId: string
+  title: string
+  summary: string
+  skillGroups: Array<{
+    category: string
+    items: string[]
+  }>
+  workExperiences: Array<{
+    title: string
+    subtitle?: string
+    bullets: string[]
+  }>
+  projectExperiences: Array<{
+    title: string
+    subtitle?: string
+    bullets: string[]
+  }>
+  educationExperiences: string[]
+  targetJobs: string[]
+  keywords: string[]
+  generatedAt: string
+  provider: string
+  model: string
+  promptVersion: string
+}
+```
+
+当前持久化：
+
+- `ResumeDraft` 暂存于 `chrome.storage.local.resumeDraftsByBucket`。
+- key 为 `bucketId`。
+- 重新生成简历策略时清空旧草稿，避免新职位复用旧内容。
 
 ## JobAnalysis
 

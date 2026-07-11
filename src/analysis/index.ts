@@ -144,7 +144,7 @@ export async function enhanceCandidateProfileText(
             '不能编造经历。',
             '不确定的信息保持空字符串或空数组。',
             'remotePreference 只能是 remote、hybrid、onsite、any。',
-            '输出字段必须严格包含：name,targetRoles,targetCities,remotePreference,salaryExpectation,skills,strengths,avoidKeywords,resumeSummary。'
+            '输出字段必须严格包含：name,profilePhotoDataUrl,age,phone,email,currentCity,targetRoles,targetCities,remotePreference,salaryExpectation,skills,strengths,workExperiences,projectExperiences,educationExperiences,avoidKeywords,resumeSummary。'
           ].join('\n')
         },
         {
@@ -154,7 +154,7 @@ export async function enhanceCandidateProfileText(
             text,
             '',
             '示例格式：',
-            '{"name":"","targetRoles":[],"targetCities":[],"remotePreference":"any","salaryExpectation":"","skills":[],"strengths":[],"avoidKeywords":[],"resumeSummary":""}'
+            '{"name":"","profilePhotoDataUrl":"","age":"","phone":"","email":"","currentCity":"","targetRoles":[],"targetCities":[],"remotePreference":"any","salaryExpectation":"","skills":[],"strengths":[],"workExperiences":[],"projectExperiences":[],"educationExperiences":[],"avoidKeywords":[],"resumeSummary":""}'
           ].join('\n')
         }
       ]
@@ -213,11 +213,18 @@ export function createDefaultCandidateProfile(): CandidateProfile {
 
   return {
     id: DEFAULT_PROFILE_ID,
+    age: '',
+    phone: '',
+    email: '',
+    currentCity: '',
     targetRoles: [],
     targetCities: [],
     remotePreference: 'any',
     skills: [],
     strengths: [],
+    workExperiences: [],
+    projectExperiences: [],
+    educationExperiences: [],
     avoidKeywords: [],
     resumeSummary: '',
     createdAt: now,
@@ -412,12 +419,20 @@ function normalizeProfileDraft(payload: unknown): CandidateProfileDraft {
 
   return {
     name: normalizeOptionalText(source.name),
+    profilePhotoDataUrl: normalizeOptionalText(source.profilePhotoDataUrl),
+    age: normalizeOptionalText(source.age),
+    phone: normalizeOptionalText(source.phone),
+    email: normalizeOptionalText(source.email),
+    currentCity: normalizeOptionalText(source.currentCity),
     targetRoles: normalizeSkillList(source.targetRoles),
     targetCities: normalizeSkillList(source.targetCities),
     remotePreference: normalizeProfileRemotePreference(source.remotePreference),
     salaryExpectation: normalizeOptionalText(source.salaryExpectation),
     skills: normalizeSkillList(source.skills),
     strengths: normalizeSkillList(source.strengths),
+    workExperiences: normalizeSkillList(source.workExperiences),
+    projectExperiences: normalizeSkillList(source.projectExperiences),
+    educationExperiences: normalizeSkillList(source.educationExperiences),
     avoidKeywords: normalizeSkillList(source.avoidKeywords),
     resumeSummary: normalizeText(source.resumeSummary, '')
   };

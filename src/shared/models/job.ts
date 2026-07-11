@@ -115,12 +115,20 @@ export type RemotePreference = 'remote' | 'hybrid' | 'onsite' | 'any';
 export interface CandidateProfile {
   id: string;
   name?: string;
+  profilePhotoDataUrl?: string;
+  age?: string;
+  phone?: string;
+  email?: string;
+  currentCity?: string;
   targetRoles: string[];
   targetCities: string[];
   remotePreference: RemotePreference;
   salaryExpectation?: string;
   skills: string[];
   strengths: string[];
+  workExperiences: string[];
+  projectExperiences: string[];
+  educationExperiences: string[];
   avoidKeywords: string[];
   resumeSummary: string;
   createdAt: string;
@@ -129,14 +137,71 @@ export interface CandidateProfile {
 
 export interface CandidateProfileDraft {
   name?: string;
+  profilePhotoDataUrl?: string;
+  age?: string;
+  phone?: string;
+  email?: string;
+  currentCity?: string;
   targetRoles: string[];
   targetCities: string[];
   remotePreference: RemotePreference;
   salaryExpectation?: string;
   skills: string[];
   strengths: string[];
+  workExperiences: string[];
+  projectExperiences: string[];
+  educationExperiences: string[];
   avoidKeywords: string[];
   resumeSummary: string;
+}
+
+export interface ResumeDraftSkillGroup {
+  category: string;
+  items: string[];
+}
+
+export interface ResumeDraftExperience {
+  title: string;
+  subtitle?: string;
+  bullets: string[];
+}
+
+export type ResumeDraftSectionKind = 'paragraph' | 'list' | 'experience' | 'tags';
+
+export interface ResumeDraftSectionItem {
+  title?: string;
+  subtitle?: string;
+  text?: string;
+  bullets?: string[];
+  tags?: string[];
+}
+
+export interface ResumeDraftSection {
+  title: string;
+  kind: ResumeDraftSectionKind;
+  content?: string;
+  bullets?: string[];
+  tags?: string[];
+  items?: ResumeDraftSectionItem[];
+}
+
+export interface ResumeDraft {
+  id: string;
+  profileId: string;
+  bucketId: string;
+  title: string;
+  sections?: ResumeDraftSection[];
+  summary: string;
+  skillGroups: ResumeDraftSkillGroup[];
+  workExperiences: ResumeDraftExperience[];
+  projectExperiences: ResumeDraftExperience[];
+  educationExperiences: string[];
+  targetJobs: string[];
+  keywords: string[];
+  generatedAt: string;
+  provider: string;
+  model: string;
+  promptVersion: string;
 }
 
 export interface AiSettings {

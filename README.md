@@ -1,66 +1,132 @@
-# Job Collector
+# Job助手
 
-Job Collector 是一个职位数据采集器。它在用户正常浏览招聘网站时，捕获职位数据，并转换为统一职位模型，形成个人职位数据库，为后续 AI 分析、简历匹配和投递管理提供数据基础。
+Job助手 是一个面向求职场景的 Chrome 扩展，目标很直接：
 
-第一阶段实现形态为 Chrome Extension。浏览器插件只是载体，产品本体是职位数据采集与标准化系统。
+帮你更快判断哪些岗位值得投，并尽量减少投递前的准备动作。
 
-## 当前阶段
+它会在你正常浏览招聘网站时读取页面已经产生的职位数据，做本地筛选、AI 分析和简历策略整理，让你少花时间反复看 JD、反复改简历，把精力留给真正的点击投递。
 
-- 产品版本：v0.1
-- 当前状态：v0.1 已完成并可本地加载使用
-- 第一版平台：智联招聘
-- 第一版目标：采集职位列表和详情，合并为统一 Job Model，本地保存并导出 JSON / CSV
+<p align="center">
+  <img src="docs/assets/job-assistant-1.png" alt="Job助手截图 1" width="33%" />
+  <img src="docs/assets/job-assistant-2.png" alt="Job助手截图 2" width="33%" />
+  <img src="docs/assets/job-assistant-3.png" alt="Job助手截图 3" width="33%" />
 
-## 核心原则
+</p>
 
-- 默认是 Observer，不是 Spider。
-- 插件不主动构造、伪造或批量请求招聘网站接口。
-- 自动 Hover 是用户主动开启的页面内交互辅助，不是直接请求接口。
-- 职位去重必须使用平台返回的职位唯一 ID。
-- v0.1 只做数据采集。
-- v0.2 开始接入 AI 分析，用于职位筛选和投递决策。
-- 自动提交投递必须单独设计，并且始终需要用户确认。
+## 它能做什么
 
-## 文档入口
+- 在用户正常浏览页面时捕获职位列表和职位详情
+- 自动判断哪些岗位更值得投，哪些可以跳过
+- 基于候选人画像输出 `推荐 / 考虑 / 跳过` 的投递建议
+- 汇总岗位关键词、技能缺口和重点关注项
+- 根据目标岗位快速生成一版可用的简历策略
+- 支持导出 `JSON` / `CSV`
+- 提供可打印 PDF 简历能力，当前更适合作为“够用版”快速产物
 
-- [文档索引](docs/000_document_index.md)
-- [完整 PRD](docs/PRD_Job_Collector_v0.1.md)
-- [v0.2 AI 分析 PRD](docs/PRD_Job_Collector_v0.2_AI_Analysis.md)
-- [产品需求](docs/100_requirements_architecture/101_product_requirements.md)
-- [用户流程](docs/100_requirements_architecture/102_user_flows.md)
-- [系统架构](docs/100_requirements_architecture/103_architecture.md)
-- [技术选型](docs/100_requirements_architecture/104_technical_choices.md)
-- [数据模型](docs/200_foundation/203_data_model.md)
-- [质量计划](docs/200_foundation/204_quality_plan.md)
+## 当前支持
 
-## 当前技术形态
+- 浏览器：Chrome / Chromium
+- 操作系统：macOS、Windows
+- 招聘平台：智联招聘
+- 扩展形态：Chrome Extension Manifest V3
 
-- Chrome Extension Manifest V3
-- TypeScript
-- Vite 多入口构建
-- Page Bridge 注入拦截页面 `fetch / XHR`
-- 原生 Popup UI
-- IndexedDB
-- JSON / CSV Export
-- Adapter + Parser 架构
+## 产品边界
 
-## 本地命令
+- 默认是 observer，不是 spider
+- 不主动伪造、批量构造招聘网站接口请求
+- 自动补全依赖页面内交互，不绕过网站正常使用路径
+- AI 分析和简历策略建立在当前浏览过程中获取到的职位信息之上
+- 不自动投递、不自动填写申请表单
+
+## 快速开始
+
+### 1. 安装依赖
 
 ```bash
 npm install
+```
+
+### 2. 本地构建
+
+```bash
+npm run build
+```
+
+### 3. 加载扩展
+
+1. 打开 Chrome 的扩展管理页 `chrome://extensions`
+2. 开启“开发者模式”
+3. 选择“加载已解压的扩展程序”
+4. 选择项目下的 `dist/` 目录
+
+加载完成后，点击扩展图标会打开一个独立小窗口，方便在浏览职位时持续筛选岗位、生成分析结果和准备简历。
+
+## 开发命令
+
+```bash
 npm run typecheck
 npm run test
 npm run build
 ```
 
-构建完成后，Chrome 可直接加载 `dist/` 目录。
+开发时也可以使用：
 
-## 开发提醒
+```bash
+npm run dev
+```
 
-正式编码前必须先读：
+它会在本地持续 watch，并重新产出扩展构建结果。
 
-1. [文档索引](docs/000_document_index.md)
-2. [项目结构](docs/200_foundation/202_project_structure.md)
-3. [数据模型](docs/200_foundation/203_data_model.md)
-4. [功能索引](docs/900_project_memory/901_feature_index.md)
-5. [AI 开发检查清单](docs/900_project_memory/905_ai_dev_checklist.md)
+## 核心架构
+
+```text
+Chrome Extension
+  -> Capture Layer
+  -> Parser Layer
+  -> Merge Layer
+  -> IndexedDB Storage
+  -> AI Analysis
+  -> Resume Strategy
+  -> Export
+```
+
+项目当前采用：
+
+- `TypeScript`
+- `Vite` 多入口构建
+- `Manifest V3`
+- `IndexedDB`
+- `Content Script + Page Bridge`
+- 原生 HTML / CSS / TypeScript Popup UI
+
+## 为什么开源
+
+这个项目适合下面几类人参考：
+
+- 想做 AI 求职助手或投递前筛选工具的人
+- 想做浏览器插件里的 AI 分析工作流的人
+- 想看 `Content Script + Page Bridge + IndexedDB` 这条链路怎么落地的人
+- 想做“职位筛选 -> AI 分析 -> 简历策略 -> 投递准备”闭环原型的人
+
+## 隐私与安全
+
+- 职位数据默认保存在本地浏览器环境
+- 只有在用户主动触发 AI 分析或简历生成时，相关职位与画像信息才会发送给配置的 AI Provider
+- 当前不做账号系统、云同步或后台批量采集
+
+## 路线图
+
+- 扩展更多招聘平台适配
+- 优化推荐 / 考虑 / 跳过的筛选准确度
+- 缩短从岗位筛选到简历生成的路径
+- 强化简历模板与 PDF 导出体验
+- 增加更轻量的投递进度管理能力
+
+## 文档
+
+- [文档索引](docs/000_document_index.md)
+- [产品需求](docs/100_requirements_architecture/101_product_requirements.md)
+- [系统架构](docs/100_requirements_architecture/103_architecture.md)
+- [数据模型](docs/200_foundation/203_data_model.md)
+- [AI 分析](docs/300_features/309_ai_analysis.md)
+- [简历策略](docs/300_features/310_resume_strategy.md)

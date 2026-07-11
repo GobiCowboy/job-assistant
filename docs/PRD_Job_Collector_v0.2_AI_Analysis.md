@@ -180,12 +180,20 @@ Popup 展示评分、建议和缺口
 interface CandidateProfile {
   id: string
   name?: string
+  profilePhotoDataUrl?: string
+  age?: string
+  phone?: string
+  email?: string
+  currentCity?: string
   targetRoles: string[]
   targetCities: string[]
   remotePreference: 'remote' | 'hybrid' | 'onsite' | 'any'
   salaryExpectation?: string
   skills: string[]
   strengths: string[]
+  workExperiences: string[]
+  projectExperiences: string[]
+  educationExperiences: string[]
   avoidKeywords: string[]
   resumeSummary: string
   createdAt: string
@@ -456,4 +464,3 @@ Job Collector 的 v0.2 要更轻：
 - v0.4：AI 简历匹配与简历版本推荐。
 - v0.5：职位 CRM 和投递状态管理。
 - v0.6+：半自动投递辅助，但提交动作必须用户确认。
-

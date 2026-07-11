@@ -1,3 +1,6 @@
+import type { ResumeDraft } from '../shared/models/job';
+import type { ResumeTemplateId } from '../resume';
+
 export type PopupTab = 'capture' | 'analysis' | 'resume' | 'settings';
 export type AnalysisBucket = 'pending' | 'apply' | 'consider' | 'skip';
 export type SettingsPanel = 'profile' | 'api';
@@ -16,7 +19,16 @@ export interface PopupUiState {
   notice: string;
   expandedJobIds: string[];
   selectedJobIds: string[];
+  appliedJobIds: string[];
   profileAssistText: string;
+  profilePhotoDataUrl: string;
+  profilePhotoTouched: boolean;
+  resumePlanGenerated: boolean;
+  resumeDrafts: Record<string, ResumeDraft | undefined>;
+  selectedResumeTemplateId: ResumeTemplateId;
+  generatingResumeBucketId: string;
+  expandedResumeBucketIds: string[];
+  expandedResumeJobsBucketIds: string[];
 }
 
 export const uiState: PopupUiState = {
@@ -33,5 +45,14 @@ export const uiState: PopupUiState = {
   notice: '',
   expandedJobIds: [],
   selectedJobIds: [],
-  profileAssistText: ''
+  appliedJobIds: [],
+  profileAssistText: '',
+  profilePhotoDataUrl: '',
+  profilePhotoTouched: false,
+  resumePlanGenerated: false,
+  resumeDrafts: {},
+  selectedResumeTemplateId: 'orbit-color-4',
+  generatingResumeBucketId: '',
+  expandedResumeBucketIds: [],
+  expandedResumeJobsBucketIds: []
 };

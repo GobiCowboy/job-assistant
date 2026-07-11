@@ -14,6 +14,98 @@ export function exportJobsAsJson(
   );
 }
 
+type AnalysisExportBucket = 'focus' | 'consider' | 'skip' | 'pending';
+
+const analysisExportLabels: Record<AnalysisExportBucket, string> = {
+  focus: '重点关注',
+  consider: '可以考虑',
+  skip: '跳过',
+  pending: '未分析'
+};
+
+function toAnalysisExportBucket(analysis?: JobAnalysis): AnalysisExportBucket {
+  if (!analysis) {
+    return 'pending';
+  }
+
+  if (analysis.recommendation === 'apply') {
+    return 'focus';
+  }
+
+  return analysis.recommendation;
+}
+
+function toAnalysisExportItem(job: Job, analysis?: JobAnalysis): Record<string, unknown> {
+  return {
+    jobId: job.id,
+    title: job.title,
+    company: job.company,
+    salary: job.salary,
+    location: [job.city, job.district].filter(Boolean).join(' · '),
+    education: job.education,
+    experience: job.experience,
+    skills: job.skills,
+    url: job.url,
+    analysis: analysis
+      ? {
+          scoreOverall: analysis.scoreOverall,
+          recommendation: analysis.recommendation,
+          recommendationLabel: analysisExportLabels[toAnalysisExportBucket(analysis)],
+          roleType: analysis.roleType,
+          summary: analysis.summary,
+          nextAction: analysis.nextAction,
+          confidence: analysis.confidence,
+          salaryFit: analysis.salaryFit,
+          locationFit: analysis.locationFit,
+          matchedSkills: analysis.matchedSkills,
+          missingSkills: analysis.missingSkills,
+          strengths: analysis.strengths,
+          risks: analysis.risks,
+          hardStops: analysis.hardStops,
+          softGaps: analysis.softGaps,
+          analyzedAt: analysis.analyzedAt
+        }
+      : null
+  };
+}
+
+export function exportAnalysisResultsAsJson(
+  jobs: Job[],
+  analyses: Record<string, JobAnalysis | undefined> = {}
+): string {
+  const grouped: Record<AnalysisExportBucket, Array<Record<string, unknown>>> = {
+    focus: [],
+    consider: [],
+    skip: [],
+    pending: []
+  };
+
+  for (const job of jobs) {
+    const analysis = analyses[job.id];
+    grouped[toAnalysisExportBucket(analysis)].push(toAnalysisExportItem(job, analysis));
+  }
+
+  return JSON.stringify(
+    {
+      exportedAt: new Date().toISOString(),
+      total: jobs.length,
+      labels: analysisExportLabels,
+      counts: {
+        focus: grouped.focus.length,
+        consider: grouped.consider.length,
+        skip: grouped.skip.length,
+        pending: grouped.pending.length
+      },
+      focus: grouped.focus,
+      consider: grouped.consider,
+      skip: grouped.skip,
+      pending: grouped.pending
+    },
+    null,
+    2
+  );
+}
+
 function escapeCsvValue(value: string): string {
   if (value.includes(',') || value.includes('"') || value.includes('\n')) {
     return `"${value.replaceAll('"', '""')}"`;

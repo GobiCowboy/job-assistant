@@ -1,5 +1,5 @@
-import type { CandidateProfile, Job } from '../shared/models/job';
-import type { ResumeBucket } from '../resume';
+import type { CandidateProfile, Job, ResumeDraft } from '../shared/models/job';
+import { createResumeViewModel, type ResumeBucket } from '../resume';
 
 const WIDTH = 794;
 const HEIGHT = 1123;
@@ -14,9 +14,10 @@ export async function downloadResumePng(
   bucket: ResumeBucket,
   jobs: Job[],
   profile: CandidateProfile,
-  filename: string
+  filename: string,
+  draft?: ResumeDraft
 ): Promise<void> {
-  const canvas = renderResumeCanvas(bucket, jobs, profile);
+  const canvas = await renderResumeCanvas(bucket, jobs, profile, draft);
   const blob = await canvasToBlob(canvas);
   const objectUrl = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -26,7 +27,12 @@ export async function downloadResumePng(
   setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }
 
-function renderResumeCanvas(bucket: ResumeBucket, jobs: Job[], profile: CandidateProfile): HTMLCanvasElement {
+async function renderResumeCanvas(
+  bucket: ResumeBucket,
+  jobs: Job[],
+  profile: CandidateProfile,
+  draft?: ResumeDraft
+): Promise<HTMLCanvasElement> {
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH * SCALE;
   canvas.height = HEIGHT * SCALE;
@@ -40,73 +46,57 @@ function renderResumeCanvas(bucket: ResumeBucket, jobs: Job[], profile: Candidat
   context.fillStyle = '#ffffff';
   context.fillRect(0, 0, WIDTH, HEIGHT);
 
-  const bucketJobs = jobs.filter((job) => bucket.jobIds.includes(job.id)).slice(0, 5);
-  const targetRoles = profile.targetRoles.length > 0 ? profile.targetRoles.join(' / ') : bucket.roleFamily;
-  const targetCities = profile.targetCities.length > 0 ? profile.targetCities.join(' / ') : '城市不限';
-  const skills = unique([...bucket.sharedKeywords, ...profile.skills]).slice(0, 12);
-  const strengths = unique(profile.strengths).slice(0, 5);
-  let y = 54;
+  const view = createResumeViewModel(bucket, jobs, profile, draft);
+  const skills = unique([...view.keywords, ...view.skillGroups.flatMap((group) => group.items)]).slice(0, 12);
 
-  drawText(context, 'JOBSYNC RESUME', 54, y, {
+  await drawProfilePhoto(context, profile.profilePhotoDataUrl);
+  drawText(context, 'PERSONAL RESUME', 194, 78, {
     color: MUTED,
     font: '700 12px Avenir Next, PingFang SC, sans-serif',
     letterSpacing: 2
   });
-  y += 44;
-  drawText(context, profile.name || '候选人', 54, y, {
+  drawText(context, profile.name || '候选人', 194, 118, {
     color: INK,
-    font: '800 36px Avenir Next, PingFang SC, sans-serif'
+    font: '800 34px Avenir Next, PingFang SC, sans-serif'
   });
-  y += 34;
-  drawWrappedText(context, `${targetRoles} · ${bucket.name}`, 54, y, 470, {
+  drawWrappedText(context, view.title, 194, 150, 360, {
     color: ACCENT,
     font: '700 18px Avenir Next, PingFang SC, sans-serif',
     lineHeight: 27
   });
 
-  drawRoundedRect(context, 550, 54, 190, 128, 18, SOFT);
-  drawText(context, '目标城市', 568, 82, {
-    color: ACCENT,
-    font: '700 13px Avenir Next, PingFang SC, sans-serif'
-  });
-  drawWrappedText(context, targetCities, 568, 108, 150, {
-    color: INK,
-    font: '400 16px Avenir Next, PingFang SC, sans-serif',
-    lineHeight: 23
-  });
-  drawText(context, '简历桶', 568, 148, {
-    color: ACCENT,
-    font: '700 13px Avenir Next, PingFang SC, sans-serif'
-  });
-  drawWrappedText(context, bucket.name, 568, 174, 150, {
-    color: INK,
-    font: '400 16px Avenir Next, PingFang SC, sans-serif',
-    lineHeight: 23
-  });
+  context.strokeStyle = ACCENT;
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(54, 214);
+  context.lineTo(740, 214);
+  context.stroke();
 
-  y = 242;
-  y = drawSection(context, '摘要', y);
-  y = drawWrappedText(context, profile.resumeSummary.trim() || bucket.resumeAngle, 54, y, 686, {
+  let y = 258;
+  y = drawSection(context, '个人摘要', y);
+  y = drawWrappedText(context, view.summary, 54, y, 686, {
     color: '#26344d',
     font: '400 15px Avenir Next, PingFang SC, sans-serif',
     lineHeight: 27
   });
 
   y += 28;
-  y = drawSection(context, '核心关键词', y);
-  y = drawPills(context, skills, 54, y, 686);
-
-  y += 28;
-  y = drawSection(context, '优势卖点', y);
-  y = drawBullets(context, strengths.length > 0 ? strengths : [bucket.resumeAngle, bucket.evidenceSummary], y);
+  y = drawSection(context, '工作经历', y);
+  y = drawExperiences(context, view.workExperiences, y);
 
   y += 22;
-  y = drawSection(context, '目标职位证据', y);
-  y = drawBullets(
-    context,
-    bucketJobs.map((job) => `${job.title} · ${job.company || '未知公司'} · ${job.salary || '薪资未知'}`),
-    y
-  );
+  y = drawSection(context, '项目经历', y);
+  y = drawExperiences(context, view.projectExperiences, y);
+
+  y += 22;
+  y = drawSection(context, '技能关键词', y);
+  y = drawPills(context, skills, 54, y, 686);
+
+  if (view.educationExperiences.length > 0) {
+    y += 28;
+    y = drawSection(context, '教育 / 证书', y);
+    y = drawBullets(context, view.educationExperiences, y);
+  }
 
   context.strokeStyle = LINE;
   context.lineWidth = 1;
@@ -114,7 +104,7 @@ function renderResumeCanvas(bucket: ResumeBucket, jobs: Job[], profile: Candidat
   context.moveTo(54, 1068);
   context.lineTo(740, 1068);
   context.stroke();
-  drawText(context, 'Generated by Job Collector v0.3', 54, 1094, {
+  drawText(context, 'Generated by Job助手 v0.3', 54, 1094, {
     color: MUTED,
     font: '400 12px Avenir Next, PingFang SC, sans-serif'
   });
@@ -124,6 +114,33 @@ function renderResumeCanvas(bucket: ResumeBucket, jobs: Job[], profile: Candidat
   });
 
   return canvas;
+}
+
+async function drawProfilePhoto(context: CanvasRenderingContext2D, photoDataUrl?: string): Promise<void> {
+  drawRoundedRect(context, 54, 54, 108, 132, 14, '#f5f7fc', LINE);
+
+  if (!photoDataUrl) {
+    drawText(context, '个人照片', 82, 124, {
+      color: MUTED,
+      font: '400 14px Avenir Next, PingFang SC, sans-serif'
+    });
+    return;
+  }
+
+  try {
+    const image = await loadImage(photoDataUrl);
+    context.save();
+    context.beginPath();
+    context.roundRect(54, 54, 108, 132, 14);
+    context.clip();
+    context.drawImage(image, 54, 54, 108, 132);
+    context.restore();
+  } catch {
+    drawText(context, '照片读取失败', 68, 124, {
+      color: MUTED,
+      font: '400 12px Avenir Next, PingFang SC, sans-serif'
+    });
+  }
 }
 
 function drawSection(context: CanvasRenderingContext2D, title: string, y: number): number {
@@ -178,6 +195,35 @@ function drawBullets(context: CanvasRenderingContext2D, items: string[], y: numb
       lineHeight: 25
     });
     currentY += 4;
+  }
+
+  return currentY;
+}
+
+function drawExperiences(
+  context: CanvasRenderingContext2D,
+  items: Array<{ title: string; subtitle?: string; bullets: string[] }>,
+  y: number
+): number {
+  let currentY = y;
+
+  for (const item of items.slice(0, 4)) {
+    drawText(context, item.title, 54, currentY, {
+      color: INK,
+      font: '700 14px Avenir Next, PingFang SC, sans-serif'
+    });
+    currentY += 20;
+
+    if (item.subtitle) {
+      currentY = drawWrappedText(context, item.subtitle, 54, currentY, 650, {
+        color: MUTED,
+        font: '400 12px Avenir Next, PingFang SC, sans-serif',
+        lineHeight: 18
+      });
+    }
+
+    currentY = drawBullets(context, item.bullets.slice(0, 4), currentY);
+    currentY += 6;
   }
 
   return currentY;
@@ -268,6 +314,15 @@ function drawRoundedRect(
     context.lineWidth = 1;
     context.stroke();
   }
+}
+
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('图片加载失败。'));
+    image.src = src;
+  });
 }
 
 function unique(values: string[]): string[] {

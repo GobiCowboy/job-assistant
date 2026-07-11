@@ -1,6 +1,6 @@
 import type { AiSettings, CandidateProfile, Job, JobAnalysis, RuntimeStats, SkillInsight } from '../shared/models/job';
 import type { RuntimeResponse } from '../shared/types/messages';
-import { buildResumePlan } from '../resume';
+import { buildResumePlan, isResumeDraftReady, listResumeTemplates } from '../resume';
 import {
   createEmptyProfile,
   escapeAttribute,
@@ -28,8 +28,8 @@ export function renderApp(
 
   return `
     <div class="shell">
-      ${renderAppHeader()}
-      ${renderTabs()}
+      ${renderAppHeader(state)}
+      ${uiState.activeTab === 'settings' ? '' : renderTabs()}
       <div class="tab-stage">
         ${renderActiveTab(state, jobs, jobsPayload.analyses, profile, aiSettings)}
       </div>
@@ -37,13 +37,22 @@ export function renderApp(
   `;
 }
 
-function renderAppHeader(): string {
+function renderAppHeader(state: RuntimeStatePayload): string {
   const refreshClass = uiState.activeTab === 'analysis' ? 'refresh-analysis-button' : 'refresh-state-button';
 
   return `
     <header class="app-header">
-      <h1 class="app-brand">职位采集器</h1>
+      <h1 class="app-brand">Job助手</h1>
       <div class="app-tools" aria-label="全局工具">
+        <div class="capture-toggle" title="${state.captureEnabled ? '采集开启' : '采集关闭'}">
+          <span>采集</span>
+          <button
+            class="switch-button capture-switch ${state.captureEnabled ? 'switch-button-on' : ''}"
+            type="button"
+            aria-label="${state.captureEnabled ? '关闭采集' : '开启采集'}"
+            aria-pressed="${state.captureEnabled ? 'true' : 'false'}"
+          ><span></span></button>
+        </div>
         <button class="tool-button ${refreshClass}" type="button" aria-label="刷新" title="刷新">↻</button>
         <button class="tool-button profile-settings-button" type="button" aria-label="个人画像" title="个人画像">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -149,6 +158,7 @@ function renderCaptureHero(state: RuntimeStatePayload): string {
           class="button button-primary button-compact hero-auto-fill"
           id="toggle-auto-enrich"
           type="button"
+          ${state.captureEnabled ? '' : 'disabled'}
         >${state.autoHoverEnabled ? '停止补全' : '自动补全'}</button>
       </div>
     </section>
@@ -180,7 +190,7 @@ function renderAnalysisTab(
       ${renderPageHero({
         title: '职位分析台',
         meta: `已分析 ${analyzedCount}/${allCount}`,
-        secondaryMeta: `最近任务 ${formatRunStatus(state)}`
+        action: '<button class="button button-secondary button-compact export-analysis-json-button" type="button">导出 JSON</button>'
       })}
       ${renderSkillInsight(state.analysis.latestSkillInsight)}
       <div class="analysis-overview content-panel content-panel-tight">
@@ -222,7 +232,9 @@ function renderAnalysisJobs(
             const selected = uiState.selectedJobIds.includes(job.id);
             const analysis = analyses[job.id];
             return `
-              <article class="job-item ${expanded ? 'job-item-expanded' : ''}">
+              <article class="job-item ${expanded ? 'job-item-expanded' : ''}" data-job-id="${escapeAttribute(
+                job.id
+              )}">
                 <div class="job-summary-row">
                   <label class="job-select job-select-block">
                     <input class="job-select-input" data-job-id="${job.id}" type="checkbox" ${selected ? 'checked' : ''} />
@@ -232,37 +244,29 @@ function renderAnalysisJobs(
                   </label>
                   <div class="job-summary-side">
                     <span class="job-summary-salary">${escapeHtml(job.salary || '薪资未知')}</span>
-                    <button class="icon-button expand-button" data-job-id="${job.id}" type="button" aria-label="${expanded ? '收起' : '展开'}">${expanded ? '▾' : '▸'}</button>
+                    <button class="icon-button expand-button" data-job-id="${job.id}" type="button" aria-expanded="${
+                      expanded ? 'true' : 'false'
+                    }" aria-label="${expanded ? '收起' : '展开'}">${expanded ? '▾' : '▸'}</button>
                   </div>
                 </div>
-                ${
-                  expanded
-                    ? `
-                      <div class="job-expanded-body">
-                        <p class="job-company">${escapeHtml(job.company || '未知公司')}</p>
-                        <p class="job-meta">${[job.city, job.district, job.experience, job.education]
-                          .filter(Boolean)
-                          .map(escapeHtml)
-                          .join(' · ') || '字段待补充'}</p>
-                        ${renderAnalysisSnippet(analysis)}
-                        <div class="button-row">
-                          <button class="button button-secondary analyze-job-button" data-job-id="${job.id}" type="button" ${
-                            uiState.analyzingAll ||
-                            uiState.analyzingSelected ||
-                            uiState.analyzingJobId === job.id
-                              ? 'disabled'
-                              : ''
-                          }>${uiState.analyzingJobId === job.id ? '分析中...' : analysis ? '重新分析' : '分析职位'}</button>
-                          ${
-                            job.url
-                              ? `<a class="button button-link" href="${job.url}" target="_blank" rel="noreferrer">打开职位</a>`
-                              : '<span></span>'
-                          }
-                        </div>
-                      </div>
-                    `
-                    : ''
-                }
+                <div class="job-expanded-body" ${expanded ? '' : 'hidden'}>
+                  <p class="job-company">${escapeHtml(job.company || '未知公司')}</p>
+                  <p class="job-meta">${[job.city, job.district, job.experience, job.education]
+                    .filter(Boolean)
+                    .map(escapeHtml)
+                    .join(' · ') || '字段待补充'}</p>
+                  ${renderAnalysisSnippet(analysis)}
+                  <div class="button-row">
+                    <button class="button button-secondary analyze-job-button" data-job-id="${job.id}" type="button" ${
+                      uiState.analyzingAll || uiState.analyzingSelected || uiState.analyzingJobId === job.id ? 'disabled' : ''
+                    }>${uiState.analyzingJobId === job.id ? '分析中...' : analysis ? '重新分析' : '分析职位'}</button>
+                    ${
+                      job.url
+                        ? `<a class="button button-link" href="${job.url}" target="_blank" rel="noreferrer">打开职位</a>`
+                        : '<span></span>'
+                    }
+                  </div>
+                </div>
               </article>
             `;
           })
@@ -340,8 +344,6 @@ function renderResumeTab(
   analyses: Record<string, JobAnalysis | undefined>,
   profile: CandidateProfile | null
 ): string {
-  const plan = buildResumePlan(jobs, analyses, profile);
-
   if (!profile || !profile.resumeSummary.trim()) {
     return `
       <section class="page-workspace stack resume-workspace">
@@ -356,6 +358,41 @@ function renderResumeTab(
       </section>
     `;
   }
+
+  const analyzedCount = jobs.filter((job) => Boolean(analyses[job.id])).length;
+
+  if (analyzedCount === 0) {
+    return `
+      <section class="page-workspace stack resume-workspace">
+        ${renderPageHero({
+          title: '简历策略',
+          meta: '等待分析'
+        })}
+        <section class="content-panel stack">
+          <h3 class="section-title">先完成 AI 分析</h3>
+          <p class="footer">简历桶基于已分析职位生成。请先到 AI 分析页完成一批职位分析，再回来生成图片简历。</p>
+        </section>
+      </section>
+    `;
+  }
+
+  if (!uiState.resumePlanGenerated) {
+    return `
+      <section class="page-workspace stack resume-workspace">
+        ${renderPageHero({
+          title: '简历策略',
+          meta: '待生成'
+        })}
+        <section class="content-panel stack">
+          <h3 class="section-title">生成简历桶</h3>
+          <p class="footer">简历策略会基于 ${analyzedCount} 条已分析职位生成简历桶、重点定制建议和图片简历模板。点击后才会生成，不会自动刷新覆盖。</p>
+          <button class="button button-primary" id="generate-resume-plan" type="button">生成简历策略</button>
+        </section>
+      </section>
+    `;
+  }
+
+  const plan = buildResumePlan(jobs, analyses, profile);
 
   if (plan.buckets.length === 0) {
     return `
@@ -393,6 +430,7 @@ function renderResumeTab(
           <strong>${plan.customStrategies.length}</strong>
         </div>
       </section>
+      ${renderResumeTemplatePicker()}
       <section class="stack">
         ${plan.buckets.map((bucket) => renderResumeBucketCard(bucket, jobs)).join('')}
       </section>
@@ -402,49 +440,129 @@ function renderResumeTab(
   `;
 }
 
-function renderResumeBucketCard(bucket: ReturnType<typeof buildResumePlan>['buckets'][number], jobs: Job[]): string {
-  const jobById = new Map(jobs.map((job) => [job.id, job]));
-  const bucketJobs = bucket.jobIds.map((jobId) => jobById.get(jobId)).filter((job): job is Job => Boolean(job));
-
+function renderResumeTemplatePicker(): string {
   return `
-    <article class="content-panel stack resume-bucket-card">
-      <div class="section-heading">
-        <div>
-          <h3 class="section-title">${escapeHtml(bucket.name)}</h3>
-          <p class="footer">${escapeHtml(bucket.evidenceSummary)}</p>
-        </div>
-        <span class="status-pill">${Math.round(bucket.confidence * 100)}%</span>
+    <section class="content-panel stack resume-template-panel">
+      <div class="section-heading-row">
+        <h3 class="section-title">选择模板</h3>
       </div>
-      <p class="footer">${escapeHtml(bucket.resumeAngle)}</p>
-      <div class="skill-pill-row resume-keywords">
-        ${bucket.sharedKeywords.map((keyword) => `<span class="skill-pill">${escapeHtml(keyword)}</span>`).join('')}
-      </div>
-      <div class="resume-bucket-jobs">
-        ${bucketJobs
-          .map(
-            (job) => `
-              <article class="resume-bucket-job">
-                <div>
-                  <strong>${escapeHtml(job.title || '未命名职位')}</strong>
-                  <p>${escapeHtml([job.company, job.salary, job.city].filter(Boolean).join(' · ') || '职位信息待补充')}</p>
-                </div>
-                ${
-                  job.url
-                    ? `<a class="button button-link resume-job-link" href="${escapeAttribute(job.url)}" target="_blank" rel="noreferrer">打开</a>`
-                    : '<span class="badge badge-neutral">无链接</span>'
-                }
-              </article>
-            `
-          )
+      <div class="resume-template-grid">
+        ${listResumeTemplates()
+          .map((template) => {
+            const selected = uiState.selectedResumeTemplateId === template.id;
+
+            return `
+              <button class="resume-template-card ${selected ? 'resume-template-card-active' : ''}" data-resume-template-id="${escapeAttribute(
+                template.id
+              )}" type="button" aria-pressed="${selected ? 'true' : 'false'}">
+                <img src="${escapeAttribute(template.thumbnailDataUrl)}" alt="${escapeAttribute(template.name)}" />
+                <span>${escapeHtml(template.name)}</span>
+              </button>
+            `;
+          })
           .join('')}
       </div>
-      <div class="button-row">
-        <button class="button button-secondary download-resume-png" data-resume-bucket-id="${escapeAttribute(
-          bucket.id
-        )}" type="button">下载 PNG</button>
-        <button class="button button-secondary download-resume-html" data-resume-bucket-id="${escapeAttribute(
-          bucket.id
-        )}" type="button">下载 HTML</button>
+    </section>
+  `;
+}
+
+function renderResumeBucketCard(bucket: ReturnType<typeof buildResumePlan>['buckets'][number], jobs: Job[]): string {
+  const jobById = new Map(jobs.map((job) => [job.id, job]));
+  const resumeDraft = uiState.resumeDrafts[bucket.id];
+  const resumeDraftReady = isResumeDraftReady(resumeDraft, bucket.id);
+  const isGenerating = uiState.generatingResumeBucketId === bucket.id;
+  const isBucketCollapsed = !uiState.expandedResumeBucketIds.includes(bucket.id);
+  const areJobsCollapsed = !uiState.expandedResumeJobsBucketIds.includes(bucket.id);
+  const intro = resumeDraftReady ? resumeDraft.summary : bucket.resumeAngle;
+  const keywords = (resumeDraftReady ? resumeDraft.keywords : bucket.sharedKeywords).slice(0, 4);
+  const bucketJobs = bucket.jobIds
+    .map((jobId) => jobById.get(jobId))
+    .filter((job): job is Job => Boolean(job))
+    .sort((left, right) => {
+      const leftApplied = uiState.appliedJobIds.includes(left.id);
+      const rightApplied = uiState.appliedJobIds.includes(right.id);
+
+      if (leftApplied !== rightApplied) {
+        return leftApplied ? 1 : -1;
+      }
+
+      return right.lastUpdatedAt.localeCompare(left.lastUpdatedAt);
+    });
+  const appliedCount = bucketJobs.filter((job) => uiState.appliedJobIds.includes(job.id)).length;
+
+  return `
+    <article class="content-panel stack resume-bucket-card ${isBucketCollapsed ? 'resume-bucket-card-collapsed' : ''}">
+      <button class="resume-bucket-topline resume-bucket-toggle" data-resume-bucket-id="${escapeAttribute(
+        bucket.id
+      )}" type="button" aria-expanded="${isBucketCollapsed ? 'false' : 'true'}">
+        <span class="resume-bucket-title">${escapeHtml(bucket.name)}</span>
+        <span class="badge ${resumeDraftReady ? 'badge-success' : 'badge-neutral'}">${
+          resumeDraftReady ? '简历已生成' : '简历未生成'
+        }</span>
+        <span class="status-pill">${Math.round(bucket.confidence * 100)}%</span>
+      </button>
+        <div class="resume-bucket-body stack ${isBucketCollapsed ? 'is-hidden' : ''}" ${isBucketCollapsed ? 'hidden' : ''}>
+          <div class="resume-bucket-section">
+            <h4>简介</h4>
+            <p>${escapeHtml(intro)}</p>
+          </div>
+          <div class="resume-bucket-section">
+            <h4>关键词</h4>
+            <div class="skill-pill-row resume-keywords">
+              ${keywords.map((keyword) => `<span class="skill-pill">${escapeHtml(keyword)}</span>`).join('')}
+            </div>
+          </div>
+          <section class="resume-bucket-jobs-panel ${areJobsCollapsed ? 'resume-bucket-jobs-panel-collapsed' : ''}">
+            <button class="resume-bucket-jobs-heading resume-jobs-toggle" data-resume-bucket-id="${escapeAttribute(
+              bucket.id
+            )}" type="button" aria-expanded="${areJobsCollapsed ? 'false' : 'true'}">
+              <h4>对应职位</h4>
+              <strong data-resume-applied-count="${escapeAttribute(bucket.id)}">已投 ${appliedCount}/${
+                bucketJobs.length
+              }</strong>
+            </button>
+            <div class="resume-bucket-jobs ${areJobsCollapsed ? 'is-hidden' : ''}" ${areJobsCollapsed ? 'hidden' : ''}>
+              ${bucketJobs.map((job) => renderResumeBucketJob(job)).join('')}
+            </div>
+          </section>
+          <div class="button-row button-row-two">
+            <button class="button button-primary generate-resume-draft" data-resume-bucket-id="${escapeAttribute(
+              bucket.id
+            )}" type="button" ${isGenerating ? 'disabled' : ''}>${
+              isGenerating ? '生成中...' : resumeDraft ? '重新生成' : '生成'
+            }</button>
+            <button class="button button-secondary print-resume-pdf" data-resume-bucket-id="${escapeAttribute(
+              bucket.id
+            )}" type="button" ${resumeDraftReady ? '' : 'disabled'}>下载 PDF</button>
+          </div>
+        </div>
+    </article>
+  `;
+}
+
+function renderResumeBucketJob(job: Job): string {
+  const applied = uiState.appliedJobIds.includes(job.id);
+
+  return `
+    <article class="resume-bucket-job ${applied ? 'resume-bucket-job-applied' : ''}" data-job-id="${escapeAttribute(
+      job.id
+    )}" data-applied="${applied ? 'true' : 'false'}">
+      <div>
+        <strong>${escapeHtml(job.title || '未命名职位')}</strong>
+        <p>${escapeHtml([job.salary || '薪资未知', job.city || '地点未知'].join(' · '))}</p>
+      </div>
+      <div class="resume-job-actions">
+        ${
+          job.url
+            ? `<a class="button button-link resume-job-link" href="${escapeAttribute(job.url)}" target="_blank" rel="noreferrer">打开</a>`
+            : '<span class="badge badge-neutral">无链接</span>'
+        }
+        <label class="resume-applied-toggle">
+          <input class="resume-applied-checkbox" data-job-id="${escapeAttribute(job.id)}" type="checkbox" ${
+            applied ? 'checked' : ''
+          } />
+          <span>已投</span>
+        </label>
       </div>
     </article>
   `;
@@ -498,7 +616,8 @@ function renderSettingsTab(
       <section class="page-workspace stack settings-panel">
         ${renderPageHero({
           title: '接口设置',
-          meta: state.analysis.providerConfigured ? '接口可用' : '接口未配置'
+          meta: state.analysis.providerConfigured ? '接口可用' : '接口未配置',
+          action: '<button class="button button-secondary button-compact back-home-button" type="button">返回首页</button>'
         })}
         <section class="content-panel stack">
           <p class="panel-caption">支持兼容 OpenAI Chat Completions 的接口</p>
@@ -535,11 +654,16 @@ function renderSettingsTab(
     `;
   }
 
+  const profilePhotoDataUrl = uiState.profilePhotoTouched
+    ? uiState.profilePhotoDataUrl
+    : current.profilePhotoDataUrl || '';
+
   return `
     <section class="page-workspace stack settings-panel">
       ${renderPageHero({
         title: '个人画像',
-        meta: profileStatus
+        meta: profileStatus,
+        action: '<button class="button button-secondary button-compact back-home-button" type="button">返回首页</button>'
       })}
       <section class="content-panel stack">
         ${uiState.notice ? `<p class="form-notice">${escapeHtml(uiState.notice)}</p>` : ''}
@@ -553,10 +677,47 @@ function renderSettingsTab(
           uiState.enhancingProfile ? 'disabled' : ''
         }>${uiState.enhancingProfile ? '拆解中...' : 'AI 拆解并润色'}</button>
         <form class="stack" id="profile-form">
+          <input name="profilePhotoDataUrl" type="hidden" value="${escapeAttribute(profilePhotoDataUrl)}" />
+          <section class="profile-photo-field">
+            <div class="profile-photo-preview">
+              ${
+                profilePhotoDataUrl
+                  ? `<img src="${escapeAttribute(profilePhotoDataUrl)}" alt="个人照片预览" />`
+                  : '<span>照片</span>'
+              }
+            </div>
+            <div class="stack">
+              <label class="field">
+                <span class="field-label">个人照片</span>
+                <input class="field-control" id="profile-photo-input" accept="image/*" type="file" />
+              </label>
+              <button class="button button-secondary button-compact" id="clear-profile-photo" type="button">清除照片</button>
+            </div>
+          </section>
           <div class="field-grid">
             <label class="field">
               <span class="field-label">称呼</span>
               <input class="field-control" name="name" type="text" value="${escapeAttribute(current.name || '')}" />
+            </label>
+            <label class="field">
+              <span class="field-label">年龄</span>
+              <input class="field-control" name="age" type="text" value="${escapeAttribute(current.age || '')}" />
+            </label>
+          </div>
+          <div class="field-grid">
+            <label class="field">
+              <span class="field-label">电话</span>
+              <input class="field-control" name="phone" type="text" value="${escapeAttribute(current.phone || '')}" />
+            </label>
+            <label class="field">
+              <span class="field-label">邮箱</span>
+              <input class="field-control" name="email" type="email" value="${escapeAttribute(current.email || '')}" />
+            </label>
+          </div>
+          <div class="field-grid">
+            <label class="field">
+              <span class="field-label">当前城市</span>
+              <input class="field-control" name="currentCity" type="text" value="${escapeAttribute(current.currentCity || '')}" />
             </label>
             <label class="field">
               <span class="field-label">远程偏好</span>
@@ -584,6 +745,24 @@ function renderSettingsTab(
           <label class="field">
             <span class="field-label">优势标签</span>
             <textarea class="field-control field-area" name="strengths" rows="2">${joinLines(current.strengths)}</textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">工作经历</span>
+            <textarea class="field-control field-area field-area-large" name="workExperiences" rows="4" placeholder="每行一条，例如：2021-2024 负责某业务/团队/指标，带来什么结果。">${joinLines(
+              current.workExperiences ?? []
+            )}</textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">项目经历</span>
+            <textarea class="field-control field-area field-area-large" name="projectExperiences" rows="4" placeholder="每行一条，例如：项目名称 + 你的角色 + 技术/方法 + 结果。">${joinLines(
+              current.projectExperiences ?? []
+            )}</textarea>
+          </label>
+          <label class="field">
+            <span class="field-label">教育 / 证书</span>
+            <textarea class="field-control field-area" name="educationExperiences" rows="2">${joinLines(
+              current.educationExperiences ?? []
+            )}</textarea>
           </label>
           <label class="field">
             <span class="field-label">避雷关键词</span>
@@ -659,28 +838,6 @@ function renderSkillInsight(skillInsight: SkillInsight | null): string {
       <p class="footer">优先补齐：${escapeHtml(recommendedFocus)}</p>
     </div>
   `;
-}
-
-function formatRunStatus(state: RuntimeStatePayload): string {
-  const latestRun = state.analysis.latestRun;
-
-  if (!latestRun) {
-    return '暂无';
-  }
-
-  if (latestRun.status === 'failed') {
-    return '失败';
-  }
-
-  if (latestRun.status === 'running') {
-    return '进行中';
-  }
-
-  if (latestRun.status === 'completed') {
-    return latestRun.failedJobs > 0 ? `完成，失败 ${latestRun.failedJobs}` : '完成';
-  }
-
-  return latestRun.status;
 }
 
 function renderAnalysisSnippet(analysis?: JobAnalysis): string {

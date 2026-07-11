@@ -8,6 +8,7 @@ import type {
   Job,
   JobAnalysis,
   ObservedCapture,
+  ResumeDraft,
   RuntimeStats
 } from '../models/job';
 
@@ -23,6 +24,7 @@ export const MESSAGE_TYPE = {
   ANALYZE_JOB: 'analyze_job',
   ANALYZE_JOBS: 'analyze_jobs',
   ANALYZE_UNANALYZED_JOBS: 'analyze_unanalyzed_jobs',
+  GENERATE_RESUME_DRAFT: 'generate_resume_draft',
   CLEAR_JOB_ANALYSES: 'clear_job_analyses',
   CLEAR_ALL_DATA: 'clear_all_data',
   RAW_CAPTURE_OBSERVED: 'raw_capture_observed'
@@ -77,6 +79,12 @@ export interface AnalyzeUnanalyzedJobsRequest {
   type: typeof MESSAGE_TYPE.ANALYZE_UNANALYZED_JOBS;
 }
 
+export interface GenerateResumeDraftRequest {
+  type: typeof MESSAGE_TYPE.GENERATE_RESUME_DRAFT;
+  bucketId: string;
+  templateId?: string;
+}
+
 export interface ClearJobAnalysesRequest {
   type: typeof MESSAGE_TYPE.CLEAR_JOB_ANALYSES;
   jobIds: string[];
@@ -103,6 +111,7 @@ export type RuntimeRequest =
   | AnalyzeJobRequest
   | AnalyzeJobsRequest
   | AnalyzeUnanalyzedJobsRequest
+  | GenerateResumeDraftRequest
   | ClearJobAnalysesRequest
   | ClearAllDataRequest
   | RawCaptureObservedRequest;
@@ -114,6 +123,7 @@ export interface PingResponse {
 
 export interface RuntimeStateResponse {
   ok: true;
+  captureEnabled: boolean;
   autoHoverEnabled: boolean;
   stats: RuntimeStats;
   debug: CaptureDebugState;
@@ -166,6 +176,11 @@ export interface AnalyzeUnanalyzedJobsResponse {
   run: AnalysisRun;
 }
 
+export interface GenerateResumeDraftResponse {
+  ok: true;
+  draft: ResumeDraft;
+}
+
 export interface ClearJobAnalysesResponse {
   ok: true;
   clearedJobIds: string[];
@@ -193,6 +208,7 @@ export type RuntimeResponse =
   | AnalyzeJobResponse
   | AnalyzeJobsResponse
   | AnalyzeUnanalyzedJobsResponse
+  | GenerateResumeDraftResponse
   | ClearJobAnalysesResponse
   | CaptureObservedResponse
   | ClearAllDataResponse;

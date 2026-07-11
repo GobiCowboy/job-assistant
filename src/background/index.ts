@@ -23,6 +23,7 @@ import {
 } from '../analysis';
 import { AI_PROVIDER_CONFIG } from '../shared/config/ai';
 import { enhanceCandidateProfileText } from '../analysis';
+import { buildResumePlan, generateResumeDraftWithProvider, getDefaultResumeTemplateId, isResumeTemplateId } from '../resume';
 
 const logger = createLogger();
 const storage = createRuntimeStorage();
@@ -42,9 +43,70 @@ const DEFAULT_DEBUG_STATE: CaptureDebugState = {
   recentObservedUrls: []
 };
 
+let popupWindowId: number | undefined;
+const POPUP_WINDOW_WIDTH = 420;
+const POPUP_WINDOW_HEIGHT = 680;
+const POPUP_WINDOW_MARGIN = 24;
+
+function openPersistentPopup(anchorWindowId?: number): void {
+  if (popupWindowId !== undefined) {
+    chrome.windows.update(popupWindowId, { focused: true }, (window) => {
+      if (!chrome.runtime.lastError && window) {
+        return;
+      }
+
+      popupWindowId = undefined;
+      openPersistentPopup(anchorWindowId);
+    });
+    return;
+  }
+
+  const createWindow = (bounds: { left?: number; top?: number } = {}) => {
+    chrome.windows.create(
+      {
+        ...bounds,
+        url: chrome.runtime.getURL('popup.html'),
+        type: 'popup',
+        width: POPUP_WINDOW_WIDTH,
+        height: POPUP_WINDOW_HEIGHT,
+        focused: true
+      },
+      (window) => {
+        popupWindowId = window?.id;
+      }
+    );
+  };
+
+  if (anchorWindowId === undefined) {
+    createWindow();
+    return;
+  }
+
+  chrome.windows.get(anchorWindowId, (anchorWindow) => {
+    if (chrome.runtime.lastError || !anchorWindow) {
+      createWindow();
+      return;
+    }
+
+    const anchorLeft = anchorWindow.left ?? 0;
+    const anchorTop = anchorWindow.top ?? 0;
+    const anchorWidth = anchorWindow.width ?? POPUP_WINDOW_WIDTH;
+
+    createWindow({
+      left: Math.round(anchorLeft + anchorWidth - POPUP_WINDOW_WIDTH - POPUP_WINDOW_MARGIN),
+      top: Math.round(anchorTop + POPUP_WINDOW_MARGIN)
+    });
+  });
+}
+
 async function getAutoHoverEnabled(): Promise<boolean> {
   const result = await chrome.storage.local.get('autoHoverEnabled');
   return result.autoHoverEnabled === true;
+}
+
+async function getCaptureEnabled(): Promise<boolean> {
+  const result = await chrome.storage.local.get('captureEnabled');
+  return result.captureEnabled !== false;
 }
 
 async function getDebugState(): Promise<CaptureDebugState> {
@@ -68,6 +130,7 @@ async function updateDebugState(patch: Partial<CaptureDebugState>): Promise<void
 async function getRuntimeState(): Promise<RuntimeResponse> {
   return {
     ok: true,
+    captureEnabled: await getCaptureEnabled(),
     autoHoverEnabled: await getAutoHoverEnabled(),
     stats: await storage.getRuntimeStats(),
     debug: await getDebugState(),
@@ -187,6 +250,28 @@ async function analyzeJobById(jobId: string): Promise<RuntimeResponse> {
   return {
     ok: true,
     analysis
+  };
+}
+
+async function generateResumeDraftState(bucketId: string, templateId: string | undefined): Promise<RuntimeResponse> {
+  const profile = await getOrCreateCandidateProfile();
+  const settings = await storage.getAiSettings();
+  const jobs = await storage.getJobs();
+  const analyses = await storage.getJobAnalysisMap(profile.id);
+  const plan = buildResumePlan(jobs, analyses, profile);
+  const bucket = plan.buckets.find((item) => item.id === bucketId);
+
+  if (!bucket) {
+    throw new Error(`Resume bucket not found: ${bucketId}`);
+  }
+
+  const draft = await generateResumeDraftWithProvider(bucket, jobs, profile, settings, {
+    templateId: templateId && isResumeTemplateId(templateId) ? templateId : getDefaultResumeTemplateId()
+  });
+
+  return {
+    ok: true,
+    draft
   };
 }
 
@@ -382,7 +467,16 @@ async function getOrCreateCandidateProfile(): Promise<CandidateProfile> {
   return nextProfile;
 }
 
-async function processObservedCapture(message: Extract<RuntimeRequest, { type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED }>): Promise<void> {
+async function processObservedCapture(message: Extract<RuntimeRequest, { type: typeof MESSAGE_TYPE.RAW_CAPTURE_OBSERVED }>): Promise<boolean> {
+  if (!(await getCaptureEnabled())) {
+    logger.debug({
+      module: 'capture',
+      action: 'capture_disabled',
+      message: 'Ignored observed capture because capture is disabled.'
+    });
+    return false;
+  }
+
   const debugState = await getDebugState();
   const nextRecentObservedUrls = [message.payload.url, ...debugState.recentObservedUrls.filter((url) => url !== message.payload.url)].slice(0, 8);
 
@@ -404,7 +498,7 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
         source: message.payload.source
       }
     });
-    return;
+    return false;
   }
 
   const rawCapture = createPlatformRawCapture(PLATFORM.ZHILIAN, message.payload);
@@ -436,7 +530,7 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
         rawCaptureId: rawCapture.id
       }
     });
-    return;
+    return true;
   }
 
   await storage.saveParsedRecords(parsedRecords);
@@ -457,6 +551,8 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
       }
     });
   }
+
+  return true;
 }
 
 chrome.runtime.onInstalled.addListener(() => {
@@ -465,6 +561,16 @@ chrome.runtime.onInstalled.addListener(() => {
     action: 'installed',
     message: 'Background service worker initialized.'
   });
+});
+
+chrome.action.onClicked.addListener((tab) => {
+  openPersistentPopup(tab.windowId);
+});
+
+chrome.windows.onRemoved.addListener((windowId) => {
+  if (windowId === popupWindowId) {
+    popupWindowId = undefined;
+  }
 });
 
 chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResponse) => {
@@ -528,6 +634,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
         return;
       }
 
+      if (message.type === MESSAGE_TYPE.GENERATE_RESUME_DRAFT) {
+        sendResponse(await generateResumeDraftState(message.bucketId, message.templateId));
+        return;
+      }
+
       if (message.type === MESSAGE_TYPE.CLEAR_JOB_ANALYSES) {
         sendResponse(await clearJobAnalyses(message.jobIds));
         return;
@@ -539,10 +650,10 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
       }
 
       if (message.type === MESSAGE_TYPE.RAW_CAPTURE_OBSERVED) {
-        await processObservedCapture(message);
+        const accepted = await processObservedCapture(message);
         sendResponse({
           ok: true,
-          accepted: true
+          accepted
         } satisfies RuntimeResponse);
       }
     } catch (error) {
@@ -557,6 +668,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 
       sendResponse({
         ok: true,
+        captureEnabled: true,
         autoHoverEnabled: false,
         stats: DEFAULT_STATS,
         debug: {

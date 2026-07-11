@@ -1,16 +1,19 @@
 import './styles.css';
 import { createLogger } from '../logging';
-import { exportJobsAsCsv, exportJobsAsJson } from '../export';
+import { exportAnalysisResultsAsJson, exportJobsAsCsv, exportJobsAsJson } from '../export';
 import {
   buildResumeHtmlDocument,
   buildResumePlan,
-  createResumeHtmlFilename,
-  createResumeFilename
+  getDefaultResumeTemplateId,
+  isResumeTemplateId,
+  isResumeDraftReady
 } from '../resume';
-import type { AiSettings, CandidateProfile, CandidateProfileDraft, Job, JobAnalysis } from '../shared/models/job';
+import type { ResumeTemplateId } from '../resume';
+import type { AiSettings, CandidateProfile, CandidateProfileDraft, Job, JobAnalysis, ResumeDraft } from '../shared/models/job';
 import { MESSAGE_TYPE, type RuntimeResponse } from '../shared/types/messages';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
 import {
+  buildAnalysisExportFilename,
   buildExportFilename,
   escapeHtml,
   filterJobsByBucket,
@@ -19,10 +22,13 @@ import {
   syncSelectionState
 } from './helpers';
 import { renderApp, type JobsPayload, type RuntimeStatePayload } from './render';
-import { downloadResumePng } from './resume-image';
 import { uiState, type PopupTab } from './state';
 
 const logger = createLogger();
+
+interface MountOptions {
+  preserveScroll?: boolean;
+}
 
 async function sendRuntimeMessage(message: Record<string, unknown>): Promise<RuntimeResponse> {
   return new Promise((resolve, reject) => {
@@ -114,6 +120,12 @@ async function saveAiSettings(settings: AiSettings): Promise<void> {
   }
 }
 
+async function setCaptureEnabled(enabled: boolean): Promise<void> {
+  await chrome.storage.local.set({
+    captureEnabled: enabled
+  });
+}
+
 async function enhanceCandidateProfile(text: string): Promise<void> {
   const response = await sendRuntimeMessage({
     type: MESSAGE_TYPE.ENHANCE_CANDIDATE_PROFILE,
@@ -158,9 +170,75 @@ async function clearJobAnalyses(jobIds: string[]): Promise<void> {
   }
 }
 
+async function generateResumeDraft(bucketId: string, templateId: ResumeTemplateId): Promise<ResumeDraft> {
+  const response = await sendRuntimeMessage({
+    type: MESSAGE_TYPE.GENERATE_RESUME_DRAFT,
+    bucketId,
+    templateId
+  });
+
+  if (!('draft' in response)) {
+    throw new Error('Background did not return resume draft payload.');
+  }
+
+  return response.draft;
+}
+
 async function setAutoHoverEnabled(enabled: boolean): Promise<void> {
   await chrome.storage.local.set({
     autoHoverEnabled: enabled
+  });
+}
+
+async function getAppliedJobIds(): Promise<string[]> {
+  const result = await chrome.storage.local.get('appliedJobIds');
+  return Array.isArray(result.appliedJobIds) ? result.appliedJobIds.filter((item) => typeof item === 'string') : [];
+}
+
+async function setAppliedJobIds(jobIds: string[]): Promise<void> {
+  await chrome.storage.local.set({
+    appliedJobIds: [...new Set(jobIds)]
+  });
+}
+
+async function getResumePlanGenerated(): Promise<boolean> {
+  const result = await chrome.storage.local.get('resumePlanGenerated');
+  return result.resumePlanGenerated === true;
+}
+
+async function setResumePlanGenerated(generated: boolean): Promise<void> {
+  await chrome.storage.local.set({
+    resumePlanGenerated: generated
+  });
+}
+
+async function getResumeDrafts(): Promise<Record<string, ResumeDraft | undefined>> {
+  const result = await chrome.storage.local.get('resumeDraftsByBucket');
+  const source = result.resumeDraftsByBucket;
+
+  if (!source || typeof source !== 'object' || Array.isArray(source)) {
+    return {};
+  }
+
+  return source as Record<string, ResumeDraft | undefined>;
+}
+
+async function setResumeDrafts(drafts: Record<string, ResumeDraft | undefined>): Promise<void> {
+  await chrome.storage.local.set({
+    resumeDraftsByBucket: drafts
+  });
+}
+
+async function getSelectedResumeTemplateId(): Promise<ResumeTemplateId> {
+  const result = await chrome.storage.local.get('selectedResumeTemplateId');
+  return typeof result.selectedResumeTemplateId === 'string' && isResumeTemplateId(result.selectedResumeTemplateId)
+    ? result.selectedResumeTemplateId
+    : getDefaultResumeTemplateId();
+}
+
+async function setSelectedResumeTemplateId(templateId: ResumeTemplateId): Promise<void> {
+  await chrome.storage.local.set({
+    selectedResumeTemplateId: templateId
   });
 }
 
@@ -184,28 +262,78 @@ function downloadTextFile(filename: string, contents: string, mimeType: string):
   setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
 }
 
-async function mount(): Promise<void> {
+function openHtmlForPdfPrint(html: string): void {
+  const printableHtml = html.replace(
+    '</body>',
+    '<script>window.addEventListener("load",()=>setTimeout(()=>window.print(),120));</script></body>'
+  );
+  const blob = new Blob([printableHtml], {
+    type: 'text/html;charset=utf-8'
+  });
+  const objectUrl = URL.createObjectURL(blob);
+  const printWindow = window.open(objectUrl, '_blank');
+
+  if (!printWindow) {
+    URL.revokeObjectURL(objectUrl);
+    throw new Error('浏览器阻止了打印窗口，请允许弹窗后重试。');
+  }
+
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+}
+
+function getActiveScrollTop(): number {
+  return document.querySelector<HTMLElement>('.tab-pane-scroll')?.scrollTop ?? window.scrollY;
+}
+
+function restoreActiveScrollTop(scrollTop: number): void {
+  window.requestAnimationFrame(() => {
+    const scrollPane = document.querySelector<HTMLElement>('.tab-pane-scroll');
+
+    if (scrollPane) {
+      scrollPane.scrollTop = scrollTop;
+      return;
+    }
+
+    window.scrollTo(0, scrollTop);
+  });
+}
+
+async function mount(options: MountOptions = {}): Promise<void> {
   const app = document.querySelector<HTMLDivElement>('#app');
 
   if (!app) {
     return;
   }
 
+  const scrollTop = options.preserveScroll ? getActiveScrollTop() : 0;
+
   try {
-    const [state, jobsPayload, profile, aiSettings] = await Promise.all([
-      fetchRuntimeState(),
-      fetchJobs(),
-      fetchCandidateProfile(),
-      fetchAiSettings()
-    ]);
+    const [state, jobsPayload, profile, aiSettings, appliedJobIds, resumePlanGenerated, resumeDrafts, selectedResumeTemplateId] =
+      await Promise.all([
+        fetchRuntimeState(),
+        fetchJobs(),
+        fetchCandidateProfile(),
+        fetchAiSettings(),
+        getAppliedJobIds(),
+        getResumePlanGenerated(),
+        getResumeDrafts(),
+        getSelectedResumeTemplateId()
+      ]);
 
     const jobs = jobsPayload.jobs;
     const nextSelectionState = syncSelectionState(jobs, uiState.selectedJobIds, uiState.expandedJobIds);
     uiState.selectedJobIds = nextSelectionState.selectedJobIds;
     uiState.expandedJobIds = nextSelectionState.expandedJobIds;
+    uiState.appliedJobIds = appliedJobIds.filter((jobId) => jobs.some((job) => job.id === jobId));
+    uiState.resumePlanGenerated = resumePlanGenerated;
+    uiState.resumeDrafts = resumeDrafts;
+    uiState.selectedResumeTemplateId = selectedResumeTemplateId;
 
     app.innerHTML = renderApp(state, jobsPayload, profile, aiSettings);
     bindSharedActions(state, jobs, jobsPayload.analyses, profile, aiSettings);
+    if (options.preserveScroll) {
+      restoreActiveScrollTop(scrollTop);
+    }
   } catch (error) {
     logger.error({
       module: 'popup',
@@ -219,7 +347,7 @@ async function mount(): Promise<void> {
     app.innerHTML = `
       <div class="shell">
         <section class="panel">
-          <h1 class="title">Job Collector</h1>
+          <h1 class="title">Job助手</h1>
           <p class="subtitle">启动失败：${escapeHtml(getSafeErrorMessage(error))}</p>
         </section>
       </div>
@@ -249,8 +377,20 @@ function bindSharedActions(
     });
   });
 
+  document.querySelector<HTMLButtonElement>('.back-home-button')?.addEventListener('click', () => {
+    uiState.activeTab = 'capture';
+    uiState.notice = '';
+    void mount();
+  });
+
   document.querySelector<HTMLButtonElement>('#toggle-auto-enrich')?.addEventListener('click', () => {
     void setAutoHoverEnabled(!state.autoHoverEnabled).then(() => {
+      void mount();
+    });
+  });
+
+  document.querySelector<HTMLButtonElement>('.capture-switch')?.addEventListener('click', () => {
+    void setCaptureEnabled(!state.captureEnabled).then(() => {
       void mount();
     });
   });
@@ -283,11 +423,51 @@ function bindSharedActions(
     });
   });
 
+  document.querySelectorAll<HTMLButtonElement>('.resume-bucket-toggle').forEach((button) => {
+    button.addEventListener('click', () => {
+      const bucketId = button.dataset.resumeBucketId;
+
+      if (!bucketId) {
+        return;
+      }
+
+      uiState.expandedResumeBucketIds = uiState.expandedResumeBucketIds.includes(bucketId)
+        ? uiState.expandedResumeBucketIds.filter((id) => id !== bucketId)
+        : [...uiState.expandedResumeBucketIds, bucketId];
+      toggleResumeBucketCard(button, bucketId);
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.resume-jobs-toggle').forEach((button) => {
+    button.addEventListener('click', () => {
+      const bucketId = button.dataset.resumeBucketId;
+
+      if (!bucketId) {
+        return;
+      }
+
+      uiState.expandedResumeJobsBucketIds = uiState.expandedResumeJobsBucketIds.includes(bucketId)
+        ? uiState.expandedResumeJobsBucketIds.filter((id) => id !== bucketId)
+        : [...uiState.expandedResumeJobsBucketIds, bucketId];
+      toggleResumeJobsPanel(button);
+    });
+  });
+
   document.querySelectorAll<HTMLButtonElement>('#export-json, .export-json-button').forEach((button) => {
     button.addEventListener('click', () => {
       downloadTextFile(
         buildExportFilename('json'),
         exportJobsAsJson(jobs, analyses),
+        'application/json;charset=utf-8'
+      );
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.export-analysis-json-button').forEach((button) => {
+    button.addEventListener('click', () => {
+      downloadTextFile(
+        buildAnalysisExportFilename(),
+        exportAnalysisResultsAsJson(jobs, analyses),
         'application/json;charset=utf-8'
       );
     });
@@ -303,7 +483,7 @@ function bindSharedActions(
     });
   });
 
-  document.querySelectorAll<HTMLButtonElement>('.download-resume-png').forEach((button) => {
+  document.querySelectorAll<HTMLButtonElement>('.print-resume-pdf').forEach((button) => {
     button.addEventListener('click', () => {
       const bucketId = button.dataset.resumeBucketId;
 
@@ -318,35 +498,103 @@ function bindSharedActions(
         return;
       }
 
-      const filename = createResumeFilename(bucket, 'png');
+      const draft = uiState.resumeDrafts[bucket.id];
 
-      void downloadResumePng(bucket, jobs, profile, filename).catch((error) => {
+      if (!isResumeDraftReady(draft, bucket.id)) {
+        uiState.error = '请先点击“生成 AI 简历”，生成合格草稿后再打印 PDF。';
+        void mount();
+        return;
+      }
+
+      try {
+        openHtmlForPdfPrint(
+          buildResumeHtmlDocument(bucket, jobs, profile, draft, {
+            templateId: uiState.selectedResumeTemplateId
+          })
+        );
+      } catch (error) {
         uiState.error = getSafeErrorMessage(error);
+        void mount();
+      }
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.resume-template-card').forEach((button) => {
+    button.addEventListener('click', () => {
+      const templateId = button.dataset.resumeTemplateId;
+
+      if (!templateId || !isResumeTemplateId(templateId)) {
+        return;
+      }
+
+      uiState.selectedResumeTemplateId = templateId;
+      void setSelectedResumeTemplateId(templateId).then(() => {
         void mount();
       });
     });
   });
 
-  document.querySelectorAll<HTMLButtonElement>('.download-resume-html').forEach((button) => {
+  document.querySelectorAll<HTMLButtonElement>('.generate-resume-draft').forEach((button) => {
     button.addEventListener('click', () => {
       const bucketId = button.dataset.resumeBucketId;
 
-      if (!profile || !bucketId) {
+      if (!bucketId) {
         return;
       }
 
-      const plan = buildResumePlan(jobs, analyses, profile);
-      const bucket = plan.buckets.find((item) => item.id === bucketId);
+      uiState.generatingResumeBucketId = bucketId;
+      uiState.error = '';
+      uiState.notice = '正在生成 AI 简历草稿...';
+      void mount({ preserveScroll: true });
 
-      if (!bucket) {
+      void generateResumeDraft(bucketId, uiState.selectedResumeTemplateId)
+        .then(async (draft) => {
+          const nextDrafts = {
+            ...uiState.resumeDrafts,
+            [bucketId]: draft
+          };
+          uiState.resumeDrafts = nextDrafts;
+          uiState.generatingResumeBucketId = '';
+          uiState.notice = 'AI 简历草稿已生成，可以下载 PDF。';
+          await setResumeDrafts(nextDrafts);
+          void mount({ preserveScroll: true });
+        })
+        .catch((error) => {
+          uiState.generatingResumeBucketId = '';
+          uiState.error = getSafeErrorMessage(error);
+          void mount({ preserveScroll: true });
+        });
+    });
+  });
+
+  document.querySelector<HTMLButtonElement>('#generate-resume-plan')?.addEventListener('click', () => {
+    uiState.resumePlanGenerated = true;
+    uiState.expandedResumeBucketIds = [];
+    uiState.expandedResumeJobsBucketIds = [];
+    uiState.error = '';
+    void setResumePlanGenerated(true).then(() => {
+      void mount();
+    });
+  });
+
+  document.querySelectorAll<HTMLInputElement>('.resume-applied-checkbox').forEach((input) => {
+    input.addEventListener('change', () => {
+      const jobId = input.dataset.jobId;
+
+      if (!jobId) {
         return;
       }
 
-      downloadTextFile(
-        createResumeHtmlFilename(bucket),
-        buildResumeHtmlDocument(bucket, jobs, profile),
-        'text/html;charset=utf-8'
-      );
+      uiState.appliedJobIds = input.checked
+        ? [...new Set([...uiState.appliedJobIds, jobId])]
+        : uiState.appliedJobIds.filter((id) => id !== jobId);
+
+      moveResumeJobRowAfterAppliedChange(input);
+
+      void setAppliedJobIds(uiState.appliedJobIds).catch((error) => {
+        uiState.error = getSafeErrorMessage(error);
+        void mount();
+      });
     });
   });
 
@@ -360,12 +608,114 @@ function bindSharedActions(
     void clearAllData().then(() => {
       uiState.selectedJobIds = [];
       uiState.expandedJobIds = [];
-      void mount();
+      uiState.appliedJobIds = [];
+      uiState.resumePlanGenerated = false;
+      uiState.resumeDrafts = {};
+      void Promise.all([setAppliedJobIds([]), setResumePlanGenerated(false), setResumeDrafts({})]).then(() => {
+        void mount();
+      });
     });
   });
 
   bindAnalysisActions(state, jobs, analyses);
   bindSettingsActions(aiSettings);
+}
+
+function moveResumeJobRowAfterAppliedChange(input: HTMLInputElement): void {
+  const row = input.closest<HTMLElement>('.resume-bucket-job');
+  const list = row?.parentElement;
+
+  if (!row || !list) {
+    return;
+  }
+
+  row.dataset.applied = input.checked ? 'true' : 'false';
+  row.classList.toggle('resume-bucket-job-applied', input.checked);
+  updateResumeAppliedCount(row);
+
+  if (input.checked) {
+    list.append(row);
+    return;
+  }
+
+  const firstAppliedRow = Array.from(list.querySelectorAll<HTMLElement>('.resume-bucket-job')).find(
+    (item) => item !== row && item.dataset.applied === 'true'
+  );
+
+  if (firstAppliedRow) {
+    list.insertBefore(row, firstAppliedRow);
+    return;
+  }
+
+  list.prepend(row);
+}
+
+function updateResumeAppliedCount(row: HTMLElement): void {
+  const panel = row.closest<HTMLElement>('.resume-bucket-jobs-panel');
+  const counter = panel?.querySelector<HTMLElement>('[data-resume-applied-count]');
+
+  if (!panel || !counter) {
+    return;
+  }
+
+  const rows = Array.from(panel.querySelectorAll<HTMLElement>('.resume-bucket-job'));
+  const appliedCount = rows.filter((item) => item.dataset.applied === 'true').length;
+  counter.textContent = `已投 ${appliedCount}/${rows.length}`;
+}
+
+function toggleResumeBucketCard(button: HTMLButtonElement, bucketId: string): void {
+  const card = button.closest<HTMLElement>('.resume-bucket-card');
+  const body = card?.querySelector<HTMLElement>('.resume-bucket-body');
+  const expanded = uiState.expandedResumeBucketIds.includes(bucketId);
+
+  if (!card || !body) {
+    return;
+  }
+
+  card.classList.toggle('resume-bucket-card-collapsed', !expanded);
+  body.hidden = !expanded;
+  body.classList.toggle('is-hidden', !expanded);
+  button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
+function toggleResumeJobsPanel(button: HTMLButtonElement): void {
+  const panel = button.closest<HTMLElement>('.resume-bucket-jobs-panel');
+  const list = panel?.querySelector<HTMLElement>('.resume-bucket-jobs');
+  const expanded = button.getAttribute('aria-expanded') !== 'true';
+
+  if (!panel || !list) {
+    return;
+  }
+
+  panel.classList.toggle('resume-bucket-jobs-panel-collapsed', !expanded);
+  list.hidden = !expanded;
+  list.classList.toggle('is-hidden', !expanded);
+  button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
+function toggleAnalysisJobRow(button: HTMLButtonElement, expanded: boolean): void {
+  const row = button.closest<HTMLElement>('.job-item');
+  const body = row?.querySelector<HTMLElement>('.job-expanded-body');
+
+  if (!row || !body) {
+    return;
+  }
+
+  row.classList.toggle('job-item-expanded', expanded);
+  body.hidden = !expanded;
+  button.textContent = expanded ? '▾' : '▸';
+  button.setAttribute('aria-label', expanded ? '收起' : '展开');
+  button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+}
+
+function toggleVisibleAnalysisRows(jobIds: string[], expanded: boolean): void {
+  for (const jobId of jobIds) {
+    const button = document.querySelector<HTMLButtonElement>(`.expand-button[data-job-id="${CSS.escape(jobId)}"]`);
+
+    if (button) {
+      toggleAnalysisJobRow(button, expanded);
+    }
+  }
 }
 
 function bindAnalysisActions(
@@ -386,29 +736,6 @@ function bindAnalysisActions(
   function getSelectedVisibleJobIds(): string[] {
     const visibleJobIds = new Set(getVisibleJobIds());
     return uiState.selectedJobIds.filter((jobId) => visibleJobIds.has(jobId));
-  }
-
-  async function focusFirstAnalyzedBucket(): Promise<void> {
-    const jobsPayload = await fetchJobs();
-    const nextJobs = jobsPayload.jobs;
-    const nextAnalyses = jobsPayload.analyses;
-
-    if (filterJobsByBucket(nextJobs, nextAnalyses, 'apply').length > 0) {
-      uiState.activeAnalysisBucket = 'apply';
-      return;
-    }
-
-    if (filterJobsByBucket(nextJobs, nextAnalyses, 'consider').length > 0) {
-      uiState.activeAnalysisBucket = 'consider';
-      return;
-    }
-
-    if (filterJobsByBucket(nextJobs, nextAnalyses, 'skip').length > 0) {
-      uiState.activeAnalysisBucket = 'skip';
-      return;
-    }
-
-    uiState.activeAnalysisBucket = 'pending';
   }
 
   function ensureAnalysisReady(): boolean {
@@ -449,9 +776,8 @@ function bindAnalysisActions(
     void mount();
 
     void analyzeJobs(selectedVisibleJobIds)
-      .then(async () => {
+      .then(() => {
         uiState.analyzingSelected = false;
-        await focusFirstAnalyzedBucket();
         void mount();
       })
       .catch((error) => {
@@ -499,7 +825,7 @@ function bindAnalysisActions(
       uiState.expandedJobIds = [...new Set([...uiState.expandedJobIds, ...visibleJobIds])];
     }
 
-    void mount();
+    toggleVisibleAnalysisRows(visibleJobIds, !allVisibleExpanded);
   });
 
   document.querySelector<HTMLButtonElement>('#clear-selected-analysis')?.addEventListener('click', () => {
@@ -518,7 +844,6 @@ function bindAnalysisActions(
     void clearJobAnalyses(selectedVisibleJobIds)
       .then(() => {
         uiState.selectedJobIds = uiState.selectedJobIds.filter((jobId) => !selectedVisibleJobIds.includes(jobId));
-        uiState.activeAnalysisBucket = 'pending';
         void mount();
       })
       .catch((error) => {
@@ -553,7 +878,7 @@ function bindAnalysisActions(
       uiState.expandedJobIds = uiState.expandedJobIds.includes(jobId)
         ? uiState.expandedJobIds.filter((id) => id !== jobId)
         : [...uiState.expandedJobIds, jobId];
-      void mount();
+      toggleAnalysisJobRow(button, uiState.expandedJobIds.includes(jobId));
     });
   });
 
@@ -574,9 +899,8 @@ function bindAnalysisActions(
       void mount();
 
       void analyzeJob(jobId)
-        .then(async () => {
+        .then(() => {
           uiState.analyzingJobId = '';
-          await focusFirstAnalyzedBucket();
           void mount();
         })
         .catch((error) => {
@@ -601,8 +925,11 @@ function bindSettingsActions(aiSettings: AiSettings): void {
     void mount();
 
     void enhanceCandidateProfile(uiState.profileAssistText)
-      .then(() => {
+      .then(async () => {
         uiState.enhancingProfile = false;
+        uiState.resumePlanGenerated = false;
+        uiState.resumeDrafts = {};
+        await Promise.all([setResumePlanGenerated(false), setResumeDrafts({})]);
         void mount();
       })
       .catch((error) => {
@@ -623,12 +950,20 @@ function bindSettingsActions(aiSettings: AiSettings): void {
     const formData = new FormData(form);
     const payload: CandidateProfileDraft = {
       name: String(formData.get('name') || '').trim() || undefined,
+      profilePhotoDataUrl: String(formData.get('profilePhotoDataUrl') || '').trim() || undefined,
+      age: String(formData.get('age') || '').trim() || undefined,
+      phone: String(formData.get('phone') || '').trim() || undefined,
+      email: String(formData.get('email') || '').trim() || undefined,
+      currentCity: String(formData.get('currentCity') || '').trim() || undefined,
       targetRoles: splitLines(formData.get('targetRoles')),
       targetCities: splitLines(formData.get('targetCities')),
       remotePreference: normalizeRemotePreference(formData.get('remotePreference')),
       salaryExpectation: String(formData.get('salaryExpectation') || '').trim() || undefined,
       skills: splitLines(formData.get('skills')),
       strengths: splitLines(formData.get('strengths')),
+      workExperiences: splitLines(formData.get('workExperiences')),
+      projectExperiences: splitLines(formData.get('projectExperiences')),
+      educationExperiences: splitLines(formData.get('educationExperiences')),
       avoidKeywords: splitLines(formData.get('avoidKeywords')),
       resumeSummary: String(formData.get('resumeSummary') || '').trim()
     };
@@ -639,9 +974,13 @@ function bindSettingsActions(aiSettings: AiSettings): void {
     void mount();
 
     void saveCandidateProfile(payload)
-      .then(() => {
+      .then(async () => {
         uiState.savingProfile = false;
         uiState.notice = '资料已保存';
+        uiState.profilePhotoTouched = false;
+        uiState.resumePlanGenerated = false;
+        uiState.resumeDrafts = {};
+        await Promise.all([setResumePlanGenerated(false), setResumeDrafts({})]);
         void mount();
       })
       .catch((error) => {
@@ -683,6 +1022,40 @@ function bindSettingsActions(aiSettings: AiSettings): void {
         uiState.error = getSafeErrorMessage(error);
         void mount();
       });
+  });
+
+  document.querySelector<HTMLInputElement>('#profile-photo-input')?.addEventListener('change', (event) => {
+    const input = event.currentTarget as HTMLInputElement | null;
+    const file = input?.files?.[0];
+
+    if (!file) {
+      return;
+    }
+
+    if (!file.type.startsWith('image/')) {
+      uiState.error = '请选择图片文件作为个人照片。';
+      void mount();
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      uiState.profilePhotoDataUrl = typeof reader.result === 'string' ? reader.result : '';
+      uiState.profilePhotoTouched = true;
+      uiState.error = '';
+      void mount();
+    };
+    reader.onerror = () => {
+      uiState.error = '个人照片读取失败。';
+      void mount();
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.querySelector<HTMLButtonElement>('#clear-profile-photo')?.addEventListener('click', () => {
+    uiState.profilePhotoDataUrl = '';
+    uiState.profilePhotoTouched = true;
+    void mount();
   });
 }
 

@@ -1,6 +1,6 @@
 # 902 实现索引
 
-最后更新：2026-07-03
+最后更新：2026-07-06
 
 记录项目中已经出现、后续可以复用的实现。
 
@@ -14,6 +14,7 @@
 | IMP-006 | Popup Dashboard + Export Actions | UI / 交互 | `src/popup/`, `src/export/` | 已落地 | 用户态统计、职位预览、导出和清空操作 |
 | IMP-007 | AI Analysis Runtime | 公共服务 | `src/analysis/`, `src/background/`, `src/storage/` | 已落地 | 求职画像、职位分析、技能统计和运行时 Provider 配置 |
 | IMP-008 | Popup Tab Workspace | UI / 交互 | `src/popup/` | 已落地 | 获取数据 / AI 分析 / 设置 三页结构和可折叠职位预览 |
+| IMP-009 | Resume Template Renderer | 模板渲染层 | `src/resume/templates.ts`, `src/resume/index.ts` | 已落地 | `ResumeDraft` / `ResumeViewModel` 与中文单页 HTML 模板解耦，支持后续扩展模板和 Playwright-ready HTML |
 
 ## 记录规则
 

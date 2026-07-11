@@ -28,13 +28,25 @@ export function buildExportFilename(extension: 'json' | 'csv'): string {
   return `job-collector-${timestamp}.${extension}`;
 }
 
+export function buildAnalysisExportFilename(): string {
+  const timestamp = new Date().toISOString().replaceAll(':', '-');
+  return `job-analysis-${timestamp}.json`;
+}
+
 export function createEmptyProfile(): CandidateProfileDraft {
   return {
+    age: '',
+    phone: '',
+    email: '',
+    currentCity: '',
     targetRoles: [],
     targetCities: [],
     remotePreference: 'any',
     skills: [],
     strengths: [],
+    workExperiences: [],
+    projectExperiences: [],
+    educationExperiences: [],
     avoidKeywords: [],
     resumeSummary: ''
   };
