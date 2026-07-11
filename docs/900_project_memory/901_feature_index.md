@@ -1,6 +1,6 @@
 # 901 功能索引
 
-最后更新：2026-07-06
+最后更新：2026-07-11
 
 ## v0.1 P0 功能
 
@@ -11,7 +11,7 @@
 | 303 | Merge Layer | 已验收 | [303_merge_layer.md](../300_features/303_merge_layer.md) | `src/merge/` | `platform + platformJobId` 唯一合并 |
 | 304 | Storage Layer | 已验收 | [304_storage_layer.md](../300_features/304_storage_layer.md) | `src/storage/` | IndexedDB 本地持久化已完成 |
 | 305 | Auto Hover | 已验收 | [305_auto_hover.md](../300_features/305_auto_hover.md) | `public/content-script.js`, `src/popup/` | 当前页自动补全详情已完成 |
-| 306 | Popup UI | 已验收 | [306_popup_ui.md](../300_features/306_popup_ui.md) | `src/popup/` | 面向非技术用户的最小可用界面 |
+| 306 | Popup UI | 已验收 | [306_popup_ui.md](../300_features/306_popup_ui.md) | `src/popup/`, `public/icons/` | 完成 Job Assistant 品牌图标接入与全局 UI 视觉重构 |
 | 307 | Export Layer | 已验收 | [307_export_layer.md](../300_features/307_export_layer.md) | `src/export/`, `src/popup/` | 已支持 JSON / CSV 导出 |
 | 308 | Logging | 已验收 | [308_logging.md](../300_features/308_logging.md) | `src/logging/` | 统一日志模块 |
 

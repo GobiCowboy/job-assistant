@@ -42,7 +42,13 @@ function renderAppHeader(state: RuntimeStatePayload): string {
 
   return `
     <header class="app-header">
-      <h1 class="app-brand">Job助手</h1>
+      <div class="app-brand-lockup">
+        <img class="app-brand-mark" src="/icons/icon-128.png" alt="" aria-hidden="true" />
+        <div class="app-brand-copy">
+          <h1 class="app-brand">Job助手</h1>
+          <span class="app-brand-subtitle">JOB ASSISTANT</span>
+        </div>
+      </div>
       <div class="app-tools" aria-label="全局工具">
         <div class="capture-toggle" title="${state.captureEnabled ? '采集开启' : '采集关闭'}">
           <span>采集</span>
@@ -53,14 +59,33 @@ function renderAppHeader(state: RuntimeStatePayload): string {
             aria-pressed="${state.captureEnabled ? 'true' : 'false'}"
           ><span></span></button>
         </div>
-        <button class="tool-button ${refreshClass}" type="button" aria-label="刷新" title="刷新">↻</button>
+        <button class="tool-button ${refreshClass}" type="button" aria-label="刷新" title="刷新">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8 8 0 0 0-14.7-4L4 9" />
+            <path d="M4 4v5h5" />
+            <path d="M4 13a8 8 0 0 0 14.7 4L20 15" />
+            <path d="M20 20v-5h-5" />
+          </svg>
+        </button>
         <button class="tool-button profile-settings-button" type="button" aria-label="个人画像" title="个人画像">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 12.4a4.2 4.2 0 1 0 0-8.4 4.2 4.2 0 0 0 0 8.4Z" />
             <path d="M4.8 20.2c.8-3.8 3.4-5.8 7.2-5.8s6.4 2 7.2 5.8" />
           </svg>
         </button>
-        <button class="tool-button api-settings-button" type="button" aria-label="API 设置" title="API 设置">⚙</button>
+        <button class="tool-button api-settings-button" type="button" aria-label="API 设置" title="API 设置">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v2" />
+            <path d="M12 19v2" />
+            <path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" />
+            <path d="M3 12h2" />
+            <path d="M19 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" />
+            <path d="m19.07 4.93-1.41 1.41" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+        </button>
       </div>
     </header>
   `;
@@ -126,9 +151,15 @@ function renderCaptureTab(
           <span class="badge badge-neutral">安全操作</span>
         </div>
         <div class="button-row button-row-three">
-          <button class="action-tile export-json-button" type="button"><span class="tile-icon">{}</span><span>JSON</span></button>
-          <button class="action-tile export-csv-button" type="button"><span class="tile-icon">▤</span><span>CSV</span></button>
-          <button class="action-tile refresh-state-button" type="button"><span class="tile-icon">↻</span><span>同步</span></button>
+          <button class="action-tile export-json-button" type="button">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z" /><path d="M14 3v5h5" /><path d="M10 12h5" /><path d="M10 16h5" /></svg></span><span>导出 JSON</span>
+          </button>
+          <button class="action-tile export-csv-button" type="button">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5z" /><path d="M8 8h8" /><path d="M8 12h8" /><path d="M8 16h5" /></svg></span><span>导出 CSV</span>
+          </button>
+          <button class="action-tile refresh-state-button" type="button">
+            <span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4L4 9" /><path d="M4 4v5h5" /><path d="M4 13a8 8 0 0 0 14.7 4L20 15" /><path d="M20 20v-5h-5" /></svg></span><span>同步数据</span>
+          </button>
         </div>
       </section>
       <section class="content-panel danger-panel stack">
