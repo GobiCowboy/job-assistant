@@ -75,15 +75,10 @@ function renderAppHeader(state: RuntimeStatePayload): string {
         </button>
         <button class="tool-button api-settings-button" type="button" aria-label="API 设置" title="API 设置">
           <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M12 3v2" />
-            <path d="M12 19v2" />
-            <path d="m4.93 4.93 1.41 1.41" />
-            <path d="m17.66 17.66 1.41 1.41" />
-            <path d="M3 12h2" />
-            <path d="M19 12h2" />
-            <path d="m6.34 17.66-1.41 1.41" />
-            <path d="m19.07 4.93-1.41 1.41" />
-            <circle cx="12" cy="12" r="4" />
+            <circle cx="7.5" cy="14.5" r="3.5" />
+            <path d="M10 12 20 2" />
+            <path d="m15 7 2.2 2.2" />
+            <path d="m12.8 9.2 2 2" />
           </svg>
         </button>
       </div>
