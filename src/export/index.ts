@@ -1,17 +1,33 @@
 import type { Job, JobAnalysis } from '../shared/models/job';
 
+export const EMPLOYEE_JOB_EXPORT_SCHEMA_VERSION = 1;
+export const EMPLOYEE_JOB_EXPORT_SOURCE = 'employee-extension';
+export const EMPLOYEE_JOB_EXPORT_TYPE = 'jobs';
+
+export interface EmployeeJobsExportPayload {
+  schemaVersion: typeof EMPLOYEE_JOB_EXPORT_SCHEMA_VERSION;
+  source: typeof EMPLOYEE_JOB_EXPORT_SOURCE;
+  exportType: typeof EMPLOYEE_JOB_EXPORT_TYPE;
+  exportedAt: string;
+  jobs: Array<Job & { analysis: JobAnalysis | null }>;
+}
+
 export function exportJobsAsJson(
   jobs: Job[],
   analyses: Record<string, JobAnalysis | undefined> = {}
 ): string {
-  return JSON.stringify(
-    jobs.map((job) => ({
+  const payload: EmployeeJobsExportPayload = {
+    schemaVersion: EMPLOYEE_JOB_EXPORT_SCHEMA_VERSION,
+    source: EMPLOYEE_JOB_EXPORT_SOURCE,
+    exportType: EMPLOYEE_JOB_EXPORT_TYPE,
+    exportedAt: new Date().toISOString(),
+    jobs: jobs.map((job) => ({
       ...job,
       analysis: analyses[job.id] ?? null
-    })),
-    null,
-    2
-  );
+    }))
+  };
+
+  return JSON.stringify(payload, null, 2);
 }
 
 type AnalysisExportBucket = 'focus' | 'consider' | 'skip' | 'pending';

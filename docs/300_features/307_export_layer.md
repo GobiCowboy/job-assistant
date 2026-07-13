@@ -13,6 +13,7 @@
 ## 当前支持
 
 - JSON：完整保留统一 Job Model 结构。
+- JSON 顶层固定使用 `schemaVersion / source / exportType / exportedAt / jobs` 标准外壳，供 JobDesk 导入。
 - CSV：按固定列顺序导出，方便表格工具查看。
 
 ## 导出来源
@@ -63,3 +64,17 @@ CSV 当前包含：
 
 - 当前不支持按平台、关键词或详情完整度筛选导出。
 - 当前不支持 Excel、Notion 或 SQLite 导出。
+
+## JobDesk 导入协议
+
+JSON 文件必须由插件导出，不接受手动改写的裸数组作为标准输入。
+
+```json
+{
+  "schemaVersion": 1,
+  "source": "employee-extension",
+  "exportType": "jobs",
+  "exportedAt": "2026-07-13T00:00:00.000Z",
+  "jobs": []
+}
+```

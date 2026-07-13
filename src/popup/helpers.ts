@@ -25,7 +25,7 @@ export function splitLines(value: FormDataEntryValue | null): string[] {
 
 export function buildExportFilename(extension: 'json' | 'csv'): string {
   const timestamp = new Date().toISOString().replaceAll(':', '-');
-  return `job-collector-${timestamp}.${extension}`;
+  return `employee-jobs-${timestamp}.${extension}`;
 }
 
 export function buildAnalysisExportFilename(): string {

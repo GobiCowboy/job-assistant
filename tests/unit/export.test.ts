@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportAnalysisResultsAsJson } from '../../src/export';
+import { exportAnalysisResultsAsJson, exportJobsAsJson } from '../../src/export';
 import type { Job, JobAnalysis } from '../../src/shared/models/job';
 
 describe('exportAnalysisResultsAsJson', () => {
@@ -37,6 +37,27 @@ describe('exportAnalysisResultsAsJson', () => {
     expect(payload.consider[0]?.jobId).toBe('job-2');
     expect(payload.skip[0]?.jobId).toBe('job-3');
     expect(payload.pending[0]).toMatchObject({ jobId: 'job-4', analysis: null });
+  });
+});
+
+describe('exportJobsAsJson', () => {
+  it('exports the standard Employee envelope instead of a bare job array', () => {
+    const payload = JSON.parse(exportJobsAsJson([createJob('job-1', '产品经理')])) as {
+      schemaVersion: number;
+      source: string;
+      exportType: string;
+      exportedAt: string;
+      jobs: Array<{ id: string; analysis: null }>;
+    };
+
+    expect(payload).toMatchObject({
+      schemaVersion: 1,
+      source: 'employee-extension',
+      exportType: 'jobs'
+    });
+    expect(payload.exportedAt).toEqual(expect.any(String));
+    expect(payload.jobs).toHaveLength(1);
+    expect(payload.jobs[0]).toMatchObject({ id: 'job-1', analysis: null });
   });
 });
 
