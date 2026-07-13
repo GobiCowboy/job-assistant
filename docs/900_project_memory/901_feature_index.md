@@ -1,6 +1,6 @@
 # 901 功能索引
 
-最后更新：2026-07-13
+最后更新：2026-07-14
 
 ## v0.1 P0 功能
 
@@ -31,9 +31,9 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 311 | Workbench Shell | 开发中 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化桌面工作台 |
-| 312 | Modular Candidate Profile | 开发中 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/` | 六模块、自动完成状态、分模块润色 |
-| 313 | Resume Editor | 开发中 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/` | 富文本工作稿、自动保存、预览和 PDF |
+| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化桌面工作台，已接入 React 页面路由和中性白灰视觉 |
+| 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块、自动完成状态、当前模块润色与采用结果 |
+| 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | Tiptap 富文本工作稿、自动保存、HTML 导出 |
 
 ## v0.1 非功能要求
 

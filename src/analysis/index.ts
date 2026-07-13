@@ -5,6 +5,7 @@ import type {
   AnalysisRecommendation,
   AiSettings,
   CandidateProfile,
+  CandidateProfileModulePatch,
   CandidateProfileDraft,
   Job,
   JobAnalysis,
@@ -13,6 +14,8 @@ import type {
   SkillInsight,
   SkillInsightItem
 } from '../shared/models/job';
+import type { ProfileModuleId } from '../shared/models/job';
+import { getProfileModulePatch } from '../profile';
 
 const logger = createLogger();
 
@@ -174,6 +177,19 @@ export async function enhanceCandidateProfileText(
   }
 
   return normalizeProfileDraft(extractJsonObject(content));
+}
+
+export async function enhanceCandidateProfileModule(
+  moduleId: ProfileModuleId,
+  text: string,
+  settings: AiSettings
+): Promise<CandidateProfileModulePatch> {
+  const draft = await enhanceCandidateProfileText(
+    `请只处理画像模块 ${moduleId}。以下是用户提供的事实，请在不编造任何事实的前提下进行结构化和语言润色：\n${text}`,
+    settings
+  );
+
+  return getProfileModulePatch(draft, moduleId);
 }
 
 export function buildSkillInsight(jobAnalyses: JobAnalysis[], jobs: Job[], profileId: string): SkillInsight {

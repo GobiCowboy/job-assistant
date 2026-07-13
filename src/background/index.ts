@@ -5,6 +5,7 @@ import type {
   AiSettings,
   CandidateProfile,
   CandidateProfileDraft,
+  ProfileModuleId,
   RuntimeStats
 } from '../shared/models/job';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
@@ -22,7 +23,7 @@ import {
   DEFAULT_PROFILE_ID
 } from '../analysis';
 import { AI_PROVIDER_CONFIG } from '../shared/config/ai';
-import { enhanceCandidateProfileText } from '../analysis';
+import { enhanceCandidateProfileModule, enhanceCandidateProfileText } from '../analysis';
 import { buildResumePlan, generateResumeDraftWithProvider, getDefaultResumeTemplateId, isResumeTemplateId } from '../resume';
 
 const logger = createLogger();
@@ -44,8 +45,9 @@ const DEFAULT_DEBUG_STATE: CaptureDebugState = {
 };
 
 let popupWindowId: number | undefined;
-const POPUP_WINDOW_WIDTH = 420;
-const POPUP_WINDOW_HEIGHT = 680;
+const POPUP_WINDOW_WIDTH = 1120;
+const POPUP_WINDOW_HEIGHT = 820;
+const POPUP_WINDOW_MIN_WIDTH = 960;
 const POPUP_WINDOW_MARGIN = 24;
 
 function openPersistentPopup(anchorWindowId?: number): void {
@@ -61,14 +63,14 @@ function openPersistentPopup(anchorWindowId?: number): void {
     return;
   }
 
-  const createWindow = (bounds: { left?: number; top?: number } = {}) => {
+  const createWindow = (bounds: { left?: number; top?: number; width?: number; height?: number } = {}) => {
     chrome.windows.create(
       {
         ...bounds,
         url: chrome.runtime.getURL('popup.html'),
         type: 'popup',
-        width: POPUP_WINDOW_WIDTH,
-        height: POPUP_WINDOW_HEIGHT,
+        width: bounds.width ?? POPUP_WINDOW_WIDTH,
+        height: bounds.height ?? POPUP_WINDOW_HEIGHT,
         focused: true
       },
       (window) => {
@@ -91,10 +93,15 @@ function openPersistentPopup(anchorWindowId?: number): void {
     const anchorLeft = anchorWindow.left ?? 0;
     const anchorTop = anchorWindow.top ?? 0;
     const anchorWidth = anchorWindow.width ?? POPUP_WINDOW_WIDTH;
+    const anchorHeight = anchorWindow.height ?? POPUP_WINDOW_HEIGHT;
+    const workbenchWidth = Math.max(POPUP_WINDOW_MIN_WIDTH, Math.round(anchorWidth * 0.62));
+    const workbenchHeight = Math.max(720, anchorHeight - 48);
 
     createWindow({
-      left: Math.round(anchorLeft + anchorWidth - POPUP_WINDOW_WIDTH - POPUP_WINDOW_MARGIN),
-      top: Math.round(anchorTop + POPUP_WINDOW_MARGIN)
+      left: Math.max(anchorLeft, Math.round(anchorLeft + anchorWidth - workbenchWidth - POPUP_WINDOW_MARGIN)),
+      top: Math.round(anchorTop + POPUP_WINDOW_MARGIN),
+      width: workbenchWidth,
+      height: workbenchHeight
     });
   });
 }
@@ -455,6 +462,22 @@ async function enhanceCandidateProfileState(text: string): Promise<RuntimeRespon
   };
 }
 
+async function enhanceProfileModuleState(moduleId: ProfileModuleId, text: string): Promise<RuntimeResponse> {
+  if (!text.trim()) {
+    throw new Error('请先输入当前模块的事实内容。');
+  }
+
+  const patch = await enhanceCandidateProfileModule(moduleId, text, await storage.getAiSettings());
+  logger.info({
+    module: 'profile',
+    action: 'module_polished',
+    message: 'Polished one candidate profile module without saving it automatically.',
+    meta: { moduleId }
+  });
+
+  return { ok: true, moduleId, patch };
+}
+
 async function getOrCreateCandidateProfile(): Promise<CandidateProfile> {
   const profile = await storage.getCandidateProfile();
 
@@ -616,6 +639,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 
       if (message.type === MESSAGE_TYPE.ENHANCE_CANDIDATE_PROFILE) {
         sendResponse(await enhanceCandidateProfileState(message.text));
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPE.ENHANCE_PROFILE_MODULE) {
+        sendResponse(await enhanceProfileModuleState(message.moduleId, message.text));
         return;
       }
 

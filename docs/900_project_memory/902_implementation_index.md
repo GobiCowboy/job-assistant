@@ -1,6 +1,6 @@
 # 902 实现索引
 
-最后更新：2026-07-06
+最后更新：2026-07-14
 
 记录项目中已经出现、后续可以复用的实现。
 
@@ -15,6 +15,9 @@
 | IMP-007 | AI Analysis Runtime | 公共服务 | `src/analysis/`, `src/background/`, `src/storage/` | 已落地 | 求职画像、职位分析、技能统计和运行时 Provider 配置 |
 | IMP-008 | Popup Tab Workspace | UI / 交互 | `src/popup/` | 已落地 | 获取数据 / AI 分析 / 设置 三页结构和可折叠职位预览 |
 | IMP-009 | Resume Template Renderer | 模板渲染层 | `src/resume/templates.ts`, `src/resume/index.ts` | 已落地 | `ResumeDraft` / `ResumeViewModel` 与中文单页 HTML 模板解耦，支持后续扩展模板和 Playwright-ready HTML |
+| IMP-010 | Workbench Shell | UI / 交互 | `src/workbench/App.tsx`, `src/workbench/components/`, `src/workbench/styles.css` | 已落地 | 半屏 / 最大化窗口、侧栏导航、统一白灰中性视觉和响应式布局 |
+| IMP-011 | Modular Profile Editor | UI / 交互 | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 已落地 | 六个画像模块按填写状态自动勾选，支持当前模块 AI 润色与采用结果 |
+| IMP-012 | Rich Text Resume Document | 编辑器 | `src/resume/document.ts`, `src/workbench/pages/ResumePage.tsx` | 已落地 | `ResumeDocument` + Tiptap JSON 文档、自动保存和 HTML 导出 |
 
 ## 记录规则
 
