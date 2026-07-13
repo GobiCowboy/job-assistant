@@ -4,10 +4,12 @@ import type {
   AiSettings,
   CandidateProfile,
   CandidateProfileDraft,
+  CandidateProfileModulePatch,
   CaptureDebugState,
   Job,
   JobAnalysis,
   ObservedCapture,
+  ProfileModuleId,
   ResumeDraft,
   RuntimeStats
 } from '../models/job';
@@ -21,6 +23,7 @@ export const MESSAGE_TYPE = {
   SAVE_CANDIDATE_PROFILE: 'save_candidate_profile',
   SAVE_AI_SETTINGS: 'save_ai_settings',
   ENHANCE_CANDIDATE_PROFILE: 'enhance_candidate_profile',
+  ENHANCE_PROFILE_MODULE: 'enhance_profile_module',
   ANALYZE_JOB: 'analyze_job',
   ANALYZE_JOBS: 'analyze_jobs',
   ANALYZE_UNANALYZED_JOBS: 'analyze_unanalyzed_jobs',
@@ -62,6 +65,12 @@ export interface SaveAiSettingsRequest {
 
 export interface EnhanceCandidateProfileRequest {
   type: typeof MESSAGE_TYPE.ENHANCE_CANDIDATE_PROFILE;
+  text: string;
+}
+
+export interface EnhanceProfileModuleRequest {
+  type: typeof MESSAGE_TYPE.ENHANCE_PROFILE_MODULE;
+  moduleId: ProfileModuleId;
   text: string;
 }
 
@@ -108,6 +117,7 @@ export type RuntimeRequest =
   | SaveCandidateProfileRequest
   | SaveAiSettingsRequest
   | EnhanceCandidateProfileRequest
+  | EnhanceProfileModuleRequest
   | AnalyzeJobRequest
   | AnalyzeJobsRequest
   | AnalyzeUnanalyzedJobsRequest
@@ -161,6 +171,12 @@ export interface EnhanceCandidateProfileResponse {
   profileDraft: CandidateProfileDraft;
 }
 
+export interface EnhanceProfileModuleResponse {
+  ok: true;
+  moduleId: ProfileModuleId;
+  patch: CandidateProfileModulePatch;
+}
+
 export interface AnalyzeJobResponse {
   ok: true;
   analysis: JobAnalysis;
@@ -205,6 +221,7 @@ export type RuntimeResponse =
   | SaveCandidateProfileResponse
   | SaveAiSettingsResponse
   | EnhanceCandidateProfileResponse
+  | EnhanceProfileModuleResponse
   | AnalyzeJobResponse
   | AnalyzeJobsResponse
   | AnalyzeUnanalyzedJobsResponse

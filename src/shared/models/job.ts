@@ -155,6 +155,26 @@ export interface CandidateProfileDraft {
   resumeSummary: string;
 }
 
+export type ProfileModuleId = 'personal' | 'work' | 'projects' | 'education' | 'skills' | 'summary';
+
+export type ProfileModuleStatus = 'pending' | 'in_progress' | 'completed';
+
+export interface ProfileModuleProgress {
+  id: ProfileModuleId;
+  status: ProfileModuleStatus;
+  completedFields: number;
+  requiredFields: number;
+}
+
+export interface ProfileModuleDefinition {
+  id: ProfileModuleId;
+  label: string;
+  helper: string;
+  aiPolishable: boolean;
+}
+
+export type CandidateProfileModulePatch = Partial<CandidateProfileDraft>;
+
 export interface ResumeDraftSkillGroup {
   category: string;
   items: string[];
@@ -202,6 +222,31 @@ export interface ResumeDraft {
   provider: string;
   model: string;
   promptVersion: string;
+}
+
+export interface RichTextMark {
+  type: string;
+  attrs?: Record<string, unknown>;
+}
+
+export interface RichTextNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: RichTextNode[];
+  marks?: RichTextMark[];
+  text?: string;
+}
+
+export interface ResumeDocument {
+  id: string;
+  bucketId: string;
+  sourceDraftId: string;
+  templateId: string;
+  title: string;
+  content: RichTextNode;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AiSettings {
