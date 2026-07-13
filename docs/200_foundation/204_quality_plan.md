@@ -1,6 +1,6 @@
 # 204 质量计划
 
-最后更新：2026-07-03
+最后更新：2026-07-13
 
 ## 质量目标
 
@@ -15,6 +15,8 @@ v0.1 的质量目标不是功能多，而是采集链路稳定、数据不重复
 | 集成测试 | Capture 到 Storage 的数据链路 | 待确认 |
 | 手动验收 | 智联真实页面采集、自动 Hover、导出 | Chrome |
 | 后续 E2E | Popup 和页面交互 | Playwright |
+| UI 单元测试 | 画像状态、ResumeDocument 转换、窗口尺寸计算 | Vitest |
+| 视觉验收 | Stitch 参考图与浏览器实现对比 | 浏览器截图 + design-qa.md |
 
 ## 必测场景
 
@@ -54,6 +56,24 @@ v0.1 的质量目标不是功能多，而是采集链路稳定、数据不重复
 - 导出 JSON 是合法 JSON。
 - 导出字段符合 Job Model。
 - 允许 `detailCaptured = false`。
+
+### Workbench
+
+- 半屏尺寸计算不小于最小宽度并保持在浏览器窗口范围内。
+- 最大化和恢复普通窗口状态可用。
+- 目标宽度下主导航和核心操作无横向溢出。
+
+### Candidate Profile
+
+- 六个模块的 `pending / in_progress / completed` 计算正确。
+- AI 润色只序列化当前模块。
+- AI 失败不覆盖原始输入。
+
+### Resume Document
+
+- AI 草稿能初始化工作稿。
+- 工作稿能转换回模板可消费的 ResumeDraft。
+- 自动保存和恢复 AI 初稿行为可验证。
 
 ## MVP 验收清单
 

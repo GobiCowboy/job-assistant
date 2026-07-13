@@ -1,6 +1,6 @@
 # Job Collector 文档索引
 
-最后更新：2026-07-04
+最后更新：2026-07-13
 
 ## 0. 总入口
 
@@ -9,6 +9,7 @@
 | [完整 PRD](PRD_Job_Collector_v0.1.md) | 产品完整需求文档 | 已更新为 v0.1 已落地版本 |
 | [v0.2 AI 分析 PRD](PRD_Job_Collector_v0.2_AI_Analysis.md) | AI 分析、投递建议、技能统计需求 | 已创建 |
 | [v0.3 简历策略 PRD](PRD_Job_Collector_v0.3_Resume_Strategy.md) | 简历分桶、批量投递模板和重点定制策略 | 已创建 |
+| [v0.4 工作台 PRD](PRD_Job_Collector_v0.4_Workbench.md) | 半屏 / 最大化工作台、模块化画像和富文本简历 | 已创建 |
 | [README](../README.md) | 项目入口说明 | 已创建 |
 | [AGENTS](../AGENTS.md) | Agent 协作入口 | 已创建 |
 
@@ -46,6 +47,9 @@
 - [308 Logging](300_features/308_logging.md)
 - [309 AI Analysis](300_features/309_ai_analysis.md)
 - [310 Resume Strategy](300_features/310_resume_strategy.md)
+- [311 Workbench Shell](300_features/311_workbench_shell.md)
+- [312 Modular Candidate Profile](300_features/312_modular_candidate_profile.md)
+- [313 Resume Editor](300_features/313_resume_editor.md)
 
 后续按 `301_功能名.md` 递增创建。
 

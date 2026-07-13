@@ -1,6 +1,6 @@
 # 901 功能索引
 
-最后更新：2026-07-11
+最后更新：2026-07-13
 
 ## v0.1 P0 功能
 
@@ -26,6 +26,14 @@
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
 | 310 | Resume Strategy | 已验收 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | `src/resume/`, `src/popup/` | 基于已分析职位生成简历桶、AI 简历草稿、重点定制建议；模板层已独立，支持中文单页 HTML 和浏览器保存 PDF |
+
+## v0.4 P0 功能
+
+| 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
+|------|------|------|------|----------|------|
+| 311 | Workbench Shell | 开发中 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化桌面工作台 |
+| 312 | Modular Candidate Profile | 开发中 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/` | 六模块、自动完成状态、分模块润色 |
+| 313 | Resume Editor | 开发中 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/` | 富文本工作稿、自动保存、预览和 PDF |
 
 ## v0.1 非功能要求
 

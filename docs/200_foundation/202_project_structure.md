@@ -1,6 +1,6 @@
 # 202 项目结构
 
-最后更新：2026-07-03
+最后更新：2026-07-13
 
 ## 当前结构
 
@@ -32,7 +32,13 @@ Employee/
     export/
     logging/
     merge/
-    popup/
+    popup/              # 旧 UI，v0.4 迁移完成后停止作为入口
+    workbench/
+      components/
+      pages/
+      services/
+      styles/
+    profile/
     parser/
     shared/
       models/
@@ -82,6 +88,8 @@ Employee/
 | `src/background/` | Background service worker、消息编排 |
 | `src/content/` | 页面注入、Fetch/XHR 监听、DOM Hover 控制 |
 | `src/popup/` | 插件弹窗 UI |
+| `src/workbench/` | v0.4 React 工作台、页面、组件、服务和样式 |
+| `src/profile/` | 画像模块定义、完成状态和模块润色转换 |
 | `src/adapters/` | 平台适配器，例如智联、Boss、猎聘 |
 | `src/capture/` | RawCapture 生成和传输 |
 | `src/parser/` | RawCapture 到 ParsedRecord 的转换 |
@@ -106,6 +114,8 @@ Employee/
 - Parser 不写在 Content Script 里。
 - 页面原生 `fetch / XHR` 拦截逻辑放在 `src/content/page-bridge.ts`。
 - IndexedDB 逻辑不写在 Popup 里。
+- React 页面不得直接调用 IndexedDB；统一通过 Runtime Client 和 Background。
+- 富文本转换放在 `src/resume/document.ts`，不得写在页面组件中。
 - 自动 Hover DOM 选择器属于 Adapter，不写死在通用控制器里。
 
 ## 禁止事项

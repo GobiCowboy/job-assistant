@@ -1,6 +1,6 @@
 # 104 技术选型
 
-最后更新：2026-07-03
+最后更新：2026-07-13
 
 ## 技术选型表
 
@@ -12,7 +12,9 @@
 | 页面拦截方式 | Page Bridge + Content Script 转发 | Chrome content script 隔离环境无法直接拦页面原生 `fetch / XHR` | 已落地 |
 | 存储 | IndexedDB | 适合本地大量 JSON，浏览器原生可用 | 已落地 |
 | IndexedDB 封装 | 原生封装 | 当前结构简单，先控制依赖和迁移成本 | 已落地 |
-| UI | 原生 HTML/CSS/TypeScript | Popup 很简单，优先控制复杂度 | 已落地 |
+| UI | React + TypeScript | 工作台、分栏、模块化表单和富文本状态已超过字符串模板适用范围 | v0.4 迁移中 |
+| 富文本编辑器 | Tiptap / ProseMirror | 支持结构化 JSON、受约束工具栏和 React 集成 | v0.4 迁移中 |
+| 图标 | Phosphor Icons | 统一桌面工具类图标语言和可访问标签 | v0.4 迁移中 |
 | 测试 | Vitest | 适合 TypeScript 单元测试 | 已落地 |
 | E2E | Playwright | 后续验证扩展 UI 和页面交互 | 待最终确认 |
 | 导出 | Blob + download API | 浏览器内直接导出 JSON / CSV | 已落地 |
@@ -60,7 +62,8 @@ JSON 最适合作为后续 AI、脚本和数据迁移的基础格式。
 | 项目 | 当前选择 |
 |------|----------|
 | 构建工具 | Vite |
-| Popup UI | 原生 HTML/CSS/TypeScript |
+| Workbench UI | React + TypeScript |
+| Rich Text | Tiptap JSON + ResumeDocument 转换层 |
 | 测试工具 | Vitest |
 | Manifest | MV3 |
 | 自动 Hover DOM 定位 | 放入 Adapter |

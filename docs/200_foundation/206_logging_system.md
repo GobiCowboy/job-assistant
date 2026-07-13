@@ -1,6 +1,6 @@
 # 206 日志系统
 
-最后更新：2026-07-03
+最后更新：2026-07-13
 
 ## 当前状态
 
@@ -64,6 +64,9 @@ interface Logger {
 | `auto_hover` | 自动 Hover |
 | `popup` | 插件弹窗 |
 | `background` | Background 编排 |
+| `workbench` | 工作台导航、窗口和页面级操作 |
+| `profile` | 画像模块保存与润色 |
+| `resume_editor` | 简历工作稿初始化、保存和恢复 |
 
 ## 关键事件
 
@@ -81,6 +84,10 @@ interface Logger {
 | `auto_hover` | `started` | info | 自动 Hover 开始 |
 | `auto_hover` | `paused` | info | 自动 Hover 暂停 |
 | `auto_hover` | `stopped` | info | 自动 Hover 停止 |
+| `profile` | `module_polished` | info | 当前画像模块完成 AI 润色 |
+| `profile` | `profile_saved` | info | 模块化画像保存 |
+| `resume_editor` | `document_saved` | info | 富文本简历工作稿保存 |
+| `resume_editor` | `draft_restored` | info | 用户确认恢复 AI 初稿 |
 
 ## 敏感信息规则
 

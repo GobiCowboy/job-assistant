@@ -1,6 +1,6 @@
 # 103 系统架构
 
-最后更新：2026-07-03
+最后更新：2026-07-13
 
 ## 总体架构
 
@@ -41,6 +41,27 @@ JSON / CSV
 ```
 
 ## 分层职责
+
+### Workbench UI Layer
+
+职责：
+
+- React 工作台外壳和页面导航。
+- 数据采集、职位分析、简历、个人画像和 API 设置页面。
+- 半屏 / 最大化窗口控制。
+- 通过 Runtime Client 调用 Background，不直接访问 Parser、Merge 和 IndexedDB。
+
+### Profile Layer
+
+- 定义六个画像模块。
+- 计算模块完成状态和整体进度。
+- 构造当前模块的 AI 润色输入并合并用户采用的结果。
+
+### Resume Document Layer
+
+- `ResumeDraft` 与 `ResumeDocument` 相互转换。
+- 保存受约束富文本 JSON。
+- 保持 AI 原始快照和用户工作稿分离。
 
 ### Extension Shell
 
@@ -201,6 +222,20 @@ JobAnalysis 入库
 SkillInsight 聚合
 ↓
 Popup 展示投递建议
+```
+
+## v0.4 工作台数据流
+
+```text
+React Workbench
+↓ Runtime Message
+Background Orchestrator
+↓
+Storage / Analysis / Resume / Profile
+↓
+Structured Runtime Response
+↓
+Workbench State + Local Editor State
 ```
 
 ## 平台扩展方式

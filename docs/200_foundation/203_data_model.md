@@ -1,6 +1,6 @@
 # 203 数据模型
 
-最后更新：2026-07-05
+最后更新：2026-07-13
 
 ## 设计原则
 
@@ -240,6 +240,29 @@ interface CandidateProfile {
 }
 ```
 
+### ProfileModule
+
+```ts
+type ProfileModuleId =
+  | 'personal'
+  | 'work'
+  | 'projects'
+  | 'education'
+  | 'skills'
+  | 'summary'
+
+type ProfileModuleStatus = 'pending' | 'in_progress' | 'completed'
+
+interface ProfileModuleProgress {
+  id: ProfileModuleId
+  status: ProfileModuleStatus
+  completedFields: number
+  requiredFields: number
+}
+```
+
+`ProfileModuleProgress` 是从 `CandidateProfileDraft` 计算的视图模型，不单独持久化，不接受用户手动勾选。
+
 ## ResumeDraft
 
 AI 生成的结构化简历草稿，用于同一份内容渲染 HTML、PNG 和浏览器打印版 PDF。
@@ -282,6 +305,31 @@ interface ResumeDraft {
 - `ResumeDraft` 暂存于 `chrome.storage.local.resumeDraftsByBucket`。
 - key 为 `bucketId`。
 - 重新生成简历策略时清空旧草稿，避免新职位复用旧内容。
+
+## ResumeDocument
+
+用户可编辑的简历工作稿。
+
+```ts
+interface ResumeDocument {
+  id: string
+  bucketId: string
+  sourceDraftId: string
+  templateId: string
+  title: string
+  content: Record<string, unknown>
+  version: number
+  createdAt: string
+  updatedAt: string
+}
+```
+
+当前持久化：
+
+- `chrome.storage.local.resumeDocumentsByBucket`
+- key 为 `bucketId`
+- `content` 为受约束 Tiptap JSON
+- 模板输出前通过转换层生成 `ResumeDraft`
 
 ## JobAnalysis
 
