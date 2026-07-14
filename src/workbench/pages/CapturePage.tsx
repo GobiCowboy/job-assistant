@@ -6,9 +6,10 @@ import type { WorkbenchData } from '../types';
 interface Props {
   data: WorkbenchData;
   onUpdate: (patch: Partial<WorkbenchData>) => void;
+  onCaptureToggle: () => void;
 }
 
-export function CapturePage({ data, onUpdate }: Props) {
+export function CapturePage({ data, onUpdate, onCaptureToggle }: Props) {
   const { stats } = data.state;
   const completion = Math.round((stats.detailJobs / Math.max(1, stats.totalJobs)) * 100);
 
@@ -21,11 +22,7 @@ export function CapturePage({ data, onUpdate }: Props) {
   return (
     <div className="workbench-page capture-page">
       <header className="page-header">
-        <div>
-          <p className="eyebrow">Observer 模式 · 当前页面</p>
-          <h1>数据采集</h1>
-          <p>浏览招聘网站时自动记录职位，详情补全仍由你主动控制。</p>
-        </div>
+        <h1>数据采集</h1>
         <div className="page-actions">
           <button className="button" onClick={() => exportJobs(data.jobs, 'csv')}><DownloadSimple size={16} /> CSV</button>
           <button className="button" onClick={() => exportJobs(data.jobs, 'json')}><DownloadSimple size={16} /> JSON</button>
@@ -34,15 +31,14 @@ export function CapturePage({ data, onUpdate }: Props) {
 
       <div className="capture-summary">
         <section className="focus-panel capture-focus">
-          <div>
-            <span className="focus-kicker">当前最需要处理</span>
-            <h2>{stats.missingDetails > 0 ? `${stats.missingDetails} 条职位等待补全` : '当前职位详情均已完整'}</h2>
-            <p>{stats.missingDetails > 0 ? '开启自动补全后，只处理当前页面中可见的职位。' : `已完成 ${stats.detailJobs} 条职位详情采集。`}</p>
+          <div className="focus-controls">
+            <strong className="capture-toggle-label">采集</strong>
+            <button className={`switch-control ${data.state.captureEnabled ? 'is-on' : ''}`} onClick={onCaptureToggle} aria-label={data.state.captureEnabled ? '关闭采集' : '开启采集'} aria-pressed={data.state.captureEnabled}><span /></button>
+            <button className="button button-primary focus-action" onClick={() => void toggleHover()}>
+              {data.state.autoHoverEnabled ? <Pause size={17} /> : <Play size={17} />}
+              {data.state.autoHoverEnabled ? '暂停自动补全' : '开始自动补全'}
+            </button>
           </div>
-          <button className="button button-primary focus-action" onClick={() => void toggleHover()}>
-            {data.state.autoHoverEnabled ? <Pause size={17} /> : <Play size={17} />}
-            {data.state.autoHoverEnabled ? '暂停自动补全' : '开始自动补全'}
-          </button>
         </section>
 
         <div className="metric-strip">
@@ -56,12 +52,7 @@ export function CapturePage({ data, onUpdate }: Props) {
         <div className="surface-title">
           <div><h2>最近采集</h2><p className="muted small">按更新时间排列，共 {data.jobs.length} 条</p></div>
           <div className="panel-actions">
-            <span className={`status-pill ${data.state.captureEnabled ? 'status-success' : 'status-muted'}`}>
-              <span className="status-dot" />{data.state.captureEnabled ? '监听中' : '已暂停'}
-            </span>
-            <button className="button button-quiet" onClick={() => window.open(data.jobs[0]?.url || '#', '_blank')}>
-              <ArrowSquareOut size={15} />打开最近职位
-            </button>
+            <a className="address-link" href={data.jobs[0]?.url || '#'} target="_blank" rel="noreferrer"><ArrowSquareOut size={15} />{shortUrl(data.jobs[0]?.url)}</a>
           </div>
         </div>
         <JobTable jobs={data.jobs} />
@@ -80,8 +71,10 @@ function Metric({ label, value, hint, emphasis = false }: { label: string; value
 }
 
 function JobTable({ jobs }: { jobs: Job[] }) {
-  return <div className="table-scroll"><table><thead><tr><th>职位</th><th>公司</th><th>地点</th><th>薪资</th><th>详情</th><th>更新时间</th></tr></thead><tbody>{jobs.map((job) => <tr key={job.id}><td><strong>{job.title}</strong><small>{job.platform}</small></td><td>{job.company}</td><td>{job.city}</td><td>{job.salary}</td><td><span className={`status-pill ${job.detailCaptured ? 'status-success' : 'status-muted'}`}>{job.detailCaptured ? '已补全' : '待补全'}</span></td><td>{job.lastUpdatedAt.slice(11, 16)}</td></tr>)}</tbody></table></div>;
+  return <div className="table-scroll"><table><thead><tr><th>职位</th><th>公司</th><th>地点</th><th>薪资</th><th>详情</th><th>URL</th><th>更新时间</th></tr></thead><tbody>{jobs.map((job) => <tr key={job.id}><td><strong>{job.title}</strong><small>{job.platform}</small></td><td>{job.company}</td><td>{job.city}</td><td>{job.salary}</td><td><span className={`status-pill ${job.detailCaptured ? 'status-success' : 'status-muted'}`}>{job.detailCaptured ? '已补全' : '待补全'}</span></td><td>{job.url && job.url !== '#' ? <a className="table-link" href={job.url} target="_blank" rel="noreferrer">打开链接</a> : <span className="muted">暂无</span>}</td><td>{job.lastUpdatedAt.slice(11, 16)}</td></tr>)}</tbody></table></div>;
 }
+
+function shortUrl(url?: string) { if (!url || url === '#') return '暂无地址'; try { const parsed = new URL(url); return `${parsed.host}${parsed.pathname}`; } catch { return url; } }
 
 function exportJobs(jobs: Job[], format: 'csv' | 'json') {
   const content = format === 'json'

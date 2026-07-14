@@ -19,6 +19,10 @@ Date: 2026-07-14
   - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/04-profile-final.png`
   - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/05-settings.png`
   - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/06-resume-half-960.png`
+  - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/iteration-3/capture.png`
+  - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/iteration-3/analysis.png`
+  - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/iteration-3/profile.png`
+  - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/iteration-3/settings.png`
 - Full-view comparison evidence:
   - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/comparisons/01-capture-compare.png`
   - `/Users/jago/.codex/visualizations/2026/07/13/019f5b60-a685-7970-a278-da399de9d7c6/workbench-design-qa/comparisons/02-analysis-compare.png`
@@ -67,6 +71,14 @@ Date: 2026-07-14
 - Analysis list and inspector use independent `overflow: auto` regions.
 - Analysis scores render as 86% for 4.3/5 and 74% for 3.7/5.
 - The collapsed 72px sidebar retains accessible names for all navigation controls.
+
+### Iteration 3 — focused workflow verification
+
+- Capture status is controlled by a page-level Switch; the recent jobs table includes a URL column.
+- Analysis supports select all, per-row selection, per-row analysis and batch analysis; the inspector orders analysis above job details.
+- Profile work-history input preserved leading spaces, a blank line and three newline characters through polish and confirmed replacement.
+- Profile save, profile polish, API save, incomplete configuration and successful connection test all produced visible Toast feedback.
+- API connection testing uses a real runtime request in the extension; local browser QA uses the runtime mock to avoid sending test credentials.
 
 ## Required fidelity surfaces
 

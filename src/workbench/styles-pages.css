@@ -5,6 +5,9 @@
 .focus-panel h2 { margin: 0; font-size: 19px; letter-spacing: -.015em; }
 .focus-panel p { margin: 6px 0 0; color: var(--muted); }
 .focus-action { flex: 0 0 auto; }
+.focus-controls { display: flex; align-items: center; gap: 12px; }
+.capture-toggle-label { font-size: 15px; }
+.address-link { display: inline-flex; align-items: center; gap: 6px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .metric-strip { display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
 .metric-item { display: grid; align-content: center; gap: 3px; padding: 14px 16px; border-right: 1px solid var(--line); }
 .metric-item:last-child { border-right: 0; }
@@ -26,6 +29,11 @@
 .analysis-layout { display: grid; grid-template-columns: minmax(520px, 1.45fr) minmax(320px, .75fr); gap: 14px; min-height: 0; overflow: hidden; }
 .analysis-list-panel { grid-template-rows: auto minmax(0, 1fr); }
 .analysis-list-panel tbody tr { cursor: pointer; }
+.checkbox-cell { width: 42px; min-width: 42px; padding-inline: 12px; text-align: center; }
+.checkbox-cell input { width: 15px; height: 15px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.table-action { padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--primary); background: var(--surface); font-size: 12px; font-weight: 700; }
+.table-action:hover { border-color: var(--primary); background: var(--primary-soft); }
+.table-action:disabled { cursor: not-allowed; opacity: .5; }
 .score { display: inline-flex; flex-direction: column; align-items: flex-end; color: var(--primary); }
 .score strong { font-size: 24px; line-height: 1; }
 .score small { margin-top: 4px; color: var(--muted); font-size: 11px; font-weight: 500; }
@@ -36,6 +44,11 @@
 .inspector-head h2 { margin: 0; font-size: 18px; line-height: 1.35; text-wrap: pretty; }
 .inspector-head p { margin: 6px 0 0; color: var(--muted); }
 .inspector-scroll { min-height: 0; overflow: auto; }
+.inspector-section { border-bottom: 1px solid var(--line); }
+.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--line); }
+.section-heading h3 { margin: 0; font-size: 14px; }
+.section-heading a { color: var(--primary); font-size: 12px; font-weight: 700; text-decoration: none; }
+.analysis-empty { padding: 34px 18px; color: var(--muted); text-align: center; }
 .inspector-summary, .info-group { padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .inspector-summary > p { margin: 12px 0; line-height: 1.7; }
 .next-action { display: grid; gap: 5px; padding: 12px; border-radius: var(--radius-sm); background: var(--primary-soft); }
@@ -43,6 +56,13 @@
 .info-group h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 11px; font-size: 13px; }
 .info-success h3 { color: var(--success); }
 .info-warning h3 { color: var(--warning); }
+.job-detail dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; margin: 0; padding: 4px 18px 12px; }
+.job-detail dl > div { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.job-detail dt { color: var(--muted); font-size: 11px; }
+.job-detail dd { margin: 4px 0 0; font-weight: 650; }
+.detail-block { padding: 14px 18px; border-top: 1px solid var(--line); }
+.detail-block > strong { display: block; margin-bottom: 9px; }
+.detail-block p { margin: 0; color: var(--muted); line-height: 1.7; white-space: pre-wrap; }
 
 /* Candidate profile */
 .profile-page { grid-template-rows: auto 4px minmax(0, 1fr); gap: 12px; }
@@ -154,6 +174,7 @@
 .secret-input input { border: 0; background: transparent; }
 .secret-input button { display: grid; place-items: center; width: 38px; height: 38px; border: 0; color: var(--muted); background: transparent; }
 .settings-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.pane-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 12px; }
 .settings-note { align-self: start; padding: 22px; overflow: auto; }
 .settings-note h2 { margin: 16px 0 8px; }
 .settings-note p, .settings-note li { color: var(--muted); line-height: 1.65; }

@@ -3,16 +3,19 @@ import { useMemo, useState } from 'react';
 import type { CandidateProfile, CandidateProfileDraft, CandidateProfileModulePatch, ProfileModuleId } from '../../shared/models/job';
 import { getProfileCompletion, getProfileModulePatch, getProfileModuleProgress, PROFILE_MODULES } from '../../profile';
 import { enhanceProfileModule, saveCandidateProfile } from '../services/runtime';
+import type { Notify } from '../components/Toast';
 
 interface Props {
   profile: CandidateProfile;
   onSaved: (profile: CandidateProfile) => void;
+  onNotify: Notify;
 }
 
-export function ProfilePage({ profile, onSaved }: Props) {
+export function ProfilePage({ profile, onSaved, onNotify }: Props) {
   const [local, setLocal] = useState(profile);
   const [selected, setSelected] = useState<ProfileModuleId>('projects');
-  const [polished, setPolished] = useState('');
+  const [rightText, setRightText] = useState(() => moduleText(profile, 'projects'));
+  const [hasPolished, setHasPolished] = useState(false);
   const [busy, setBusy] = useState(false);
   const progress = useMemo(() => getProfileModuleProgress(local), [local]);
   const completion = getProfileCompletion(local);
@@ -21,16 +24,27 @@ export function ProfilePage({ profile, onSaved }: Props) {
   const nextIncomplete = progress.find((item) => item.status !== 'completed');
 
   const save = async () => {
-    const saved = await saveCandidateProfile(toDraft(local));
-    setLocal(saved);
-    onSaved(saved);
+    try {
+      const saved = await saveCandidateProfile(toDraft(local));
+      setLocal(saved);
+      onSaved(saved);
+      onNotify('个人画像已保存');
+    } catch (cause) {
+      onNotify(cause instanceof Error ? cause.message : '个人画像保存失败', 'error');
+    }
   };
 
   const polish = async () => {
-    if (!sourceText.trim()) return;
+    if (!rightText.trim()) { onNotify('请先在右侧输入需要润色的内容', 'warning'); return; }
     setBusy(true);
     try {
-      setPolished(patchText(await enhanceProfileModule(selected, sourceText)));
+      const result = patchText(await enhanceProfileModule(selected, rightText));
+      if (!result) throw new Error('AI 没有返回可用的润色结果');
+      setRightText(result);
+      setHasPolished(true);
+      onNotify('润色完成，请确认后替换左侧');
+    } catch (cause) {
+      onNotify(cause instanceof Error ? cause.message : 'AI 润色失败', 'error');
     } finally {
       setBusy(false);
     }
@@ -38,14 +52,21 @@ export function ProfilePage({ profile, onSaved }: Props) {
 
   const updateSource = (text: string) => setLocal((current) => ({ ...current, ...textPatch(selected, text) }));
   const adopt = () => {
-    updateSource(polished);
-    setPolished('');
+    updateSource(rightText);
+    setHasPolished(false);
+    onNotify('已替换左侧内容');
+  };
+
+  const selectModule = (moduleId: ProfileModuleId) => {
+    setSelected(moduleId);
+    setRightText(moduleText(local, moduleId));
+    setHasPolished(false);
   };
 
   return (
     <div className="workbench-page profile-page">
       <header className="page-header">
-        <div><p className="eyebrow">分模块填写 · AI 只处理当前模块</p><h1>个人画像</h1><p>{nextIncomplete ? `下一项：${PROFILE_MODULES.find((item) => item.id === nextIncomplete.id)?.label}` : '六个模块均已完成，可以继续优化表达。'}</p></div>
+        <div><h1>个人画像</h1><p>{nextIncomplete ? `下一项：${PROFILE_MODULES.find((item) => item.id === nextIncomplete.id)?.label}` : '六个模块均已完成'}</p></div>
         <div className="page-actions"><span className="completion-chip">{completion.completed}/{completion.total} 已完成</span><button className="button button-primary" onClick={() => void save()}><CheckCircle size={16} />保存画像</button></div>
       </header>
 
@@ -56,7 +77,7 @@ export function ProfilePage({ profile, onSaved }: Props) {
           <div className="surface-title"><div><h2>画像模块</h2><p className="muted small">点击切换当前步骤</p></div></div>
           <div className="module-list">{progress.map((item) => {
             const definition = PROFILE_MODULES.find((candidate) => candidate.id === item.id)!;
-            return <button key={item.id} className={`module-row ${selected === item.id ? 'is-selected' : ''}`} onClick={() => { setSelected(item.id); setPolished(''); }}><span className={`module-check is-${item.status}`}>{item.status === 'completed' ? <CheckCircle size={20} weight="fill" /> : item.status === 'in_progress' ? <PencilSimple size={17} /> : <Circle size={20} />}</span><span><strong>{definition.label}</strong><small>{statusLabel(item.status)}</small></span><em>{item.completedFields}/{item.requiredFields}</em></button>;
+            return <button key={item.id} className={`module-row ${selected === item.id ? 'is-selected' : ''}`} onClick={() => selectModule(item.id)}><span className={`module-check is-${item.status}`}>{item.status === 'completed' ? <CheckCircle size={20} weight="fill" /> : item.status === 'in_progress' ? <PencilSimple size={17} /> : <Circle size={20} />}</span><span><strong>{definition.label}</strong><small>{statusLabel(item.status)}</small></span><em>{item.completedFields}/{item.requiredFields}</em></button>;
           })}</div>
         </aside>
 
@@ -64,14 +85,13 @@ export function ProfilePage({ profile, onSaved }: Props) {
           <div className="surface-title"><div><h2>{module.label}</h2><p className="muted small">{module.helper}</p></div><span className="editor-status"><Circle size={9} weight="fill" />状态自动更新</span></div>
           <div className="profile-compare">
             <div className="profile-pane source-pane">
-              <div className="pane-heading"><div><span>01</span><strong>原始事实</strong></div><small>只填写真实经历和成果</small></div>
+              <div className="pane-heading"><div><span>01</span><strong>当前内容</strong></div><small>可直接编辑</small></div>
               <ProfileFields moduleId={selected} profile={local} text={sourceText} onTextChange={updateSource} onProfileChange={(patch) => setLocal((current) => ({ ...current, ...patch }))} />
-              <button className="button button-primary pane-action" disabled={busy || !sourceText.trim()} onClick={() => void polish()}><MagicWand size={16} />{busy ? '正在润色…' : 'AI 润色当前模块'}</button>
             </div>
             <div className="profile-pane polish-pane">
-              <div className="pane-heading"><div><span>02</span><strong>润色结果</strong></div><small>确认后再采用</small></div>
-              {polished ? <div className="polished-copy"><p>{polished}</p></div> : <div className="pane-empty"><MagicWand size={22} /><span>润色结果会显示在这里</span><small>AI 不会补造时间、公司或成果数字</small></div>}
-              <button className="button pane-action" disabled={!polished} onClick={adopt}>采用润色结果</button>
+              <div className="pane-heading"><div><span>02</span><strong>输入与润色</strong></div><small>支持空格和换行</small></div>
+              <label className="editor-field"><span>自由输入</span><textarea value={rightText} onChange={(event) => setRightText(event.target.value)} placeholder="在这里自由输入需要润色的内容" /></label>
+              <div className="pane-actions"><button className="button button-primary" disabled={busy || !module.aiPolishable} onClick={() => void polish()}><MagicWand size={16} />{busy ? '正在润色…' : 'AI 润色'}</button><button className="button" disabled={!hasPolished} onClick={adopt}>确认并替换左侧</button></div>
             </div>
           </div>
         </section>
@@ -107,7 +127,8 @@ function parseProject(text: string) {
 }
 
 function formatProject(project: ReturnType<typeof parseProject>) {
-  return [[project.name, project.period, project.role].filter(Boolean).join('｜'), project.details.trim()].filter(Boolean).join('\n');
+  const heading = [project.name, project.period, project.role].filter(Boolean).join('｜');
+  return heading && project.details ? `${heading}\n${project.details}` : heading || project.details;
 }
 
 function moduleText(profile: CandidateProfile, id: ProfileModuleId) {
@@ -116,12 +137,12 @@ function moduleText(profile: CandidateProfile, id: ProfileModuleId) {
 }
 
 function textPatch(id: ProfileModuleId, text: string): CandidateProfileModulePatch {
-  const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+  const lines = text.split('\n');
   if (id === 'work') return { workExperiences: lines };
   if (id === 'projects') return { projectExperiences: lines };
   if (id === 'education') return { educationExperiences: lines };
   if (id === 'skills') return { skills: lines.slice(0, Math.ceil(lines.length / 2)), strengths: lines.slice(Math.ceil(lines.length / 2)) };
-  if (id === 'summary') return { resumeSummary: text.trim() };
+  if (id === 'summary') return { resumeSummary: text };
   return {};
 }
 

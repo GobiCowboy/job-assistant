@@ -30,6 +30,43 @@ interface DeepSeekChatResponse {
   }>;
 }
 
+export async function testAiProviderConnection(settings: AiSettings): Promise<void> {
+  if (!hasAiProviderConfig(settings)) {
+    throw new Error('请先填写供应商、Base URL、模型名称和 API Key。');
+  }
+
+  const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${settings.apiKey}`
+    },
+    body: JSON.stringify({
+      model: settings.model,
+      temperature: 0,
+      max_tokens: 8,
+      messages: [{ role: 'user', content: '请只回复 OK。' }]
+    })
+  });
+
+  if (!response.ok) {
+    const detail = (await response.text()).slice(0, 240);
+    throw new Error(`连接失败（${response.status}）${detail ? `：${detail}` : ''}`);
+  }
+
+  const payload = (await response.json()) as DeepSeekChatResponse;
+  if (!payload.choices?.[0]?.message?.content) {
+    throw new Error('连接成功，但模型没有返回内容。');
+  }
+
+  logger.info({
+    module: 'analysis',
+    action: 'ai_connection_tested',
+    message: 'Tested AI provider connection.',
+    meta: { provider: settings.providerId, model: settings.model }
+  });
+}
+
 interface NormalizedAnalysisPayload {
   scoreOverall: number;
   recommendation: AnalysisRecommendation;

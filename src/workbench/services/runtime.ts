@@ -64,9 +64,26 @@ export async function saveAiSettings(settings: AiSettings): Promise<AiSettings> 
   return (response as { settings: AiSettings }).settings;
 }
 
+export async function testAiConnection(settings: AiSettings): Promise<void> {
+  if (!settings.providerId.trim() || !settings.baseUrl.trim() || !settings.model.trim() || !settings.apiKey.trim()) {
+    throw new Error('请先补全供应商、Base URL、模型名称和 API Key。');
+  }
+  if (!hasChromeRuntime) {
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    return;
+  }
+  await send({ type: MESSAGE_TYPE.TEST_AI_CONNECTION, settings });
+}
+
 export async function enhanceProfileModule(moduleId: ProfileModuleId, text: string): Promise<CandidateProfileModulePatch> {
   if (!hasChromeRuntime) {
-    return { projectExperiences: moduleId === 'projects' ? [`${text.trim()}（已润色）`] : undefined };
+    const polished = text.split('\n').map((line) => line.trimEnd()).join('\n');
+    if (moduleId === 'work') return { workExperiences: [polished] };
+    if (moduleId === 'projects') return { projectExperiences: [polished] };
+    if (moduleId === 'education') return { educationExperiences: [polished] };
+    if (moduleId === 'skills') return { skills: polished.split('\n'), strengths: [] };
+    if (moduleId === 'summary') return { resumeSummary: polished };
+    return {};
   }
   const response = await send({ type: MESSAGE_TYPE.ENHANCE_PROFILE_MODULE, moduleId, text });
   return (response as { patch: CandidateProfileModulePatch }).patch;
@@ -138,6 +155,10 @@ async function send(message: RuntimeRequest): Promise<RuntimeResponse> {
       }
       if (!response) {
         reject(new Error('Background returned empty response.'));
+        return;
+      }
+      if (!response.ok) {
+        reject(new Error(response.error));
         return;
       }
       resolve(response);

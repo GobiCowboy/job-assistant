@@ -58,7 +58,7 @@ export function createMockWorkbenchData(): WorkbenchData {
 }
 
 function createJob(id: string, title: string, company: string, salary: string, city: string, skills: string[]): Job {
-  return { id, platform: 'zhilian', platformJobId: id, title, company, salary, city, district: '', education: '本科', experience: '3-5年', skills, description: '负责产品体验和业务流程设计。', welfare: ['五险一金'], publishTime: '今天', url: '#', detailCaptured: true, firstCapturedAt: '2026-07-13T09:00:00.000Z', lastUpdatedAt: '2026-07-13T12:00:00.000Z' };
+  return { id, platform: 'zhilian', platformJobId: id, title, company, salary, city, district: '', education: '本科', experience: '3-5年', skills, description: '负责产品体验和业务流程设计。', welfare: ['五险一金'], publishTime: '今天', url: `https://www.zhaopin.com/job/${id}`, detailCaptured: id !== 'job-3', firstCapturedAt: '2026-07-13T09:00:00.000Z', lastUpdatedAt: '2026-07-13T12:00:00.000Z' };
 }
 
 function createAnalysis(jobId: string, score: number, recommendation: JobAnalysis['recommendation']): JobAnalysis {

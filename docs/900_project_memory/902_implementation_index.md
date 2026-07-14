@@ -19,6 +19,8 @@
 | IMP-011 | Modular Profile Compare Editor | UI / 交互 | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 已落地 | 六模块自动状态、结构化项目字段、原始事实和 AI 结果并列确认 |
 | IMP-012 | A4 Rich Text Resume Workspace | 编辑器 | `src/resume/document.ts`, `src/workbench/pages/ResumePage.tsx` | 已落地 | A4 Tiptap 工作稿、自动保存、恢复 AI 初稿、编辑后导出 |
 | IMP-013 | Analysis Score Presenter | 公共 UI 工具 | `src/workbench/utils/score.ts` | 已落地 | 将 0–5 分分析结果统一换算并限制为 0–100% |
+| IMP-014 | Workbench Toast | 公共 UI 组件 | `src/workbench/components/Toast.tsx` | 已落地 | 统一保存、润色、分析和连接测试的成功 / 警告 / 错误反馈 |
+| IMP-015 | AI Provider Connection Test | 公共服务 | `src/analysis/index.ts`, `src/background/index.ts`, `src/workbench/services/runtime.ts` | 已落地 | 通过最小 Chat Completion 请求验证 OpenAI 兼容 Provider 配置 |
 
 ## 记录规则
 

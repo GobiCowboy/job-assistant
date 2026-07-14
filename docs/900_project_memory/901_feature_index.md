@@ -19,7 +19,7 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 309 | AI Analysis | 已验收 | [309_ai_analysis.md](../300_features/309_ai_analysis.md) | `src/analysis/`, `src/background/`, `src/storage/`, `src/popup/`, `src/export/` | 已支持单职位分析、批量分析、技能统计、画像和 Provider 设置 |
+| 309 | AI Analysis | 已验收 | [309_ai_analysis.md](../300_features/309_ai_analysis.md) | `src/analysis/`, `src/background/`, `src/storage/`, `src/popup/`, `src/workbench/`, `src/export/` | 已支持列表选择、单条 / 批量分析、右侧详情检查器和 Provider 真实连接测试 |
 
 ## v0.3 P0 功能
 
@@ -31,8 +31,8 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化工作台；壳层固定，业务区域独立滚动 |
-| 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块、自动完成状态、结构化项目输入和润色前后对照 |
+| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化工作台；采集主任务聚焦；业务区域独立滚动；全局 Toast |
+| 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块自动状态；左右可编辑；右侧润色确认后替换；保留空格与换行 |
 | 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | A4 富文本工作稿、自动保存、恢复初稿和 HTML 导出 |
 
 ## v0.1 非功能要求

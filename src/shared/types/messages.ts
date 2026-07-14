@@ -22,6 +22,7 @@ export const MESSAGE_TYPE = {
   GET_AI_SETTINGS: 'get_ai_settings',
   SAVE_CANDIDATE_PROFILE: 'save_candidate_profile',
   SAVE_AI_SETTINGS: 'save_ai_settings',
+  TEST_AI_CONNECTION: 'test_ai_connection',
   ENHANCE_CANDIDATE_PROFILE: 'enhance_candidate_profile',
   ENHANCE_PROFILE_MODULE: 'enhance_profile_module',
   ANALYZE_JOB: 'analyze_job',
@@ -60,6 +61,11 @@ export interface SaveCandidateProfileRequest {
 
 export interface SaveAiSettingsRequest {
   type: typeof MESSAGE_TYPE.SAVE_AI_SETTINGS;
+  settings: AiSettings;
+}
+
+export interface TestAiConnectionRequest {
+  type: typeof MESSAGE_TYPE.TEST_AI_CONNECTION;
   settings: AiSettings;
 }
 
@@ -116,6 +122,7 @@ export type RuntimeRequest =
   | AiSettingsRequest
   | SaveCandidateProfileRequest
   | SaveAiSettingsRequest
+  | TestAiConnectionRequest
   | EnhanceCandidateProfileRequest
   | EnhanceProfileModuleRequest
   | AnalyzeJobRequest
@@ -164,6 +171,17 @@ export interface SaveCandidateProfileResponse {
 export interface SaveAiSettingsResponse {
   ok: true;
   settings: AiSettings;
+}
+
+export interface TestAiConnectionResponse {
+  ok: true;
+  providerLabel: string;
+  model: string;
+}
+
+export interface RuntimeErrorResponse {
+  ok: false;
+  error: string;
 }
 
 export interface EnhanceCandidateProfileResponse {
@@ -220,6 +238,7 @@ export type RuntimeResponse =
   | AiSettingsResponse
   | SaveCandidateProfileResponse
   | SaveAiSettingsResponse
+  | TestAiConnectionResponse
   | EnhanceCandidateProfileResponse
   | EnhanceProfileModuleResponse
   | AnalyzeJobResponse
@@ -228,4 +247,5 @@ export type RuntimeResponse =
   | GenerateResumeDraftResponse
   | ClearJobAnalysesResponse
   | CaptureObservedResponse
-  | ClearAllDataResponse;
+  | ClearAllDataResponse
+  | RuntimeErrorResponse;

@@ -5,8 +5,7 @@ import type {
   AiSettings,
   CandidateProfile,
   CandidateProfileDraft,
-  ProfileModuleId,
-  RuntimeStats
+  ProfileModuleId
 } from '../shared/models/job';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
 import { createRuntimeStorage } from '../storage';
@@ -20,20 +19,14 @@ import {
   analyzeJobWithProvider,
   buildSkillInsight,
   createDefaultCandidateProfile,
-  DEFAULT_PROFILE_ID
+  DEFAULT_PROFILE_ID,
+  testAiProviderConnection
 } from '../analysis';
-import { AI_PROVIDER_CONFIG } from '../shared/config/ai';
 import { enhanceCandidateProfileModule, enhanceCandidateProfileText } from '../analysis';
 import { buildResumePlan, generateResumeDraftWithProvider, getDefaultResumeTemplateId, isResumeTemplateId } from '../resume';
 
 const logger = createLogger();
 const storage = createRuntimeStorage();
-
-const DEFAULT_STATS: RuntimeStats = {
-  totalJobs: 0,
-  detailJobs: 0,
-  missingDetails: 0
-};
 
 const DEFAULT_DEBUG_STATE: CaptureDebugState = {
   observedCaptureCount: 0,
@@ -217,6 +210,21 @@ async function saveAiSettingsState(settings: AiSettings): Promise<RuntimeRespons
   return {
     ok: true,
     settings: await storage.getAiSettings()
+  };
+}
+
+async function testAiConnectionState(settings: AiSettings): Promise<RuntimeResponse> {
+  const normalized = {
+    ...settings,
+    baseUrl: settings.baseUrl.trim().replace(/\/$/, ''),
+    apiKey: settings.apiKey.trim(),
+    model: settings.model.trim()
+  };
+  await testAiProviderConnection(normalized);
+  return {
+    ok: true,
+    providerLabel: normalized.providerLabel || normalized.providerId,
+    model: normalized.model
   };
 }
 
@@ -637,6 +645,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
         return;
       }
 
+      if (message.type === MESSAGE_TYPE.TEST_AI_CONNECTION) {
+        sendResponse(await testAiConnectionState(message.settings));
+        return;
+      }
+
       if (message.type === MESSAGE_TYPE.ENHANCE_CANDIDATE_PROFILE) {
         sendResponse(await enhanceCandidateProfileState(message.text));
         return;
@@ -694,27 +707,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
         }
       });
 
-      sendResponse({
-        ok: true,
-        captureEnabled: true,
-        autoHoverEnabled: false,
-        stats: DEFAULT_STATS,
-        debug: {
-          ...DEFAULT_DEBUG_STATE,
-          lastError: getSafeErrorMessage(error)
-        },
-        analysis: {
-          analyzedJobs: 0,
-          applyCount: 0,
-          considerCount: 0,
-          skipCount: 0,
-          providerLabel: AI_PROVIDER_CONFIG.providerLabel,
-          providerConfigured: false,
-          profileConfigured: false,
-          latestRun: null,
-          latestSkillInsight: null
-        }
-      } satisfies RuntimeResponse);
+      sendResponse({ ok: false, error: getSafeErrorMessage(error) } satisfies RuntimeResponse);
     }
   })();
 

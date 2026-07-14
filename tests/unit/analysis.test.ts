@@ -1,11 +1,34 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildSkillInsight,
   createDefaultCandidateProfile,
   createJobAnalysisId,
-  extractJsonObject
+  extractJsonObject,
+  testAiProviderConnection
 } from '../../src/analysis';
-import type { Job, JobAnalysis } from '../../src/shared/models/job';
+import type { AiSettings, Job, JobAnalysis } from '../../src/shared/models/job';
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('testAiProviderConnection', () => {
+  it('sends a minimal completion request and accepts a model response', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      choices: [{ message: { content: 'OK' } }]
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(testAiProviderConnection(createSettings())).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://api.example.com/v1/chat/completions',
+      expect.objectContaining({ method: 'POST' })
+    );
+  });
+
+  it('reports a provider error without accepting the configuration', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('invalid key', { status: 401 })));
+    await expect(testAiProviderConnection(createSettings())).rejects.toThrow('连接失败（401）');
+  });
+});
 
 describe('extractJsonObject', () => {
   it('parses raw JSON responses', () => {
@@ -116,5 +139,15 @@ function createAnalysis(jobId: string, missingSkills: string[]): JobAnalysis {
     model: 'deepseek-chat',
     promptVersion: 'v1',
     analyzedAt: '2026-07-03T00:00:00.000Z'
+  };
+}
+
+function createSettings(): AiSettings {
+  return {
+    providerId: 'custom',
+    providerLabel: 'Custom',
+    baseUrl: 'https://api.example.com/v1/',
+    apiKey: 'test-key',
+    model: 'test-model'
   };
 }

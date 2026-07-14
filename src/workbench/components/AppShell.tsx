@@ -15,10 +15,8 @@ import type { WorkbenchPage } from '../types';
 
 interface AppShellProps {
   page: WorkbenchPage;
-  captureEnabled: boolean;
   windowMode: 'half' | 'maximized';
   onNavigate: (page: WorkbenchPage) => void;
-  onCaptureToggle: () => void;
   onWindowToggle: () => void;
   onRefresh: () => void;
   children: ReactNode;
@@ -59,9 +57,6 @@ export function AppShell(props: AppShellProps) {
         <header className="topbar">
           <label className="search-box"><MagnifyingGlass size={16} /><input placeholder="搜索职位、公司或技能" /></label>
           <div className="topbar-actions">
-            <button className={`capture-switch ${props.captureEnabled ? 'is-on' : ''}`} onClick={props.onCaptureToggle} aria-pressed={props.captureEnabled}>
-              <span className="status-dot" /> 采集 {props.captureEnabled ? '已开启' : '已关闭'}
-            </button>
             <button className="icon-button" onClick={props.onRefresh} aria-label="刷新"><ArrowClockwise size={18} /></button>
             <button className="icon-button" onClick={props.onWindowToggle} aria-label={props.windowMode === 'half' ? '最大化' : '恢复半屏'}>
               {props.windowMode === 'half' ? <ArrowsOut size={18} /> : <ArrowsIn size={18} />}
