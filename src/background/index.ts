@@ -5,6 +5,7 @@ import type {
   AiSettings,
   CandidateProfile,
   CandidateProfileDraft,
+  JobAnalysis,
   ProfileModuleId
 } from '../shared/models/job';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
@@ -37,52 +38,113 @@ const DEFAULT_DEBUG_STATE: CaptureDebugState = {
   recentObservedUrls: []
 };
 
+/** In-memory cache; service worker may die, so also persist to session storage. */
 let popupWindowId: number | undefined;
+const POPUP_WINDOW_ID_KEY = 'workbenchWindowId';
 const POPUP_WINDOW_WIDTH = 1120;
 const POPUP_WINDOW_HEIGHT = 820;
 const POPUP_WINDOW_MIN_WIDTH = 960;
 const POPUP_WINDOW_MARGIN = 24;
 
-function openPersistentPopup(anchorWindowId?: number): void {
-  if (popupWindowId !== undefined) {
-    chrome.windows.update(popupWindowId, { focused: true }, (window) => {
-      if (!chrome.runtime.lastError && window) {
-        return;
-      }
+function getPopupUrl(): string {
+  return chrome.runtime.getURL('popup.html');
+}
 
-      popupWindowId = undefined;
-      openPersistentPopup(anchorWindowId);
-    });
+async function rememberPopupWindowId(windowId: number | undefined): Promise<void> {
+  popupWindowId = windowId;
+  if (windowId === undefined) {
+    await chrome.storage.session.remove(POPUP_WINDOW_ID_KEY);
     return;
   }
+  await chrome.storage.session.set({ [POPUP_WINDOW_ID_KEY]: windowId });
+}
 
-  const createWindow = (bounds: { left?: number; top?: number; width?: number; height?: number } = {}) => {
-    chrome.windows.create(
-      {
-        ...bounds,
-        url: chrome.runtime.getURL('popup.html'),
-        type: 'popup',
-        width: bounds.width ?? POPUP_WINDOW_WIDTH,
-        height: bounds.height ?? POPUP_WINDOW_HEIGHT,
-        focused: true
-      },
-      (window) => {
-        popupWindowId = window?.id;
-      }
-    );
-  };
+async function readStoredPopupWindowId(): Promise<number | undefined> {
+  const result = await chrome.storage.session.get(POPUP_WINDOW_ID_KEY);
+  const value = result[POPUP_WINDOW_ID_KEY];
+  return typeof value === 'number' ? value : undefined;
+}
+
+async function windowStillExists(windowId: number): Promise<boolean> {
+  try {
+    const window = await chrome.windows.get(windowId);
+    return Boolean(window?.id);
+  } catch {
+    return false;
+  }
+}
+
+async function findExistingWorkbenchWindowId(): Promise<number | undefined> {
+  const candidateIds = [popupWindowId, await readStoredPopupWindowId()].filter(
+    (id): id is number => typeof id === 'number'
+  );
+
+  for (const id of candidateIds) {
+    if (await windowStillExists(id)) {
+      return id;
+    }
+  }
+
+  const popupUrl = getPopupUrl();
+  const windows = await chrome.windows.getAll({ populate: true });
+  for (const window of windows) {
+    const hasWorkbenchTab = window.tabs?.some((tab) => {
+      const url = tab.url || tab.pendingUrl || '';
+      return url === popupUrl || url.startsWith(`${popupUrl}?`) || url.startsWith(`${popupUrl}#`);
+    });
+    if (hasWorkbenchTab && typeof window.id === 'number') {
+      return window.id;
+    }
+  }
+
+  return undefined;
+}
+
+async function focusWorkbenchWindow(windowId: number): Promise<void> {
+  const window = await chrome.windows.get(windowId);
+  const patch: chrome.windows.UpdateInfo = { focused: true, drawAttention: true };
+  if (window.state === 'minimized') {
+    patch.state = 'normal';
+  }
+  await chrome.windows.update(windowId, patch);
+  await rememberPopupWindowId(windowId);
+}
+
+async function createWorkbenchWindow(bounds: {
+  left?: number;
+  top?: number;
+  width?: number;
+  height?: number;
+} = {}): Promise<void> {
+  const window = await chrome.windows.create({
+    ...bounds,
+    url: getPopupUrl(),
+    type: 'popup',
+    width: bounds.width ?? POPUP_WINDOW_WIDTH,
+    height: bounds.height ?? POPUP_WINDOW_HEIGHT,
+    focused: true
+  });
+  await rememberPopupWindowId(window?.id);
+}
+
+async function openPersistentPopup(anchorWindowId?: number): Promise<void> {
+  const existingId = await findExistingWorkbenchWindowId();
+  if (existingId !== undefined) {
+    try {
+      await focusWorkbenchWindow(existingId);
+      return;
+    } catch {
+      await rememberPopupWindowId(undefined);
+    }
+  }
 
   if (anchorWindowId === undefined) {
-    createWindow();
+    await createWorkbenchWindow();
     return;
   }
 
-  chrome.windows.get(anchorWindowId, (anchorWindow) => {
-    if (chrome.runtime.lastError || !anchorWindow) {
-      createWindow();
-      return;
-    }
-
+  try {
+    const anchorWindow = await chrome.windows.get(anchorWindowId);
     const anchorLeft = anchorWindow.left ?? 0;
     const anchorTop = anchorWindow.top ?? 0;
     const anchorWidth = anchorWindow.width ?? POPUP_WINDOW_WIDTH;
@@ -90,13 +152,15 @@ function openPersistentPopup(anchorWindowId?: number): void {
     const workbenchWidth = Math.max(POPUP_WINDOW_MIN_WIDTH, Math.round(anchorWidth * 0.62));
     const workbenchHeight = Math.max(720, anchorHeight - 48);
 
-    createWindow({
+    await createWorkbenchWindow({
       left: Math.max(anchorLeft, Math.round(anchorLeft + anchorWidth - workbenchWidth - POPUP_WINDOW_MARGIN)),
       top: Math.round(anchorTop + POPUP_WINDOW_MARGIN),
       width: workbenchWidth,
       height: workbenchHeight
     });
-  });
+  } catch {
+    await createWorkbenchWindow();
+  }
 }
 
 async function getAutoHoverEnabled(): Promise<boolean> {
@@ -255,13 +319,39 @@ async function analyzeJobById(jobId: string): Promise<RuntimeResponse> {
     throw new Error(`Job not found: ${jobId}`);
   }
 
-  const analysis = await analyzeJobWithProvider(job, profile, settings);
+  // 单条分析也加总超时，防止 fetch abort 失效时 SW 一直挂起
+  const analysis = await Promise.race([
+    analyzeJobWithProvider(job, profile, settings),
+    new Promise<never>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error('分析超时（22 秒）。请检查 API 设置与网络后重试。'));
+      }, 22_000);
+    })
+  ]);
   await storage.saveJobAnalysis(analysis);
-  const jobs = await storage.getJobs();
-  const analyses = await storage.getJobAnalyses(profile.id);
-  const skillInsight = buildSkillInsight(analyses, jobs, profile.id);
-  await storage.saveSkillInsight(skillInsight);
+  // 批量场景下技能洞察可延后；这里仍更新，但不再让它拖垮主路径
+  try {
+    const jobs = await storage.getJobs();
+    const analyses = await storage.getJobAnalyses(profile.id);
+    const skillInsight = buildSkillInsight(analyses, jobs, profile.id);
+    await storage.saveSkillInsight(skillInsight);
+  } catch (error) {
+    logger.warn({
+      module: 'analysis',
+      action: 'skill_insight_update_failed',
+      message: 'Saved job analysis but failed to refresh skill insight.',
+      meta: { jobId, error: getSafeErrorMessage(error) }
+    });
+  }
 
+  return {
+    ok: true,
+    analysis
+  };
+}
+
+async function saveJobAnalysisState(analysis: JobAnalysis): Promise<RuntimeResponse> {
+  await storage.saveJobAnalysis(analysis);
   return {
     ok: true,
     analysis
@@ -595,13 +685,16 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.action.onClicked.addListener((tab) => {
-  openPersistentPopup(tab.windowId);
+  void openPersistentPopup(tab.windowId);
 });
 
 chrome.windows.onRemoved.addListener((windowId) => {
-  if (windowId === popupWindowId) {
-    popupWindowId = undefined;
-  }
+  void (async () => {
+    const storedId = popupWindowId ?? (await readStoredPopupWindowId());
+    if (windowId === storedId) {
+      await rememberPopupWindowId(undefined);
+    }
+  })();
 });
 
 chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResponse) => {
@@ -662,6 +755,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 
       if (message.type === MESSAGE_TYPE.ANALYZE_JOB) {
         sendResponse(await analyzeJobById(message.jobId));
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPE.SAVE_JOB_ANALYSIS) {
+        sendResponse(await saveJobAnalysisState(message.analysis));
         return;
       }
 

@@ -1,35 +1,127 @@
-/* Data collection */
-.capture-page { grid-template-rows: auto auto minmax(0, 1fr); gap: 14px; }
-.capture-summary { display: grid; grid-template-columns: minmax(420px, 1.25fr) minmax(360px, .75fr); gap: 14px; }
-.focus-panel { display: flex; align-items: center; justify-content: space-between; gap: 24px; min-width: 0; padding: 18px 20px; border: 1px solid #d9d2ff; border-radius: var(--radius-md); background: var(--surface); }
-.focus-panel h2 { margin: 0; font-size: 19px; letter-spacing: -.015em; }
-.focus-panel p { margin: 6px 0 0; color: var(--muted); }
-.focus-action { flex: 0 0 auto; }
-.focus-controls { display: flex; align-items: center; gap: 12px; }
-.capture-toggle-label { font-size: 15px; }
-.address-link { display: inline-flex; align-items: center; gap: 6px; max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.metric-strip { display: grid; grid-template-columns: repeat(3, 1fr); overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
-.metric-item { display: grid; align-content: center; gap: 3px; padding: 14px 16px; border-right: 1px solid var(--line); }
-.metric-item:last-child { border-right: 0; }
-.metric-item span, .metric-item small { color: var(--muted); font-size: 11px; }
-.metric-item strong { font-size: 22px; line-height: 1; }
-.metric-item.is-emphasis strong { color: var(--warning); }
-.capture-table-panel { grid-template-rows: auto minmax(0, 1fr) auto; }
+/* Data collection — 业务控件；页骨架见 PageLayout */
+.capture-page .toolbar-panel { padding-left: 16px; padding-right: 28px; }
+.focus-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  gap: 28px;
+  width: 100%;
+}
+.capture-toggle-label { font-size: 16px; font-weight: 700; }
+.capture-page .page-table-panel .empty-state { min-height: 220px; }
 .debug-disclosure { padding: 9px 14px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .debug-disclosure summary { cursor: pointer; font-weight: 650; }
 .debug-disclosure span, .debug-disclosure code { display: block; margin-top: 6px; }
 .debug-disclosure code { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Job analysis */
-.analysis-page { grid-template-rows: auto auto minmax(0, 1fr); }
-.analysis-tabs { display: flex; gap: 4px; min-height: 44px; padding-bottom: 10px; }
-.analysis-tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 7px 11px; border: 0; border-radius: var(--radius-sm); color: var(--muted); background: transparent; }
-.analysis-tabs button:hover, .analysis-tabs button.is-active { color: var(--primary); background: var(--primary-soft); font-weight: 700; }
-.analysis-tabs span { min-width: 18px; padding: 1px 5px; border-radius: 99px; background: rgba(108, 76, 241, .08); font-size: 11px; text-align: center; }
-.analysis-layout { display: grid; grid-template-columns: minmax(520px, 1.45fr) minmax(320px, .75fr); gap: 14px; min-height: 0; overflow: hidden; }
-.analysis-list-panel { grid-template-rows: auto minmax(0, 1fr); }
+/* Job analysis — 业务控件；页骨架见 PageLayout */
+.analysis-filter-bar { width: 100%; }
+.analysis-filter-bar.is-progress {
+  align-items: stretch;
+  min-height: 88px;
+  padding-block: 14px;
+  background: linear-gradient(180deg, #f8f6ff 0%, #ffffff 100%);
+  border-color: #d9d2ff;
+}
+.analysis-progress {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+}
+.analysis-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.analysis-progress-meta strong { font-size: 14px; color: var(--primary); }
+.analysis-progress-meta span { color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.analysis-progress-track {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #e8e4f8;
+}
+.analysis-progress-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #8b6cf7 0%, var(--primary) 100%);
+  transition: width .2s ease;
+}
+.analysis-progress-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.analysis-progress-current {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.analysis-cancel-inline {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding-inline: 10px;
+  color: var(--danger);
+}
+.analysis-tabs { display: flex; flex-wrap: wrap; gap: 4px; min-height: 0; padding: 0; }
+.analysis-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  background: transparent;
+  font-weight: 700;
+}
+.analysis-tabs button:hover {
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.analysis-tabs button.is-active {
+  color: var(--primary);
+  background: var(--primary-soft);
+  font-weight: 800;
+}
+.analysis-tabs span {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(108, 76, 241, .08);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.analysis-selection { margin: 0; white-space: nowrap; }
+.analysis-layout {
+  display: grid;
+  grid-template-columns: minmax(520px, 1.45fr) minmax(320px, .75fr);
+  gap: 14px;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
 .analysis-list-panel tbody tr { cursor: pointer; }
-.checkbox-cell { width: 42px; min-width: 42px; padding-inline: 12px; text-align: center; }
+.analysis-list-panel .checkbox-cell + td { min-width: 190px; }
+/* 复选框列收窄：避免继承 td:first-child 的 190px */
+.checkbox-cell,
+th.checkbox-cell,
+td.checkbox-cell {
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  padding-inline: 8px;
+  text-align: center;
+}
 .checkbox-cell input { width: 15px; height: 15px; margin: 0; accent-color: var(--primary); cursor: pointer; }
 .table-action { padding: 5px 8px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--primary); background: var(--surface); font-size: 12px; font-weight: 700; }
 .table-action:hover { border-color: var(--primary); background: var(--primary-soft); }
@@ -45,12 +137,67 @@
 .inspector-head p { margin: 6px 0 0; color: var(--muted); }
 .inspector-scroll { min-height: 0; overflow: auto; }
 .inspector-section { border-bottom: 1px solid var(--line); }
-.section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 18px; border-bottom: 1px solid var(--line); }
-.section-heading h3 { margin: 0; font-size: 14px; }
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.section-heading h3 { margin: 0; font-size: 14px; font-weight: 750; }
 .section-heading a { color: var(--primary); font-size: 12px; font-weight: 700; text-decoration: none; }
+
+/* 分析结果 vs 职位详情：色调 + 分区条区分 */
+.analysis-result {
+  background: linear-gradient(180deg, #f8f6ff 0%, #ffffff 48px);
+  border-bottom: 0;
+}
+.analysis-result .section-heading {
+  border-bottom-color: #e4ddff;
+  background: rgba(241, 238, 255, .65);
+}
+.analysis-result .section-heading h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--primary);
+}
+.analysis-result .section-heading h3::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 99px;
+  background: var(--primary);
+}
+.job-detail {
+  background: var(--surface-subtle);
+  border-top: 8px solid var(--canvas);
+}
+.job-detail .section-heading {
+  background: #eef0f3;
+  border-bottom-color: var(--line-strong);
+}
+.job-detail .section-heading h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #3a3f4b;
+}
+.job-detail .section-heading h3::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 99px;
+  background: #8b93a1;
+}
 .analysis-empty { padding: 34px 18px; color: var(--muted); text-align: center; }
-.inspector-summary, .info-group { padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.inspector-summary, .info-group { padding: 16px 18px; border-bottom: 1px solid #ece8ff; }
+.analysis-result .inspector-summary,
+.analysis-result .info-group { background: transparent; }
+.analysis-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .inspector-summary > p { margin: 12px 0; line-height: 1.7; }
+.analysis-score-hint { margin: 0 0 10px !important; }
 .next-action { display: grid; gap: 5px; padding: 12px; border-radius: var(--radius-sm); background: var(--primary-soft); }
 .next-action strong { color: var(--primary); font-size: 12px; }
 .info-group h3 { display: flex; align-items: center; gap: 7px; margin: 0 0 11px; font-size: 13px; }
@@ -65,7 +212,7 @@
 .detail-block p { margin: 0; color: var(--muted); line-height: 1.7; white-space: pre-wrap; }
 
 /* Candidate profile */
-.profile-page { grid-template-rows: auto 4px minmax(0, 1fr); gap: 12px; }
+.profile-body { display: grid; grid-template-rows: 4px minmax(0, 1fr); gap: 12px; min-height: 0; height: 100%; }
 .completion-chip { padding: 8px 10px; border-radius: 99px; color: var(--primary); background: var(--primary-soft); font-size: 12px; font-weight: 700; }
 .profile-progress { overflow: hidden; border-radius: 99px; background: var(--line); }
 .profile-progress span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width .2s ease; }
@@ -111,8 +258,7 @@
 .polished-copy p { margin: 0; white-space: pre-wrap; line-height: 1.75; }
 
 /* Resume workbench */
-.resume-page { grid-template-rows: auto minmax(0, 1fr); }
-.resume-workbench { display: grid; grid-template-columns: 210px minmax(520px, 1fr) 260px; gap: 12px; min-height: 0; overflow: hidden; }
+.resume-workbench { display: grid; grid-template-columns: 210px minmax(520px, 1fr) 260px; gap: 12px; min-height: 0; height: 100%; overflow: hidden; }
 .resume-context, .resume-side { overflow: hidden; }
 .resume-context { display: grid; grid-template-rows: auto auto auto auto; align-content: start; }
 .resume-version { display: grid; gap: 5px; margin: 10px; padding: 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text); background: var(--surface); text-align: left; }
@@ -150,8 +296,7 @@
 .resume-side-note p { margin: 6px 0 0; font-size: 12px; line-height: 1.6; }
 
 /* API settings */
-.settings-page { grid-template-rows: auto minmax(0, 1fr); }
-.settings-layout { display: grid; grid-template-columns: minmax(520px, 1.35fr) minmax(280px, .65fr); gap: 14px; min-height: 0; overflow: hidden; }
+.settings-layout { display: grid; grid-template-columns: minmax(520px, 1.35fr) minmax(280px, .65fr); gap: 14px; min-height: 0; height: 100%; overflow: hidden; }
 .settings-form { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 .settings-status { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .settings-status > div:nth-child(2) { display: grid; gap: 3px; }

@@ -21,6 +21,9 @@ const logger = createLogger();
 
 export const DEFAULT_PROFILE_ID = 'default-profile';
 export const ANALYSIS_PROMPT_VERSION = 'v0.2.0-deepseek-json-1';
+/** 单次模型请求超时，避免错误 API 地址把批量分析卡死 */
+export const AI_REQUEST_TIMEOUT_MS = 20_000;
+export const AI_TEST_TIMEOUT_MS = 12_000;
 
 interface DeepSeekChatResponse {
   choices?: Array<{
@@ -30,24 +33,65 @@ interface DeepSeekChatResponse {
   }>;
 }
 
-export async function testAiProviderConnection(settings: AiSettings): Promise<void> {
-  if (!hasAiProviderConfig(settings)) {
-    throw new Error('请先填写供应商、Base URL、模型名称和 API Key。');
-  }
+async function fetchChatCompletions(
+  settings: AiSettings,
+  body: Record<string, unknown>,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const endpoint = `${settings.baseUrl.replace(/\/$/, '')}/chat/completions`;
+  const timeoutError = new Error(
+    `请求超时（${Math.round(timeoutMs / 1000)} 秒）。请检查 Base URL、网络或 API 是否可用。`
+  );
 
-  const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/chat/completions`, {
+  // Abort + Promise.race 双保险：部分环境下 fetch 对 abort 响应慢/不响应时仍能超时
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const fetchPromise = fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${settings.apiKey}`
     },
-    body: JSON.stringify({
+    body: JSON.stringify(body),
+    signal: controller.signal
+  });
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(timeoutError), timeoutMs + 50);
+  });
+
+  try {
+    return await Promise.race([fetchPromise, timeoutPromise]);
+  } catch (cause) {
+    if (cause === timeoutError) {
+      throw timeoutError;
+    }
+    if (cause instanceof Error && (cause.name === 'AbortError' || /aborted/i.test(cause.message))) {
+      throw timeoutError;
+    }
+    if (cause instanceof TypeError) {
+      throw new Error(`无法连接 API（${endpoint}）。请检查 Base URL 是否正确，以及扩展 host_permissions 是否包含该域名。`);
+    }
+    throw cause;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function testAiProviderConnection(settings: AiSettings): Promise<void> {
+  if (!hasAiProviderConfig(settings)) {
+    throw new Error('请先填写供应商、Base URL、模型名称和 API Key。');
+  }
+
+  const response = await fetchChatCompletions(
+    settings,
+    {
       model: settings.model,
       temperature: 0,
       max_tokens: 8,
       messages: [{ role: 'user', content: '请只回复 OK。' }]
-    })
-  });
+    },
+    AI_TEST_TIMEOUT_MS
+  );
 
   if (!response.ok) {
     const detail = (await response.text()).slice(0, 240);
@@ -90,16 +134,12 @@ export async function analyzeJobWithProvider(
   settings: AiSettings
 ): Promise<JobAnalysis> {
   if (!hasAiProviderConfig(settings)) {
-    throw new Error('AI provider is not configured.');
+    throw new Error('请先在 API 设置中配置供应商、Base URL、模型名称和 API Key。');
   }
 
-  const response = await fetch(`${settings.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${settings.apiKey}`
-    },
-    body: JSON.stringify({
+  const response = await fetchChatCompletions(
+    settings,
+    {
       model: settings.model,
       temperature: 0.2,
       response_format: {
@@ -115,12 +155,13 @@ export async function analyzeJobWithProvider(
           content: buildUserPrompt(job, profile)
         }
       ]
-    })
-  });
+    },
+    AI_REQUEST_TIMEOUT_MS
+  );
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`AI provider request failed: ${response.status} ${message}`);
+    const message = (await response.text()).slice(0, 240);
+    throw new Error(`AI 请求失败（${response.status}）${message ? `：${message}` : ''}`);
   }
 
   const payload = (await response.json()) as DeepSeekChatResponse;
@@ -160,16 +201,12 @@ export async function enhanceCandidateProfileText(
   settings: AiSettings
 ): Promise<CandidateProfileDraft> {
   if (!hasAiProviderConfig(settings)) {
-    throw new Error('AI provider is not configured.');
+    throw new Error('请先在 API 设置中配置供应商、Base URL、模型名称和 API Key。');
   }
 
-  const response = await fetch(`${settings.baseUrl}/chat/completions`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${settings.apiKey}`
-    },
-    body: JSON.stringify({
+  const response = await fetchChatCompletions(
+    settings,
+    {
       model: settings.model,
       temperature: 0.2,
       response_format: {
@@ -198,12 +235,13 @@ export async function enhanceCandidateProfileText(
           ].join('\n')
         }
       ]
-    })
-  });
+    },
+    AI_REQUEST_TIMEOUT_MS
+  );
 
   if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`AI provider request failed: ${response.status} ${message}`);
+    const message = (await response.text()).slice(0, 240);
+    throw new Error(`AI 请求失败（${response.status}）${message ? `：${message}` : ''}`);
   }
 
   const payload = (await response.json()) as DeepSeekChatResponse;

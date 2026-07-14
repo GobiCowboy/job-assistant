@@ -2,8 +2,9 @@ import { CheckCircle, Circle, MagicWand, PencilSimple } from '@phosphor-icons/re
 import { useMemo, useState } from 'react';
 import type { CandidateProfile, CandidateProfileDraft, CandidateProfileModulePatch, ProfileModuleId } from '../../shared/models/job';
 import { getProfileCompletion, getProfileModulePatch, getProfileModuleProgress, PROFILE_MODULES } from '../../profile';
-import { enhanceProfileModule, saveCandidateProfile } from '../services/runtime';
+import { PageLayout } from '../components/PageLayout';
 import type { Notify } from '../components/Toast';
+import { enhanceProfileModule, saveCandidateProfile } from '../services/runtime';
 
 interface Props {
   profile: CandidateProfile;
@@ -21,7 +22,6 @@ export function ProfilePage({ profile, onSaved, onNotify }: Props) {
   const completion = getProfileCompletion(local);
   const module = PROFILE_MODULES.find((item) => item.id === selected)!;
   const sourceText = moduleText(local, selected);
-  const nextIncomplete = progress.find((item) => item.status !== 'completed');
 
   const save = async () => {
     try {
@@ -64,39 +64,81 @@ export function ProfilePage({ profile, onSaved, onNotify }: Props) {
   };
 
   return (
-    <div className="workbench-page profile-page">
-      <header className="page-header">
-        <div><h1>个人画像</h1><p>{nextIncomplete ? `下一项：${PROFILE_MODULES.find((item) => item.id === nextIncomplete.id)?.label}` : '六个模块均已完成'}</p></div>
-        <div className="page-actions"><span className="completion-chip">{completion.completed}/{completion.total} 已完成</span><button className="button button-primary" onClick={() => void save()}><CheckCircle size={16} />保存画像</button></div>
-      </header>
+    <PageLayout
+      title="个人画像"
+      className="profile-page"
+      actions={(
+        <>
+          <span className="completion-chip">{completion.completed}/{completion.total} 已完成</span>
+          <button className="button button-primary" onClick={() => void save()}><CheckCircle size={16} />保存画像</button>
+        </>
+      )}
+    >
+      <div className="profile-body">
+        <div className="profile-progress" aria-hidden="true"><span style={{ width: `${completion.percentage}%` }} /></div>
+        <div className="profile-layout">
+          <aside className="surface profile-modules">
+            <div className="surface-title"><h2>画像模块</h2></div>
+            <div className="module-list">{progress.map((item) => {
+              const definition = PROFILE_MODULES.find((candidate) => candidate.id === item.id)!;
+              return (
+                <button
+                  key={item.id}
+                  className={`module-row ${selected === item.id ? 'is-selected' : ''}`}
+                  onClick={() => selectModule(item.id)}
+                >
+                  <span className={`module-check is-${item.status}`}>
+                    {item.status === 'completed'
+                      ? <CheckCircle size={20} weight="fill" />
+                      : item.status === 'in_progress'
+                        ? <PencilSimple size={17} />
+                        : <Circle size={20} />}
+                  </span>
+                  <span><strong>{definition.label}</strong><small>{statusLabel(item.status)}</small></span>
+                  <em>{item.completedFields}/{item.requiredFields}</em>
+                </button>
+              );
+            })}</div>
+          </aside>
 
-      <div className="profile-progress"><span style={{ width: `${completion.percentage}%` }} /></div>
-
-      <div className="profile-layout">
-        <aside className="surface profile-modules">
-          <div className="surface-title"><div><h2>画像模块</h2><p className="muted small">点击切换当前步骤</p></div></div>
-          <div className="module-list">{progress.map((item) => {
-            const definition = PROFILE_MODULES.find((candidate) => candidate.id === item.id)!;
-            return <button key={item.id} className={`module-row ${selected === item.id ? 'is-selected' : ''}`} onClick={() => selectModule(item.id)}><span className={`module-check is-${item.status}`}>{item.status === 'completed' ? <CheckCircle size={20} weight="fill" /> : item.status === 'in_progress' ? <PencilSimple size={17} /> : <Circle size={20} />}</span><span><strong>{definition.label}</strong><small>{statusLabel(item.status)}</small></span><em>{item.completedFields}/{item.requiredFields}</em></button>;
-          })}</div>
-        </aside>
-
-        <section className="surface profile-editor">
-          <div className="surface-title"><div><h2>{module.label}</h2><p className="muted small">{module.helper}</p></div><span className="editor-status"><Circle size={9} weight="fill" />状态自动更新</span></div>
-          <div className="profile-compare">
-            <div className="profile-pane source-pane">
-              <div className="pane-heading"><div><span>01</span><strong>当前内容</strong></div><small>可直接编辑</small></div>
-              <ProfileFields moduleId={selected} profile={local} text={sourceText} onTextChange={updateSource} onProfileChange={(patch) => setLocal((current) => ({ ...current, ...patch }))} />
+          <section className="surface profile-editor">
+            <div className="surface-title">
+              <h2>{module.label}</h2>
+              <span className="editor-status"><Circle size={9} weight="fill" />状态自动更新</span>
             </div>
-            <div className="profile-pane polish-pane">
-              <div className="pane-heading"><div><span>02</span><strong>输入与润色</strong></div><small>支持空格和换行</small></div>
-              <label className="editor-field"><span>自由输入</span><textarea value={rightText} onChange={(event) => setRightText(event.target.value)} placeholder="在这里自由输入需要润色的内容" /></label>
-              <div className="pane-actions"><button className="button button-primary" disabled={busy || !module.aiPolishable} onClick={() => void polish()}><MagicWand size={16} />{busy ? '正在润色…' : 'AI 润色'}</button><button className="button" disabled={!hasPolished} onClick={adopt}>确认并替换左侧</button></div>
+            <div className="profile-compare">
+              <div className="profile-pane source-pane">
+                <div className="pane-heading"><div><span>01</span><strong>当前内容</strong></div></div>
+                <ProfileFields
+                  moduleId={selected}
+                  profile={local}
+                  text={sourceText}
+                  onTextChange={updateSource}
+                  onProfileChange={(patch) => setLocal((current) => ({ ...current, ...patch }))}
+                />
+              </div>
+              <div className="profile-pane polish-pane">
+                <div className="pane-heading"><div><span>02</span><strong>输入与润色</strong></div></div>
+                <label className="editor-field">
+                  <span>自由输入</span>
+                  <textarea
+                    value={rightText}
+                    onChange={(event) => setRightText(event.target.value)}
+                    placeholder="在这里自由输入需要润色的内容"
+                  />
+                </label>
+                <div className="pane-actions">
+                  <button className="button button-primary" disabled={busy || !module.aiPolishable} onClick={() => void polish()}>
+                    <MagicWand size={16} />{busy ? '正在润色…' : 'AI 润色'}
+                  </button>
+                  <button className="button" disabled={!hasPolished} onClick={adopt}>确认并替换左侧</button>
+                </div>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+        </div>
       </div>
-    </div>
+    </PageLayout>
   );
 }
 

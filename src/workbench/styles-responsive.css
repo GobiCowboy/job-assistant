@@ -11,7 +11,7 @@
   .brand span, .nav-item span { display: none; }
   .nav-item { justify-content: center; padding-inline: 0; }
   .page-content { padding-inline: 18px; }
-  .capture-summary { grid-template-columns: minmax(420px, 1.1fr) minmax(320px, .9fr); }
+  .page-toolbar.is-split { grid-template-columns: 1fr 1fr; }
   .profile-layout { grid-template-columns: 250px minmax(0, 1fr); }
   .profile-pane { padding: 14px; }
   .settings-layout { grid-template-columns: minmax(500px, 1.25fr) minmax(260px, .75fr); }
@@ -19,10 +19,9 @@
 
 @media (max-width: 1040px) {
   .topbar { padding-inline: 14px; }
-  .search-box { width: min(280px, 32vw); }
-  .capture-summary { grid-template-columns: 1fr; }
-  .metric-strip { min-height: 72px; }
-  .capture-page { grid-template-rows: auto auto minmax(260px, 1fr); }
+  .search-box { max-width: min(560px, 54vw); min-width: 220px; }
+  .page-toolbar.is-split { grid-template-columns: 1fr; }
+  .toolbar-metrics { min-height: 72px; }
   .analysis-layout { grid-template-columns: minmax(0, 1fr) 310px; }
   .analysis-list-panel th:nth-child(2), .analysis-list-panel td:nth-child(2) { display: none; }
   .profile-layout { grid-template-columns: 232px minmax(0, 1fr); }
@@ -38,8 +37,10 @@
 
 @media (max-height: 760px) {
   .page-content { padding-top: 14px; padding-bottom: 16px; }
-  .page-header { min-height: 66px; padding-bottom: 12px; }
+  .page-header { min-height: 0; padding-bottom: 6px; }
+  .page-header-compact { min-height: 0; padding-bottom: 6px; }
+  .page-header-rich { padding-bottom: 10px; }
   .page-header p { margin-top: 4px; }
-  .focus-panel { padding-block: 14px; }
+  .toolbar-panel { padding-block: 12px; }
   .resume-editor-content { padding-top: 42px; }
 }

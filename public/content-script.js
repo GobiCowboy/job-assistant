@@ -14,11 +14,15 @@
   const AUTO_SCROLL_SETTLE_MS = 180;
   const AUTO_SCROLL_BOTTOM_THRESHOLD_PX = 24;
   const PAGE_CONTEXT_POLL_MS = 1000;
+  /** 给详情接口一点时间发出后再收起预览弹层 */
+  const HOVER_PREVIEW_DISMISS_DELAY_MS = 140;
+  const HOVER_PREVIEW_STYLE_ID = 'job-collector-hide-hover-preview';
 
   const autoHoverState = {
     enabled: false,
     timerId: null,
     pageWatchTimerId: null,
+    dismissTimerId: null,
     pausedUntil: 0,
     ignorePauseUntil: 0,
     bottomReached: false,
@@ -434,6 +438,88 @@
     element.dispatchEvent(event);
   }
 
+  function ensurePreviewSuppressStyle() {
+    if (document.getElementById(HOVER_PREVIEW_STYLE_ID)) {
+      return;
+    }
+
+    const style = document.createElement('style');
+    style.id = HOVER_PREVIEW_STYLE_ID;
+    style.textContent = [
+      'html.jc-auto-hover [data-jc-preview-hidden="1"] {',
+      '  opacity: 0 !important;',
+      '  visibility: hidden !important;',
+      '  pointer-events: none !important;',
+      '}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(style);
+  }
+
+  function setPreviewSuppressActive(active) {
+    ensurePreviewSuppressStyle();
+    document.documentElement.classList.toggle('jc-auto-hover', active);
+
+    if (!active) {
+      document.querySelectorAll('[data-jc-preview-hidden="1"]').forEach(function (node) {
+        node.removeAttribute('data-jc-preview-hidden');
+      });
+    }
+  }
+
+  function hideVisibleJobPreviews() {
+    if (!autoHoverState.enabled) {
+      return;
+    }
+
+    const candidates = document.querySelectorAll('button, a, span, div');
+
+    for (let i = 0; i < candidates.length; i++) {
+      const el = candidates[i];
+      const label = (el.textContent || '').replace(/\s+/g, ' ').trim();
+
+      if (label !== '立即投递' && label !== '投递简历') {
+        continue;
+      }
+
+      let node = el.parentElement;
+      for (let depth = 0; depth < 14 && node && node !== document.body; depth++) {
+        const text = node.textContent || '';
+        if (text.indexOf('职位描述') === -1 && text.indexOf('岗位要求') === -1) {
+          node = node.parentElement;
+          continue;
+        }
+
+        const style = window.getComputedStyle(node);
+        const position = style.position;
+        const zIndex = parseInt(style.zIndex, 10) || 0;
+        const isFloating = position === 'fixed' || position === 'absolute' || zIndex >= 20;
+
+        if (isFloating && text.length < 12000) {
+          node.setAttribute('data-jc-preview-hidden', '1');
+          break;
+        }
+
+        node = node.parentElement;
+      }
+    }
+  }
+
+  function dismissHoverPreview(target) {
+    if (!autoHoverState.enabled) {
+      return;
+    }
+
+    dispatchHoverEvent(target, 'pointerout');
+    dispatchHoverEvent(target, 'pointerleave');
+    dispatchHoverEvent(target, 'mouseout');
+    dispatchHoverEvent(target, 'mouseleave');
+    hideVisibleJobPreviews();
+
+    // 弹层可能异步挂载，再扫两次
+    window.setTimeout(hideVisibleJobPreviews, 80);
+    window.setTimeout(hideVisibleJobPreviews, 220);
+  }
+
   function triggerAutoHover(rowElement, jobId) {
     const link = getRowLink(rowElement);
     const target = link || rowElement;
@@ -444,6 +530,15 @@
     dispatchHoverEvent(target, 'mousemove');
 
     autoHoverState.attemptedAtByJobId[jobId] = Date.now();
+
+    if (autoHoverState.dismissTimerId !== null) {
+      window.clearTimeout(autoHoverState.dismissTimerId);
+    }
+
+    autoHoverState.dismissTimerId = window.setTimeout(function () {
+      autoHoverState.dismissTimerId = null;
+      dismissHoverPreview(target);
+    }, HOVER_PREVIEW_DISMISS_DELAY_MS);
 
     log('info', 'auto_hover', 'job_hovered', 'Triggered automatic detail completion for one job.', {
       jobId: jobId
@@ -537,6 +632,8 @@
     autoHoverState.currentListSignature = buildListSignature(getAllRows());
     autoHoverState.jobsCache.fetchedAt = 0;
 
+    setPreviewSuppressActive(true);
+
     log('info', 'auto_hover', 'started', 'Auto detail completion started.', {
       selector: AUTO_HOVER_SELECTOR
     });
@@ -564,33 +661,51 @@
       autoHoverState.timerId = null;
     }
 
+    if (autoHoverState.dismissTimerId !== null) {
+      window.clearTimeout(autoHoverState.dismissTimerId);
+      autoHoverState.dismissTimerId = null;
+    }
+
+    setPreviewSuppressActive(false);
     clearPageWatch();
 
     log('info', 'auto_hover', 'stopped', 'Auto detail completion stopped.');
   }
 
-  function syncAutoHoverSetting() {
-    chrome.storage.local.get('autoHoverEnabled', function (result) {
-      if (result && result.autoHoverEnabled === true) {
-        startAutoHover();
-        return;
-      }
-
-      stopAutoHover();
-    });
+  function isAutoHoverAllowed(settings) {
+    // 采集关闭时强制停止自动补全，避免只 Hover 不入库
+    const captureEnabled = !settings || settings.captureEnabled !== false;
+    const autoHoverEnabled = Boolean(settings && settings.autoHoverEnabled === true);
+    return captureEnabled && autoHoverEnabled;
   }
 
-  chrome.storage.onChanged.addListener(function (changes, areaName) {
-    if (areaName !== 'local' || !changes.autoHoverEnabled) {
-      return;
-    }
-
-    if (changes.autoHoverEnabled.newValue === true) {
+  function applyAutoHoverSetting(settings) {
+    if (isAutoHoverAllowed(settings)) {
       startAutoHover();
       return;
     }
 
     stopAutoHover();
+  }
+
+  function syncAutoHoverSetting() {
+    chrome.storage.local.get(['autoHoverEnabled', 'captureEnabled'], function (result) {
+      applyAutoHoverSetting(result || {});
+    });
+  }
+
+  chrome.storage.onChanged.addListener(function (changes, areaName) {
+    if (areaName !== 'local') {
+      return;
+    }
+
+    if (!changes.autoHoverEnabled && !changes.captureEnabled) {
+      return;
+    }
+
+    chrome.storage.local.get(['autoHoverEnabled', 'captureEnabled'], function (result) {
+      applyAutoHoverSetting(result || {});
+    });
   });
 
   installPauseListeners();

@@ -121,8 +121,16 @@ async function saveAiSettings(settings: AiSettings): Promise<void> {
 }
 
 async function setCaptureEnabled(enabled: boolean): Promise<void> {
+  if (!enabled) {
+    await chrome.storage.local.set({
+      captureEnabled: false,
+      autoHoverEnabled: false
+    });
+    return;
+  }
+
   await chrome.storage.local.set({
-    captureEnabled: enabled
+    captureEnabled: true
   });
 }
 
@@ -185,6 +193,14 @@ async function generateResumeDraft(bucketId: string, templateId: ResumeTemplateI
 }
 
 async function setAutoHoverEnabled(enabled: boolean): Promise<void> {
+  if (enabled) {
+    const result = await chrome.storage.local.get('captureEnabled');
+    if (result.captureEnabled === false) {
+      await chrome.storage.local.set({ autoHoverEnabled: false });
+      return;
+    }
+  }
+
   await chrome.storage.local.set({
     autoHoverEnabled: enabled
   });

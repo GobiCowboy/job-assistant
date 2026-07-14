@@ -31,7 +31,7 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化工作台；采集主任务聚焦；业务区域独立滚动；全局 Toast |
+| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化；五页共用 `PageLayout`；采集 Switch；全局 Toast |
 | 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块自动状态；左右可编辑；右侧润色确认后替换；保留空格与换行 |
 | 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | A4 富文本工作稿、自动保存、恢复初稿和 HTML 导出 |
 

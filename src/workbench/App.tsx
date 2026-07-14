@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import type { WorkbenchData, WorkbenchPage } from './types';
 import { loadWorkbenchData, saveAiSettings, setCaptureEnabled, setWorkbenchWindowMode } from './services/runtime';
@@ -8,6 +8,9 @@ import { ProfilePage } from './pages/ProfilePage';
 import { ResumePage } from './pages/ResumePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { Toast, type ToastMessage, type ToastTone } from './components/Toast';
+import type { JobAnalysis } from '../shared/models/job';
+
+const AUTO_REFRESH_MS = 2500;
 
 export function App() {
   const [data, setData] = useState<WorkbenchData | null>(null);
@@ -15,20 +18,49 @@ export function App() {
   const [windowMode, setWindowMode] = useState<'half' | 'maximized'>('half');
   const [error, setError] = useState('');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const analyzingRef = useRef(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (options?: { quiet?: boolean }) => {
     try {
-      setError('');
-      setData(await loadWorkbenchData());
+      if (!options?.quiet) {
+        setError('');
+      }
+      // 分析进行中时跳过静默刷新，避免结果闪一下被冲掉
+      if (options?.quiet && analyzingRef.current) {
+        return;
+      }
+
+      const next = await loadWorkbenchData();
+      setData((current) => {
+        if (!current || !options?.quiet) {
+          return next;
+        }
+        // 静默刷新：职位列表取最新，分析结果做合并，防止仅内存态结果被覆盖
+        return {
+          ...next,
+          analyses: mergeAnalyses(current.analyses, next.analyses)
+        };
+      });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : '加载工作台失败');
+      if (!options?.quiet) {
+        setError(cause instanceof Error ? cause.message : '加载工作台失败');
+      }
     }
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      void refresh({ quiet: true });
+    }, AUTO_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [refresh]);
+
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 2800);
+    const timer = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
@@ -40,7 +72,13 @@ export function App() {
   const notify = (text: string, tone: ToastTone = 'success') => setToast({ id: Date.now(), text, tone });
   const toggleCapture = async () => {
     const enabled = !data.state.captureEnabled;
-    updateData({ state: { ...data.state, captureEnabled: enabled } });
+    updateData({
+      state: {
+        ...data.state,
+        captureEnabled: enabled,
+        autoHoverEnabled: enabled ? data.state.autoHoverEnabled : false
+      }
+    });
     await setCaptureEnabled(enabled);
   };
   const toggleWindow = async () => {
@@ -50,8 +88,29 @@ export function App() {
   };
 
   let content;
-  if (page === 'capture') content = <CapturePage data={data} onUpdate={updateData} onCaptureToggle={() => void toggleCapture()} />;
-  if (page === 'analysis') content = <AnalysisPage data={data} onUpdate={updateData} onNotify={notify} />;
+  if (page === 'capture') {
+    content = (
+      <CapturePage
+        data={data}
+        onUpdate={updateData}
+        onCaptureToggle={() => void toggleCapture()}
+        onNotify={notify}
+        onCleared={() => void refresh()}
+      />
+    );
+  }
+  if (page === 'analysis') {
+    content = (
+      <AnalysisPage
+        data={data}
+        onUpdate={updateData}
+        onNotify={notify}
+        onAnalyzingChange={(busy) => {
+          analyzingRef.current = busy;
+        }}
+      />
+    );
+  }
   if (page === 'profile') content = <ProfilePage profile={data.profile} onSaved={(profile) => updateData({ profile })} onNotify={notify} />;
   if (page === 'resume') content = <ResumePage data={data} onUpdate={updateData} />;
   if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); }} onNotify={notify} />;
@@ -63,4 +122,25 @@ export function App() {
       {toast && <Toast key={toast.id} message={toast} onClose={() => setToast(null)} />}
     </AppShell>
   );
+}
+
+function mergeAnalyses(
+  local: Record<string, JobAnalysis | undefined>,
+  remote: Record<string, JobAnalysis | undefined>
+): Record<string, JobAnalysis | undefined> {
+  const merged: Record<string, JobAnalysis | undefined> = { ...remote };
+
+  for (const [jobId, analysis] of Object.entries(local)) {
+    if (!analysis) continue;
+    const remoteAnalysis = remote[jobId];
+    if (!remoteAnalysis) {
+      merged[jobId] = analysis;
+      continue;
+    }
+    if (analysis.analyzedAt >= remoteAnalysis.analyzedAt) {
+      merged[jobId] = analysis;
+    }
+  }
+
+  return merged;
 }

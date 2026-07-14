@@ -28,6 +28,7 @@ export const MESSAGE_TYPE = {
   ANALYZE_JOB: 'analyze_job',
   ANALYZE_JOBS: 'analyze_jobs',
   ANALYZE_UNANALYZED_JOBS: 'analyze_unanalyzed_jobs',
+  SAVE_JOB_ANALYSIS: 'save_job_analysis',
   GENERATE_RESUME_DRAFT: 'generate_resume_draft',
   CLEAR_JOB_ANALYSES: 'clear_job_analyses',
   CLEAR_ALL_DATA: 'clear_all_data',
@@ -90,6 +91,11 @@ export interface AnalyzeJobsRequest {
   jobIds: string[];
 }
 
+export interface SaveJobAnalysisRequest {
+  type: typeof MESSAGE_TYPE.SAVE_JOB_ANALYSIS;
+  analysis: JobAnalysis;
+}
+
 export interface AnalyzeUnanalyzedJobsRequest {
   type: typeof MESSAGE_TYPE.ANALYZE_UNANALYZED_JOBS;
 }
@@ -127,6 +133,7 @@ export type RuntimeRequest =
   | EnhanceProfileModuleRequest
   | AnalyzeJobRequest
   | AnalyzeJobsRequest
+  | SaveJobAnalysisRequest
   | AnalyzeUnanalyzedJobsRequest
   | GenerateResumeDraftRequest
   | ClearJobAnalysesRequest
@@ -200,6 +207,11 @@ export interface AnalyzeJobResponse {
   analysis: JobAnalysis;
 }
 
+export interface SaveJobAnalysisResponse {
+  ok: true;
+  analysis: JobAnalysis;
+}
+
 export interface AnalyzeJobsResponse {
   ok: true;
   run: AnalysisRun;
@@ -242,6 +254,7 @@ export type RuntimeResponse =
   | EnhanceCandidateProfileResponse
   | EnhanceProfileModuleResponse
   | AnalyzeJobResponse
+  | SaveJobAnalysisResponse
   | AnalyzeJobsResponse
   | AnalyzeUnanalyzedJobsResponse
   | GenerateResumeDraftResponse

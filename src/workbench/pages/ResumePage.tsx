@@ -6,6 +6,7 @@ import type { ResumeDocument, ResumeDraft, RichTextNode } from '../../shared/mod
 import { MESSAGE_TYPE } from '../../shared/types/messages';
 import { applyResumeDocumentToDraft, createResumeDocumentFromDraft, touchResumeDocument } from '../../resume/document';
 import { buildResumeHtmlDocument, buildResumePlan, getDefaultResumeTemplateId, type ResumeBucket } from '../../resume';
+import { PageLayout } from '../components/PageLayout';
 import { runMessage, saveDocument, saveDrafts } from '../services/runtime';
 import type { WorkbenchData } from '../types';
 
@@ -97,18 +98,96 @@ function ResumeWorkspace({ data, bucket, draft, document, busy, onBusy, onDraft,
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
-  return <div className="workbench-page resume-page"><header className="page-header"><div><p className="eyebrow">富文本工作稿 · 一页简历</p><h1>简历工作台</h1><p>{bucket.name} · {bucket.jobIds.length} 个相似职位 · {document ? `已自动保存 v${document.version}` : '尚未生成工作稿'}</p></div><div className="page-actions"><button className="button" disabled={!draft} onClick={exportHtml}><DownloadSimple size={16} />导出 HTML</button><button className="button button-primary" disabled={busy} onClick={() => void generate()}><MagicWand size={16} />{busy ? '生成中…' : document ? '重新生成' : '生成简历'}</button></div></header><div className="resume-workbench"><ResumeContext bucket={bucket} draft={draft} /><section className="resume-stage"><div className="resume-stage-head"><div><strong>{document?.title ?? '未命名简历'}</strong><span>{document ? '自动保存' : '等待生成'}</span></div>{editor && document && <Toolbar editor={editor} onRestore={restore} />}</div><div className="resume-canvas">{editor && document ? <div className="resume-paper"><EditorContent editor={editor} /></div> : <div className="resume-empty"><MagicWand size={28} /><h2>生成第一版简历</h2><p>系统会根据画像和已分析职位生成可编辑工作稿。</p><button className="button button-primary" onClick={() => void generate()}>生成简历</button></div>}</div></section><ResumeInspector draft={draft} bucket={bucket} /></div></div>;
+  return (
+    <PageLayout
+      title="简历工作台"
+      className="resume-page"
+      actions={(
+        <>
+          <button className="button" disabled={!draft} onClick={exportHtml}><DownloadSimple size={16} />导出 HTML</button>
+          <button className="button button-primary" disabled={busy} onClick={() => void generate()}>
+            <MagicWand size={16} />{busy ? '生成中…' : document ? '重新生成' : '生成简历'}
+          </button>
+        </>
+      )}
+    >
+      <div className="resume-workbench">
+        <ResumeContext bucket={bucket} draft={draft} />
+        <section className="resume-stage">
+          <div className="resume-stage-head">
+            <div>
+              <strong>{document?.title ?? '未命名简历'}</strong>
+              <span>{document ? '自动保存' : '等待生成'}</span>
+            </div>
+            {editor && document && <Toolbar editor={editor} onRestore={restore} />}
+          </div>
+          <div className="resume-canvas">
+            {editor && document
+              ? <div className="resume-paper"><EditorContent editor={editor} /></div>
+              : (
+                <div className="resume-empty">
+                  <MagicWand size={28} />
+                  <h2>生成第一版简历</h2>
+                  <button className="button button-primary" onClick={() => void generate()}>生成简历</button>
+                </div>
+              )}
+          </div>
+        </section>
+        <ResumeInspector draft={draft} bucket={bucket} />
+      </div>
+    </PageLayout>
+  );
 }
 
 function Toolbar({ editor, onRestore }: { editor: Editor; onRestore: () => void }) {
   return <div className="editor-toolbar"><button onClick={() => editor.chain().focus().undo().run()} aria-label="撤销"><ArrowCounterClockwise size={16} /></button><button onClick={() => editor.chain().focus().redo().run()} aria-label="重做"><ArrowClockwise size={16} /></button><i /><button className={editor.isActive('bold') ? 'is-active' : ''} onClick={() => editor.chain().focus().toggleBold().run()} aria-label="加粗"><TextB size={16} /></button><button className={editor.isActive('italic') ? 'is-active' : ''} onClick={() => editor.chain().focus().toggleItalic().run()} aria-label="斜体"><TextItalic size={16} /></button><button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} aria-label="二级标题"><TextH size={16} /></button><button onClick={() => editor.chain().focus().toggleBulletList().run()} aria-label="项目符号"><ListBullets size={16} /></button><button onClick={() => editor.chain().focus().toggleOrderedList().run()} aria-label="编号列表"><ListNumbers size={16} /></button><i /><button onClick={onRestore} aria-label="恢复 AI 初稿"><ArrowCounterClockwise size={16} /></button></div>;
 }
 
-function ResumeContext({ bucket, draft }: { bucket: ResumeBucket; draft?: ResumeDraft }) { return <aside className="surface resume-context"><div className="surface-title"><div><h2>当前版本</h2><p className="muted small">面向相似岗位</p></div></div><button className="resume-version is-active"><strong>{bucket.name}</strong><small>{bucket.jobIds.length} 个目标职位</small></button><div className="resume-context-block"><span>简历角度</span><p>{bucket.resumeAngle}</p></div><div className="resume-context-block"><span>生成状态</span><p>{draft ? '工作稿已生成' : '等待生成'}</p></div></aside>; }
+function ResumeContext({ bucket, draft }: { bucket: ResumeBucket; draft?: ResumeDraft }) {
+  return (
+    <aside className="surface resume-context">
+      <div className="surface-title"><h2>当前版本</h2></div>
+      <button className="resume-version is-active" type="button">
+        <strong>{bucket.name}</strong>
+        <small>{bucket.jobIds.length} 个目标职位</small>
+      </button>
+      <div className="resume-context-block"><span>简历角度</span><p>{bucket.resumeAngle}</p></div>
+      <div className="resume-context-block"><span>生成状态</span><p>{draft ? '工作稿已生成' : '等待生成'}</p></div>
+    </aside>
+  );
+}
 
-function ResumeInspector({ draft, bucket }: { draft?: ResumeDraft; bucket: ResumeBucket }) { const sectionLabels = { paragraph: '正文', list: '列表', experience: '经历', tags: '技能标签' }; return <aside className="surface resume-side"><div className="surface-title"><div><h2>简历结构</h2><p className="muted small">点击纸张直接编辑</p></div></div><div className="resume-side-scroll">{(draft?.sections ?? []).map((section) => <div className="resume-section-row" key={section.title}><span>{section.title}</span><small>{sectionLabels[section.kind]}</small></div>)}{!draft && <div className="pane-empty"><span>生成后显示章节</span></div>}<div className="resume-keywords"><strong>目标关键词</strong><div className="tag-list">{bucket.sharedKeywords.slice(0, 8).map((keyword) => <span key={keyword}>{keyword}</span>)}</div></div><div className="resume-side-note"><strong>编辑提示</strong><p>只保留真实成果和数字，AI 表述仍需由你确认。</p></div></div></aside>; }
+function ResumeInspector({ draft, bucket }: { draft?: ResumeDraft; bucket: ResumeBucket }) {
+  const sectionLabels = { paragraph: '正文', list: '列表', experience: '经历', tags: '技能标签' };
+  return (
+    <aside className="surface resume-side">
+      <div className="surface-title"><h2>简历结构</h2></div>
+      <div className="resume-side-scroll">
+        {(draft?.sections ?? []).map((section) => (
+          <div className="resume-section-row" key={section.title}>
+            <span>{section.title}</span>
+            <small>{sectionLabels[section.kind]}</small>
+          </div>
+        ))}
+        {!draft && <div className="pane-empty"><span>生成后显示章节</span></div>}
+        <div className="resume-keywords">
+          <strong>目标关键词</strong>
+          <div className="tag-list">{bucket.sharedKeywords.slice(0, 8).map((keyword) => <span key={keyword}>{keyword}</span>)}</div>
+        </div>
+      </div>
+    </aside>
+  );
+}
 
-function EmptyResume() { return <div className="empty-page"><div><h1>简历工作台</h1><p>完成职位分析后，这里会按相似岗位生成可编辑简历。</p><span className="status-pill status-muted">暂无可用简历分组</span></div></div>; }
+function EmptyResume() {
+  return (
+    <PageLayout title="简历工作台" className="resume-page">
+      <div className="empty-state">
+        <span className="status-pill status-muted">暂无可用简历分组</span>
+      </div>
+    </PageLayout>
+  );
+}
 
 function createDemoDraft(data: WorkbenchData, bucket: ResumeBucket): ResumeDraft {
   const profile = data.profile;

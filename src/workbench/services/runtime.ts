@@ -104,19 +104,53 @@ export async function setAppliedJobIds(ids: string[]): Promise<void> {
 }
 
 export async function setCaptureEnabled(enabled: boolean): Promise<void> {
-  if (hasChromeRuntime) {
-    await chrome.storage.local.set({ captureEnabled: enabled });
+  if (!hasChromeRuntime) {
+    return;
   }
+
+  // 关闭采集时同步关闭自动补全，避免页面仍在 Hover 触发详情请求
+  if (!enabled) {
+    await chrome.storage.local.set({ captureEnabled: false, autoHoverEnabled: false });
+    return;
+  }
+
+  await chrome.storage.local.set({ captureEnabled: true });
 }
 
 export async function setAutoHoverEnabled(enabled: boolean): Promise<void> {
-  if (hasChromeRuntime) {
-    await chrome.storage.local.set({ autoHoverEnabled: enabled });
+  if (!hasChromeRuntime) {
+    return;
+  }
+
+  if (enabled) {
+    const result = await chrome.storage.local.get('captureEnabled');
+    // 采集关闭时不允许开启自动补全
+    if (result.captureEnabled === false) {
+      await chrome.storage.local.set({ autoHoverEnabled: false });
+      return;
+    }
+  }
+
+  await chrome.storage.local.set({ autoHoverEnabled: enabled });
+}
+
+export async function clearAllData(): Promise<void> {
+  if (!hasChromeRuntime) {
+    await new Promise((resolve) => window.setTimeout(resolve, 280));
+    return;
+  }
+
+  const response = await send({ type: MESSAGE_TYPE.CLEAR_ALL_DATA });
+  if (!('cleared' in response) || response.cleared !== true) {
+    throw new Error('Background did not confirm data clearing.');
   }
 }
 
-export async function runMessage(message: RuntimeRequest): Promise<RuntimeResponse> {
-  return send(message);
+export async function runMessage(
+  message: RuntimeRequest,
+  options?: { timeoutMs?: number }
+): Promise<RuntimeResponse> {
+  return send(message, options?.timeoutMs);
 }
 
 export async function setWorkbenchWindowMode(mode: 'half' | 'maximized'): Promise<void> {
@@ -145,9 +179,21 @@ export async function setWorkbenchWindowMode(mode: 'half' | 'maximized'): Promis
   });
 }
 
-async function send(message: RuntimeRequest): Promise<RuntimeResponse> {
+async function send(message: RuntimeRequest, timeoutMs = 30_000): Promise<RuntimeResponse> {
   return new Promise((resolve, reject) => {
+    let settled = false;
+
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒）。请检查 API 设置、网络，或重新加载扩展。`));
+    }, timeoutMs);
+
     chrome.runtime.sendMessage(message, (response: RuntimeResponse | undefined) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+
       const runtimeError = chrome.runtime.lastError;
       if (runtimeError) {
         reject(new Error(runtimeError.message));
