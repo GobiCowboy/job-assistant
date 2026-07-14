@@ -8,8 +8,8 @@ export function createMockWorkbenchData(): WorkbenchData {
     createJob('job-3', '体验设计负责人', '微光软件', '25-35K', '杭州·西湖区', ['设计系统', '团队管理', 'Figma'])
   ];
   const analyses: Record<string, JobAnalysis | undefined> = {
-    'job-1': createAnalysis('job-1', 0.86, 'apply'),
-    'job-2': createAnalysis('job-2', 0.74, 'consider')
+    'job-1': createAnalysis('job-1', 4.3, 'apply'),
+    'job-2': createAnalysis('job-2', 3.7, 'consider')
   };
   const profile: CandidateProfile = {
     id: 'default-profile',

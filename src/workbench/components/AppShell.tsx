@@ -40,24 +40,23 @@ export function AppShell(props: AppShellProps) {
         </button>
         <nav className="primary-nav" aria-label="主导航">
           {nav.map(({ id, label, icon: Icon }) => (
-            <button key={id} className={`nav-item ${props.page === id ? 'is-active' : ''}`} onClick={() => props.onNavigate(id)}>
+            <button key={id} aria-label={label} className={`nav-item ${props.page === id ? 'is-active' : ''}`} onClick={() => props.onNavigate(id)}>
               <Icon size={18} weight={props.page === id ? 'fill' : 'regular'} />
               <span>{label}</span>
             </button>
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className={`nav-item ${props.page === 'profile' ? 'is-active' : ''}`} onClick={() => props.onNavigate('profile')}>
+          <button aria-label="个人画像" className={`nav-item ${props.page === 'profile' ? 'is-active' : ''}`} onClick={() => props.onNavigate('profile')}>
             <UserCircle size={18} weight={props.page === 'profile' ? 'fill' : 'regular'} /><span>个人画像</span>
           </button>
-          <button className={`nav-item ${props.page === 'api' ? 'is-active' : ''}`} onClick={() => props.onNavigate('api')}>
+          <button aria-label="API 设置" className={`nav-item ${props.page === 'api' ? 'is-active' : ''}`} onClick={() => props.onNavigate('api')}>
             <Gear size={18} weight={props.page === 'api' ? 'fill' : 'regular'} /><span>API 设置</span>
           </button>
         </div>
       </aside>
       <div className="app-main">
         <header className="topbar">
-          <div className="topbar-page-label">{pageLabel(props.page)}</div>
           <label className="search-box"><MagnifyingGlass size={16} /><input placeholder="搜索职位、公司或技能" /></label>
           <div className="topbar-actions">
             <button className={`capture-switch ${props.captureEnabled ? 'is-on' : ''}`} onClick={props.onCaptureToggle} aria-pressed={props.captureEnabled}>
@@ -75,8 +74,4 @@ export function AppShell(props: AppShellProps) {
       </div>
     </div>
   );
-}
-
-function pageLabel(page: WorkbenchPage): string {
-  return ({ capture: '数据采集', analysis: '职位分析', resume: '简历工作台', profile: '个人画像', api: 'API 设置' })[page];
 }

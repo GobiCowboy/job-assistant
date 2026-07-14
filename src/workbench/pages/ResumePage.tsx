@@ -1,35 +1,122 @@
-import { DownloadSimple, ListBullets, MagicWand, Plus, TextB, TextH, TextItalic } from '@phosphor-icons/react';
-import { EditorContent, useEditor } from '@tiptap/react';
+import { ArrowClockwise, ArrowCounterClockwise, DownloadSimple, ListBullets, ListNumbers, MagicWand, TextB, TextH, TextItalic } from '@phosphor-icons/react';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useMemo, useState } from 'react';
-import type { ResumeDraft, ResumeDocument } from '../../shared/models/job';
-import { buildResumeHtmlDocument, buildResumePlan, getDefaultResumeTemplateId } from '../../resume';
-import { createResumeDocumentFromDraft, touchResumeDocument } from '../../resume/document';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ResumeDocument, ResumeDraft, RichTextNode } from '../../shared/models/job';
+import { MESSAGE_TYPE } from '../../shared/types/messages';
+import { applyResumeDocumentToDraft, createResumeDocumentFromDraft, touchResumeDocument } from '../../resume/document';
+import { buildResumeHtmlDocument, buildResumePlan, getDefaultResumeTemplateId, type ResumeBucket } from '../../resume';
 import { runMessage, saveDocument, saveDrafts } from '../services/runtime';
 import type { WorkbenchData } from '../types';
-import { MESSAGE_TYPE } from '../../shared/types/messages';
 
-export function ResumePage({ data, onUpdate }: { data: WorkbenchData; onUpdate: (patch: Partial<WorkbenchData>) => void }) {
+interface Props { data: WorkbenchData; onUpdate: (patch: Partial<WorkbenchData>) => void; }
+
+export function ResumePage({ data, onUpdate }: Props) {
   const plan = useMemo(() => buildResumePlan(data.jobs, data.analyses, data.profile), [data.jobs, data.analyses, data.profile]);
   const bucket = plan.buckets[0];
-  const [draft, setDraft] = useState<ResumeDraft | undefined>(() => bucket ? data.resumeDrafts[bucket.id] : undefined);
-  const [document, setDocument] = useState<ResumeDocument | undefined>(() => bucket && draft ? data.resumeDocuments[bucket.id] ?? createResumeDocumentFromDraft(draft, getDefaultResumeTemplateId()) : undefined);
+  const initialDraft = bucket ? data.resumeDrafts[bucket.id] : undefined;
+  const [draft, setDraft] = useState(initialDraft);
+  const [document, setDocument] = useState<ResumeDocument | undefined>(() => bucket && initialDraft ? data.resumeDocuments[bucket.id] ?? createResumeDocumentFromDraft(initialDraft, getDefaultResumeTemplateId()) : undefined);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { if (bucket && draft && !document) setDocument(createResumeDocumentFromDraft(draft, getDefaultResumeTemplateId())); }, [bucket, draft, document]);
+
   if (!bucket) return <EmptyResume />;
-  return <ResumeEditor data={data} bucket={bucket} draft={draft} document={document} busy={busy} setBusy={setBusy} onUpdate={onUpdate} setDraft={setDraft} setDocument={setDocument} />;
+  return <ResumeWorkspace data={data} bucket={bucket} draft={draft} document={document} busy={busy} onBusy={setBusy} onDraft={setDraft} onDocument={setDocument} onUpdate={onUpdate} />;
 }
 
-function ResumeEditor({ data, bucket, draft, document, busy, setBusy, onUpdate, setDraft, setDocument }: any) {
-  const [localDraft, setLocalDraft] = useState<ResumeDraft | undefined>(draft);
-  const [localDocument, setLocalDocument] = useState<ResumeDocument | undefined>(document);
-  const editor = useEditor({ extensions: [StarterKit], content: localDocument?.content as any, editorProps: { attributes: { class: 'resume-editor-content' } }, onUpdate: ({ editor: instance }) => { if (!localDocument) return; const next = touchResumeDocument(localDocument, instance.getJSON() as any); setLocalDocument(next); setDocument(next); void saveDocument(next); } });
-  useEffect(() => { if (localDocument && editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(localDocument.content)) editor.commands.setContent(localDocument.content as any); }, [editor, localDocument]);
-  const generate = async () => { setBusy(true); try { let next: ResumeDraft; try { next = (await runMessage({ type: MESSAGE_TYPE.GENERATE_RESUME_DRAFT, bucketId: bucket.id, templateId: getDefaultResumeTemplateId() }) as { draft: ResumeDraft }).draft; } catch { next = createDemoDraft(data, bucket); } setLocalDraft(next); setDraft(next); const nextDocument = createResumeDocumentFromDraft(next, getDefaultResumeTemplateId()); setLocalDocument(nextDocument); setDocument(nextDocument); onUpdate({ resumeDrafts: { ...data.resumeDrafts, [bucket.id]: next }, resumeDocuments: { ...data.resumeDocuments, [bucket.id]: nextDocument } }); await saveDrafts({ ...data.resumeDrafts, [bucket.id]: next }); await saveDocument(nextDocument); } finally { setBusy(false); } };
-  const exportHtml = () => { if (!localDraft) return; const html = buildResumeHtmlDocument(bucket, data.jobs, data.profile, localDraft, { templateId: getDefaultResumeTemplateId() }); const blob = new Blob([html], { type: 'text/html;charset=utf-8' }); const url = URL.createObjectURL(blob); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 1000); };
-  return <><header className="page-header"><div><p className="eyebrow">结构化草稿 · 富文本编辑 · 一页简历预览</p><h1>简历工作台</h1><p>{bucket.name} · {bucket.jobIds.length} 个相似职位 · {localDraft ? '已生成草稿' : '先生成一版草稿'}</p></div><div className="page-actions"><button className="button" disabled={!localDraft} onClick={exportHtml}><DownloadSimple size={16} /> 导出 HTML</button><button className="button button-primary" disabled={busy} onClick={() => void generate()}><MagicWand size={16} /> {busy ? '生成中…' : localDraft ? '重新生成' : '生成简历'}</button></div></header><div className="resume-workbench"><section className="surface resume-editor-panel"><div className="surface-title"><div><h2>{localDocument?.title ?? '未命名简历'}</h2><p className="muted small">直接编辑内容，变更会自动保存</p></div><span className="status-pill status-success">自动保存</span></div>{editor ? <><Toolbar editor={editor} /><EditorContent editor={editor} /></> : <div className="empty-state">正在打开编辑器…</div>}</section><aside className="surface resume-side"><div className="surface-title"><h2>简历结构</h2><Plus size={17} /></div>{(localDraft?.sections ?? []).map((section: any) => <div className="resume-section-row" key={section.title}><span>{section.title}</span><small>{section.kind}</small></div>)}{!localDraft && <div className="empty-state">生成后会在这里显示结构</div>}<div className="resume-side-note"><strong>编辑提示</strong><p>保留真实成果和数字，避免把 AI 润色结果直接当作事实。</p></div></aside></div></>;
+interface WorkspaceProps extends Props {
+  bucket: ResumeBucket;
+  draft?: ResumeDraft;
+  document?: ResumeDocument;
+  busy: boolean;
+  onBusy: (busy: boolean) => void;
+  onDraft: (draft: ResumeDraft) => void;
+  onDocument: (document: ResumeDocument) => void;
 }
 
-function Toolbar({ editor }: { editor: any }) { return <div className="editor-toolbar"><button onClick={() => editor.chain().focus().toggleBold().run()} className={editor.isActive('bold') ? 'is-active' : ''}><TextB size={16} /></button><button onClick={() => editor.chain().focus().toggleItalic().run()}><TextItalic size={16} /></button><span /><button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()}><TextH size={16} /></button><button onClick={() => editor.chain().focus().toggleBulletList().run()}><ListBullets size={16} /></button></div>; }
-function EmptyResume() { return <div className="empty-page"><div><h1>简历工作台</h1><p>完成职位分析后，这里会按相似岗位自动分组并生成可编辑简历。</p><span className="status-pill status-muted">暂无可用简历桶</span></div></div>; }
-function createDemoDraft(data: WorkbenchData, bucket: any): ResumeDraft { const profile = data.profile; return { id: `draft:${bucket.id}`, profileId: profile.id, bucketId: bucket.id, title: `${profile.name ?? '候选人'} · ${bucket.name}`, sections: [{ title: '个人总结', kind: 'paragraph', content: profile.resumeSummary }, { title: '专业技能', kind: 'list', bullets: profile.skills }, { title: '工作经历', kind: 'experience', items: profile.workExperiences.map((item) => ({ title: item, bullets: ['负责核心业务体验设计与协作落地'] })) }, { title: '项目经历', kind: 'experience', items: profile.projectExperiences.map((item) => ({ title: item, bullets: ['梳理复杂流程并沉淀可复用设计资产'] })) }], summary: profile.resumeSummary, skillGroups: [{ category: '核心技能', items: profile.skills }], workExperiences: profile.workExperiences.map((title) => ({ title, bullets: ['负责核心业务体验设计与协作落地'] })), projectExperiences: profile.projectExperiences.map((title) => ({ title, bullets: ['梳理复杂流程并沉淀可复用设计资产'] })), educationExperiences: profile.educationExperiences, targetJobs: bucket.jobIds, keywords: bucket.sharedKeywords, generatedAt: new Date().toISOString(), provider: 'demo', model: 'demo', promptVersion: 'workbench-demo' }; }
+function ResumeWorkspace({ data, bucket, draft, document, busy, onBusy, onDraft, onDocument, onUpdate }: WorkspaceProps) {
+  const documentRef = useRef(document);
+  useEffect(() => { documentRef.current = document; }, [document]);
+
+  const editor = useEditor({
+    extensions: [StarterKit],
+    content: document?.content,
+    editorProps: { attributes: { class: 'resume-editor-content' } },
+    onUpdate: ({ editor: instance }) => {
+      const current = documentRef.current;
+      if (!current) return;
+      const next = touchResumeDocument(current, instance.getJSON() as RichTextNode);
+      documentRef.current = next;
+      onDocument(next);
+      void saveDocument(next);
+    }
+  });
+
+  useEffect(() => {
+    if (document && editor && JSON.stringify(editor.getJSON()) !== JSON.stringify(document.content)) {
+      editor.commands.setContent(document.content);
+    }
+  }, [document, editor]);
+
+  const generate = async () => {
+    if (document && !window.confirm('重新生成会替换当前工作稿，是否继续？')) return;
+    onBusy(true);
+    try {
+      let nextDraft: ResumeDraft;
+      try {
+        const response = await runMessage({ type: MESSAGE_TYPE.GENERATE_RESUME_DRAFT, bucketId: bucket.id, templateId: getDefaultResumeTemplateId() });
+        nextDraft = 'draft' in response ? response.draft : createDemoDraft(data, bucket);
+      } catch {
+        nextDraft = createDemoDraft(data, bucket);
+      }
+      const nextDocument = createResumeDocumentFromDraft(nextDraft, getDefaultResumeTemplateId());
+      documentRef.current = nextDocument;
+      onDraft(nextDraft);
+      onDocument(nextDocument);
+      onUpdate({ resumeDrafts: { ...data.resumeDrafts, [bucket.id]: nextDraft }, resumeDocuments: { ...data.resumeDocuments, [bucket.id]: nextDocument } });
+      await saveDrafts({ ...data.resumeDrafts, [bucket.id]: nextDraft });
+      await saveDocument(nextDocument);
+    } finally {
+      onBusy(false);
+    }
+  };
+
+  const restore = () => {
+    if (!draft || !window.confirm('恢复 AI 初稿会丢弃当前编辑内容，是否继续？')) return;
+    const next = createResumeDocumentFromDraft(draft, document?.templateId ?? getDefaultResumeTemplateId());
+    documentRef.current = next;
+    onDocument(next);
+    void saveDocument(next);
+  };
+
+  const exportHtml = () => {
+    if (!draft) return;
+    const currentDraft = document ? applyResumeDocumentToDraft(document, draft) : draft;
+    const html = buildResumeHtmlDocument(bucket, data.jobs, data.profile, currentDraft, { templateId: getDefaultResumeTemplateId() });
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
+    window.open(url, '_blank');
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  return <div className="workbench-page resume-page"><header className="page-header"><div><p className="eyebrow">富文本工作稿 · 一页简历</p><h1>简历工作台</h1><p>{bucket.name} · {bucket.jobIds.length} 个相似职位 · {document ? `已自动保存 v${document.version}` : '尚未生成工作稿'}</p></div><div className="page-actions"><button className="button" disabled={!draft} onClick={exportHtml}><DownloadSimple size={16} />导出 HTML</button><button className="button button-primary" disabled={busy} onClick={() => void generate()}><MagicWand size={16} />{busy ? '生成中…' : document ? '重新生成' : '生成简历'}</button></div></header><div className="resume-workbench"><ResumeContext bucket={bucket} draft={draft} /><section className="resume-stage"><div className="resume-stage-head"><div><strong>{document?.title ?? '未命名简历'}</strong><span>{document ? '自动保存' : '等待生成'}</span></div>{editor && document && <Toolbar editor={editor} onRestore={restore} />}</div><div className="resume-canvas">{editor && document ? <div className="resume-paper"><EditorContent editor={editor} /></div> : <div className="resume-empty"><MagicWand size={28} /><h2>生成第一版简历</h2><p>系统会根据画像和已分析职位生成可编辑工作稿。</p><button className="button button-primary" onClick={() => void generate()}>生成简历</button></div>}</div></section><ResumeInspector draft={draft} bucket={bucket} /></div></div>;
+}
+
+function Toolbar({ editor, onRestore }: { editor: Editor; onRestore: () => void }) {
+  return <div className="editor-toolbar"><button onClick={() => editor.chain().focus().undo().run()} aria-label="撤销"><ArrowCounterClockwise size={16} /></button><button onClick={() => editor.chain().focus().redo().run()} aria-label="重做"><ArrowClockwise size={16} /></button><i /><button className={editor.isActive('bold') ? 'is-active' : ''} onClick={() => editor.chain().focus().toggleBold().run()} aria-label="加粗"><TextB size={16} /></button><button className={editor.isActive('italic') ? 'is-active' : ''} onClick={() => editor.chain().focus().toggleItalic().run()} aria-label="斜体"><TextItalic size={16} /></button><button onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} aria-label="二级标题"><TextH size={16} /></button><button onClick={() => editor.chain().focus().toggleBulletList().run()} aria-label="项目符号"><ListBullets size={16} /></button><button onClick={() => editor.chain().focus().toggleOrderedList().run()} aria-label="编号列表"><ListNumbers size={16} /></button><i /><button onClick={onRestore} aria-label="恢复 AI 初稿"><ArrowCounterClockwise size={16} /></button></div>;
+}
+
+function ResumeContext({ bucket, draft }: { bucket: ResumeBucket; draft?: ResumeDraft }) { return <aside className="surface resume-context"><div className="surface-title"><div><h2>当前版本</h2><p className="muted small">面向相似岗位</p></div></div><button className="resume-version is-active"><strong>{bucket.name}</strong><small>{bucket.jobIds.length} 个目标职位</small></button><div className="resume-context-block"><span>简历角度</span><p>{bucket.resumeAngle}</p></div><div className="resume-context-block"><span>生成状态</span><p>{draft ? '工作稿已生成' : '等待生成'}</p></div></aside>; }
+
+function ResumeInspector({ draft, bucket }: { draft?: ResumeDraft; bucket: ResumeBucket }) { const sectionLabels = { paragraph: '正文', list: '列表', experience: '经历', tags: '技能标签' }; return <aside className="surface resume-side"><div className="surface-title"><div><h2>简历结构</h2><p className="muted small">点击纸张直接编辑</p></div></div><div className="resume-side-scroll">{(draft?.sections ?? []).map((section) => <div className="resume-section-row" key={section.title}><span>{section.title}</span><small>{sectionLabels[section.kind]}</small></div>)}{!draft && <div className="pane-empty"><span>生成后显示章节</span></div>}<div className="resume-keywords"><strong>目标关键词</strong><div className="tag-list">{bucket.sharedKeywords.slice(0, 8).map((keyword) => <span key={keyword}>{keyword}</span>)}</div></div><div className="resume-side-note"><strong>编辑提示</strong><p>只保留真实成果和数字，AI 表述仍需由你确认。</p></div></div></aside>; }
+
+function EmptyResume() { return <div className="empty-page"><div><h1>简历工作台</h1><p>完成职位分析后，这里会按相似岗位生成可编辑简历。</p><span className="status-pill status-muted">暂无可用简历分组</span></div></div>; }
+
+function createDemoDraft(data: WorkbenchData, bucket: ResumeBucket): ResumeDraft {
+  const profile = data.profile;
+  const sections: NonNullable<ResumeDraft['sections']> = [];
+  if (profile.resumeSummary) sections.push({ title: '个人总结', kind: 'paragraph', content: profile.resumeSummary });
+  if (profile.skills.length) sections.push({ title: '专业技能', kind: 'list', bullets: profile.skills });
+  if (profile.workExperiences.length) sections.push({ title: '工作经历', kind: 'list', bullets: profile.workExperiences });
+  if (profile.projectExperiences.length) sections.push({ title: '项目经历', kind: 'list', bullets: profile.projectExperiences });
+  if (profile.educationExperiences.length) sections.push({ title: '教育背景', kind: 'list', bullets: profile.educationExperiences });
+  return { id: `draft:${bucket.id}`, profileId: profile.id, bucketId: bucket.id, title: `${profile.name ?? '候选人'} · ${bucket.name}`, sections, summary: profile.resumeSummary, skillGroups: [{ category: '核心技能', items: profile.skills }], workExperiences: profile.workExperiences.map((title) => ({ title, bullets: [] })), projectExperiences: profile.projectExperiences.map((title) => ({ title, bullets: [] })), educationExperiences: profile.educationExperiences, targetJobs: bucket.jobIds, keywords: bucket.sharedKeywords, generatedAt: new Date().toISOString(), provider: 'demo', model: 'demo', promptVersion: 'workbench-demo' };
+}

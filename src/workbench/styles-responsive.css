@@ -1,0 +1,45 @@
+@media (max-width: 1250px) {
+  .resume-workbench { grid-template-columns: minmax(520px, 1fr) 240px; }
+  .resume-context { display: none; }
+  .analysis-layout { grid-template-columns: minmax(500px, 1.25fr) minmax(300px, .75fr); }
+}
+
+@media (max-width: 1180px) {
+  .app-shell { grid-template-columns: 72px minmax(0, 1fr); }
+  .sidebar { width: 72px; padding-inline: 10px; }
+  .brand { justify-content: center; padding-inline: 0; }
+  .brand span, .nav-item span { display: none; }
+  .nav-item { justify-content: center; padding-inline: 0; }
+  .page-content { padding-inline: 18px; }
+  .capture-summary { grid-template-columns: minmax(420px, 1.1fr) minmax(320px, .9fr); }
+  .profile-layout { grid-template-columns: 250px minmax(0, 1fr); }
+  .profile-pane { padding: 14px; }
+  .settings-layout { grid-template-columns: minmax(500px, 1.25fr) minmax(260px, .75fr); }
+}
+
+@media (max-width: 1040px) {
+  .topbar { padding-inline: 14px; }
+  .search-box { width: min(280px, 32vw); }
+  .capture-summary { grid-template-columns: 1fr; }
+  .metric-strip { min-height: 72px; }
+  .capture-page { grid-template-rows: auto auto minmax(260px, 1fr); }
+  .analysis-layout { grid-template-columns: minmax(0, 1fr) 310px; }
+  .analysis-list-panel th:nth-child(2), .analysis-list-panel td:nth-child(2) { display: none; }
+  .profile-layout { grid-template-columns: 232px minmax(0, 1fr); }
+  .profile-compare { grid-template-columns: 1fr; overflow: auto; }
+  .profile-pane { min-height: 360px; }
+  .source-pane { border-right: 0; border-bottom: 1px solid var(--line); }
+  .resume-workbench { grid-template-columns: minmax(0, 1fr) 220px; }
+  .resume-canvas { padding: 16px; }
+  .resume-paper { width: 100%; }
+  .settings-layout { grid-template-columns: 1fr; overflow: auto; }
+  .settings-note { display: none; }
+}
+
+@media (max-height: 760px) {
+  .page-content { padding-top: 14px; padding-bottom: 16px; }
+  .page-header { min-height: 66px; padding-bottom: 12px; }
+  .page-header p { margin-top: 4px; }
+  .focus-panel { padding-block: 14px; }
+  .resume-editor-content { padding-top: 42px; }
+}

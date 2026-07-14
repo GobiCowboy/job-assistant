@@ -31,9 +31,9 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化桌面工作台，已接入 React 页面路由和中性白灰视觉 |
-| 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块、自动完成状态、当前模块润色与采用结果 |
-| 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | Tiptap 富文本工作稿、自动保存、HTML 导出 |
+| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化工作台；壳层固定，业务区域独立滚动 |
+| 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块、自动完成状态、结构化项目输入和润色前后对照 |
+| 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | A4 富文本工作稿、自动保存、恢复初稿和 HTML 导出 |
 
 ## v0.1 非功能要求
 
