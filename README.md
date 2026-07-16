@@ -1,126 +1,119 @@
 # Job助手
 
-Job助手 是一个面向求职场景的 Chrome 扩展，目标很直接：
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Chrome Extension](https://img.shields.io/badge/Chrome-MV3-4285F4?logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
 
-帮你更快判断哪些岗位值得投，并尽量减少投递前的准备动作。
+面向求职场景的 **Chrome 扩展**：在你正常浏览招聘站时采集职位，本地做筛选与 AI 分析，再按「简历筒」批量准备简历、打开岗位页去投递。
 
-它会在你正常浏览招聘网站时读取页面已经产生的职位数据，做本地筛选、AI 分析和简历策略整理，让你少花时间反复看 JD、反复改简历，把精力留给真正的点击投递。
+> 目标不是自动海投，而是缩短「看 JD → 判断值不值得 → 改一版简历 → 点开去投」这条路径。
 
 <p align="center">
-  <img src="docs/assets/job-assistant-1.png" alt="Job助手截图 1" width="33%" />
-  <img src="docs/assets/job-assistant-2.png" alt="Job助手截图 2" width="33%" />
-  <img src="docs/assets/job-assistant-3.png" alt="Job助手截图 3" width="33%" />
-
+  <img src="docs/assets/job-assistant-1.png" alt="Job助手截图 1" width="32%" />
+  <img src="docs/assets/job-assistant-2.png" alt="Job助手截图 2" width="32%" />
+  <img src="docs/assets/job-assistant-3.png" alt="Job助手截图 3" width="32%" />
 </p>
 
-## 它能做什么
+## 功能概览
 
-- 在用户正常浏览页面时捕获职位列表和职位详情
-- 自动判断哪些岗位更值得投，哪些可以跳过
-- 基于候选人画像输出 `推荐 / 考虑 / 跳过` 的投递建议
-- 汇总岗位关键词、技能缺口和重点关注项
-- 根据目标岗位快速生成一版可用的简历策略
-- 支持导出 `JSON` / `CSV`
-- 提供可打印 PDF 简历能力，当前更适合作为“够用版”快速产物
+| 模块 | 说明 |
+|------|------|
+| **数据采集** | 观察式捕获当前页职位列表/详情；可选自动 Hover 补全（需用户开启） |
+| **职位分析** | 对接你自己配置的 AI Provider，输出推荐 / 考虑 / 跳过与匹配说明 |
+| **候选人画像** | 模块化维护经历、项目、技能等，供分析与简历生成使用 |
+| **简历工作台** | 按策略分成「简历筒」；可折叠、全选、按筒批量生成 |
+| **模板预览** | 单栏宽松 / 双栏紧凑等模板；预览可缩放；导出 HTML 打印 |
+| **发送岗位** | 筒标题纸飞机：打开本筒**已勾选**岗位 URL（多标签，拉到浏览器前台） |
+| **导出** | 职位数据 `JSON` / `CSV` 等 |
 
 ## 当前支持
 
-- 浏览器：Chrome / Chromium
-- 操作系统：macOS、Windows
-- 招聘平台：智联招聘
-- 扩展形态：Chrome Extension Manifest V3
+- **浏览器**：Chrome / Chromium（Manifest V3）
+- **系统**：macOS、Windows
+- **招聘平台**：智联招聘（首发适配）
+- **AI**：用户在设置页自行填写兼容 OpenAI 风格的 `baseUrl` / `apiKey` / `model`（数据默认本机，分析时才外发）
 
-## 产品边界
+## 产品边界（请先读）
 
-- 默认是 observer，不是 spider
-- 不主动伪造、批量构造招聘网站接口请求
-- 自动补全依赖页面内交互，不绕过网站正常使用路径
-- AI 分析和简历策略建立在当前浏览过程中获取到的职位信息之上
-- 不自动投递、不自动填写申请表单
+- **Observer，不是爬虫**：不主动伪造、批量刷招聘站接口
+- **不自动投递**、不自动填申请表；纸飞机只负责打开职位链接
+- 自动补全依赖页面内交互，且可被总开关关掉
+- 职位主数据在本地 **IndexedDB**；不做本仓库内的账号云同步
+
+## 仓库范围 vs 商业能力
+
+| 在本仓库（开源） | 不在本仓库 |
+|------------------|------------|
+| Chrome 扩展、采集、分析 UI、简历策略与模板 | 支付、订单、商户回调、托管 API 计费网关 |
+| 用户自备模型 Key | 闭源商业 API / 额度售卖服务 |
+
+本扩展开源协议为 **MIT**。若后续提供托管 API 或付费额度，会以**独立闭源服务**形式存在，不会把支付密钥与计费核心放进本仓库。
 
 ## 快速开始
 
-### 1. 安装依赖
+### 环境
+
+- Node.js 20+ 建议
+- npm
+
+### 安装与构建
 
 ```bash
 npm install
-```
-
-### 2. 本地构建
-
-```bash
 npm run build
 ```
 
-### 3. 加载扩展
+### 加载到 Chrome
 
-1. 打开 Chrome 的扩展管理页 `chrome://extensions`
-2. 开启“开发者模式”
-3. 选择“加载已解压的扩展程序”
-4. 选择项目下的 `dist/` 目录
+1. 打开 `chrome://extensions`
+2. 开启「开发者模式」
+3. 「加载已解压的扩展程序」
+4. 选择本项目的 **`dist/`** 目录
 
-加载完成后，点击扩展图标会打开一个独立小窗口，方便在浏览职位时持续筛选岗位、生成分析结果和准备简历。
+点击扩展图标会打开**独立工作台窗口**（半屏/最大化），便于边刷岗位边分析、改简历。
 
-## 开发命令
+### 配置 AI（可选，分析/生成需要）
+
+1. 工作台进入 **API 设置**
+2. 填写 Provider 的 `Base URL`、`API Key`、`Model`
+3. 在「职位分析」「简历」中按需触发调用
+
+密钥只保存在你的浏览器扩展存储中，请勿把真实 Key 提交到 Git。
+
+## 开发
 
 ```bash
-npm run typecheck
-npm run test
-npm run build
+npm run typecheck   # 类型检查
+npm run test        # 单元测试
+npm run build       # 生产构建 → dist/
+npm run dev         # 开发（Vite）
+npm run dev:extension  # watch 构建扩展
 ```
 
-开发时也可以使用：
-
-```bash
-npm run dev
-```
-
-它会在本地持续 watch，并重新产出扩展构建结果。
-
-## 核心架构
+主要目录：
 
 ```text
-Chrome Extension
-  -> Capture Layer
-  -> Parser Layer
-  -> Merge Layer
-  -> IndexedDB Storage
-  -> AI Analysis
-  -> Resume Strategy
-  -> Export
+src/
+  background/     # Service Worker
+  content/        # 页面桥接 / 采集相关
+  workbench/      # 工作台 React UI
+  analysis/       # AI 分析
+  resume/         # 简历分桶、模板、生成
+  shared/         # 模型与消息类型
+docs/             # 需求、架构与功能说明
+public/           # manifest、图标、content-script
 ```
 
-项目当前采用：
+## 架构（简图）
 
-- `TypeScript`
-- `Vite` 多入口构建
-- `Manifest V3`
-- `IndexedDB`
-- `Content Script + Page Bridge`
-- 原生 HTML / CSS / TypeScript Popup UI
-
-## 为什么开源
-
-这个项目适合下面几类人参考：
-
-- 想做 AI 求职助手或投递前筛选工具的人
-- 想做浏览器插件里的 AI 分析工作流的人
-- 想看 `Content Script + Page Bridge + IndexedDB` 这条链路怎么落地的人
-- 想做“职位筛选 -> AI 分析 -> 简历策略 -> 投递准备”闭环原型的人
-
-## 隐私与安全
-
-- 职位数据默认保存在本地浏览器环境
-- 只有在用户主动触发 AI 分析或简历生成时，相关职位与画像信息才会发送给配置的 AI Provider
-- 当前不做账号系统、云同步或后台批量采集
-
-## 路线图
-
-- 扩展更多招聘平台适配
-- 优化推荐 / 考虑 / 跳过的筛选准确度
-- 缩短从岗位筛选到简历生成的路径
-- 强化简历模板与 PDF 导出体验
-- 增加更轻量的投递进度管理能力
+```text
+招聘站页面
+  → Content Script / Page Bridge（观察式采集）
+  → Background + IndexedDB
+  → 工作台：分析 / 画像 / 简历筒 / 导出
+  →（可选）用户配置的 AI Provider
+```
 
 ## 文档
 
@@ -130,3 +123,38 @@ Chrome Extension
 - [数据模型](docs/200_foundation/203_data_model.md)
 - [AI 分析](docs/300_features/309_ai_analysis.md)
 - [简历策略](docs/300_features/310_resume_strategy.md)
+- [简历编辑器](docs/300_features/313_resume_editor.md)
+
+协作约定见 [AGENTS.md](./AGENTS.md)。
+
+## 路线图
+
+- [ ] 更多招聘平台适配
+- [ ] 更稳的匹配与分桶策略
+- [ ] 简历模板与导出体验
+- [ ] 轻量投递进度（仍非自动提交）
+- [ ] （商业，独立仓库）托管 API 与支付——**不在本开源范围**
+
+## 贡献
+
+欢迎 Issue / PR。提交前建议：
+
+```bash
+npm run typecheck && npm run test && npm run build
+```
+
+请勿在 PR 中提交 API Key、个人信息或真实投递数据。
+
+## 隐私
+
+- 职位与画像默认存本地
+- 仅在你主动触发分析/生成时，相关内容会发往你配置的 AI 服务
+- 本开源扩展不包含强制云账号或后台批量采集
+
+## License
+
+[MIT](./LICENSE) © 2026 Gobi cowboy
+
+---
+
+**仓库**：[github.com/GobiCowboy/job-assistant](https://github.com/GobiCowboy/job-assistant)
