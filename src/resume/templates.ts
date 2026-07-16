@@ -124,7 +124,38 @@ export function getResumeTemplateContentBudget(templateId: ResumeTemplateId): Re
   return getResumeTemplateContentGuide(templateId).contentBudget;
 }
 
-export function buildResumeHtmlDocumentFromSheet(sheetHtml: string, title: string): string {
+/** A4 @ 96dpi，工作台父级缩放用同一基准 */
+export const RESUME_A4_WIDTH_PX = 794;
+export const RESUME_A4_HEIGHT_PX = 1123;
+
+export interface ResumeHtmlDocumentOptions {
+  /**
+   * preview：无外边距，刚好 A4 尺寸，供工作台父级 transform 缩放。
+   * print（默认）：带边距阴影，导出/打印 1:1。
+   */
+  mode?: 'preview' | 'print';
+}
+
+export function buildResumeHtmlDocumentFromSheet(
+  sheetHtml: string,
+  title: string,
+  options: ResumeHtmlDocumentOptions = {}
+): string {
+  const isPreview = options.mode === 'preview';
+  const chromeStyles = isPreview
+    ? [
+        'html,body{margin:0;padding:0;background:#dfe3e8;}',
+        `body{width:${RESUME_A4_WIDTH_PX}px;min-height:${RESUME_A4_HEIGHT_PX}px;}`,
+        `@page{size:A4;margin:0;}`,
+        `.resume-print-page{margin:0;width:${RESUME_A4_WIDTH_PX}px;box-shadow:none;}`
+      ].join('')
+    : [
+        'body{margin:0;background:#f3f5f8;padding:24px;}',
+        '@page{size:A4;margin:0;}',
+        '@media print{body{background:#fff;padding:0;} .resume-print-page{box-shadow:none!important;margin:0!important;}}',
+        `.resume-print-page{margin:0 auto;box-shadow:0 18px 48px rgba(30,41,59,.14);width:${RESUME_A4_WIDTH_PX}px;}`
+      ].join('');
+
   return [
     '<!DOCTYPE html>',
     '<html lang="zh-CN">',
@@ -134,10 +165,7 @@ export function buildResumeHtmlDocumentFromSheet(sheetHtml: string, title: strin
     `<title>${escapeHtml(title)} - 简历</title>`,
     '<style>',
     resumeTemplateCss(),
-    'body{margin:0;background:#f3f5f8;padding:24px;}',
-    '@page{size:A4;margin:0;}',
-    '@media print{body{background:#fff;padding:0;} .resume-print-page{box-shadow:none!important;margin:0!important;}}',
-    '.resume-print-page{margin:0 auto;box-shadow:0 18px 48px rgba(30,41,59,.14);width:794px;}',
+    chromeStyles,
     '</style>',
     '</head>',
     '<body>',
@@ -414,24 +442,44 @@ function createThumbnail(config: TemplateConfig): string {
 function createOrbitGuide(templateName: string): ResumeTemplateContentGuide {
   return {
     templateName,
-    writingStyle: '左侧彩色栏承载基础信息与教育证书，主栏承载职业简介、核心经历、项目成果，技能区放在正文最下方。经历 item 的 subtitle 优先写时间；没有明确时间就留空，不要编造。',
+    writingStyle: '左侧彩色栏承载基础信息与教育证书，主栏承载职业简介、核心经历、项目成果，技能区放在正文最下方。经历 subtitle 写时间。文风要像正式求职简历，而不是技术笔记：先价值后细节，跨行业经历要做职能转译包装。',
     contentBudget: {
       sectionsMax: 5,
-      sectionTitleMaxChars: 12,
-      paragraphMaxChars: 110,
+      sectionTitleMaxChars: 14,
+      paragraphMaxChars: 140,
       listBulletsMax: 3,
-      experienceItemsMax: 2,
+      experienceItemsMax: 3,
       bulletsPerItemMax: 3,
-      bulletMaxChars: 48,
+      bulletMaxChars: 56,
       tagsMax: 10,
-      tagMaxChars: 18
+      tagMaxChars: 16
     },
     sectionPlan: [
-      { title: '职业简介', kind: 'paragraph', guidance: '80-120 字概括目标岗位匹配度、行业经验、关键工具和可交付能力。' },
-      { title: '核心经历', kind: 'experience', guidance: '2-3 段经历，每段写清场景、职责和可验证动作。subtitle 优先写时间，例如 2021-2024；没有明确时间就留空。' },
-      { title: '项目成果', kind: 'experience', guidance: '2-3 个项目或成果，每项 2-3 条 bullet。' },
-      { title: '技能栈', kind: 'tags', guidance: '8-10 个 ATS 关键词，放在正文最下方，尽量短。' },
-      { title: '教育证书', kind: 'list', guidance: '只写用户明确提供的学校、专业、学历或证书。没有明确事实则省略。' }
+      {
+        title: '职业简介',
+        kind: 'paragraph',
+        guidance: '100-140 字。写成投递主张：定位 + 转型/优势故事 + 2-3 个能力支柱 + 能交付什么。避免“具备…熟悉…”空话。'
+      },
+      {
+        title: '核心经历',
+        kind: 'experience',
+        guidance: '2-3 段。标题面向目标岗；bullet=动作+场景+方法+结果。旧行业经历要转译成可迁移能力，不要只写执行细节。'
+      },
+      {
+        title: '项目成果',
+        kind: 'experience',
+        guidance: '2-3 个项目。突出 0-1、上线/交付、用户/业务反馈、AI 能力落地；每项 2-3 条短 bullet。'
+      },
+      {
+        title: '技能栈',
+        kind: 'tags',
+        guidance: '8-10 个精选词，按目标岗相关性排序；删除堆砌且弱相关的技术词。'
+      },
+      {
+        title: '教育证书',
+        kind: 'list',
+        guidance: '只写用户明确提供的学校、专业、学历或证书。没有明确事实则省略。'
+      }
     ],
     exampleDraft: {
       title: '前端工程师',

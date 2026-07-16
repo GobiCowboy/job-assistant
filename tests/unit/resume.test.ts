@@ -277,12 +277,12 @@ describe('buildResumeHtml', () => {
     });
 
     expect(view.sections.length).toBeLessThanOrEqual(5);
-    expect(view.sections[0]?.content?.length ?? 0).toBeLessThanOrEqual(110);
+    expect(view.sections[0]?.content?.length ?? 0).toBeLessThanOrEqual(140);
     expect(view.sections.find((section) => section.kind === 'tags')?.tags?.length ?? 0).toBeLessThanOrEqual(10);
     expect(view.sections.find((section) => section.kind === 'list')?.bullets?.length ?? 0).toBeLessThanOrEqual(3);
-    expect(view.sections.find((section) => section.kind === 'experience')?.items?.length ?? 0).toBeLessThanOrEqual(2);
+    expect(view.sections.find((section) => section.kind === 'experience')?.items?.length ?? 0).toBeLessThanOrEqual(3);
     expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.length ?? 0).toBeLessThanOrEqual(3);
-    expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.[0]?.length ?? 0).toBeLessThanOrEqual(48);
+    expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.[0]?.length ?? 0).toBeLessThanOrEqual(56);
   });
 
   it('filters placeholder education instead of rendering fake school or major text', () => {

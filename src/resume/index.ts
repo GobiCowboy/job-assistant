@@ -27,7 +27,13 @@ import {
 export type ResumeStrategyKind = 'batch' | 'custom' | 'skip';
 export type ResumeImageFormat = 'png';
 export type { ResumeTemplateId, ResumeTemplate } from './templates';
-export { getDefaultResumeTemplateId, isResumeTemplateId, listResumeTemplates };
+export {
+  getDefaultResumeTemplateId,
+  isResumeTemplateId,
+  listResumeTemplates,
+  RESUME_A4_HEIGHT_PX,
+  RESUME_A4_WIDTH_PX
+} from './templates';
 
 export interface ResumeBucket {
   id: string;
@@ -72,7 +78,7 @@ interface BucketDraft {
   keywords: Map<string, number>;
 }
 
-export const RESUME_DRAFT_PROMPT_VERSION = 'v0.3.0-resume-draft-json-1';
+export const RESUME_DRAFT_PROMPT_VERSION = 'v0.3.1-resume-packaging-2';
 export const RESUME_ONE_PAGE_LIMITS = {
   summaryMaxChars: 150,
   sectionsMax: 6,
@@ -92,6 +98,8 @@ export const RESUME_ONE_PAGE_LIMITS = {
 
 export interface ResumeRenderOptions {
   templateId?: ResumeTemplateId;
+  /** preview：紧凑 A4 供工作台缩放；print：导出/打印 */
+  documentMode?: 'preview' | 'print';
 }
 
 export interface ResumeDraftGenerateOptions {
@@ -205,7 +213,8 @@ export async function generateResumeDraftWithProvider(
   const templateId = options.templateId ?? getDefaultResumeTemplateId();
   const contentGuide = getResumeTemplateContentGuide(templateId);
   const bucketJobs = jobs.filter((job) => bucket.jobIds.includes(job.id)).slice(0, 8);
-  const response = await fetch(`${settings.baseUrl}/chat/completions`, {
+  const endpoint = `${settings.baseUrl.replace(/\/$/, '')}/chat/completions`;
+  const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -213,7 +222,7 @@ export async function generateResumeDraftWithProvider(
     },
     body: JSON.stringify({
       model: settings.model,
-      temperature: 0.35,
+      temperature: 0.45,
       response_format: {
         type: 'json_object'
       },
@@ -293,7 +302,11 @@ export function buildResumeHtmlDocument(
   draft?: ResumeDraft,
   options: ResumeRenderOptions = {}
 ): string {
-  return buildResumeHtmlDocumentFromSheet(buildResumeHtml(bucket, jobs, profile, draft, options), bucket.name);
+  return buildResumeHtmlDocumentFromSheet(
+    buildResumeHtml(bucket, jobs, profile, draft, options),
+    bucket.name,
+    { mode: options.documentMode ?? 'print' }
+  );
 }
 
 export function createResumeFilename(bucket: ResumeBucket, format: ResumeImageFormat): string {
@@ -306,21 +319,32 @@ export function createResumeHtmlFilename(bucket: ResumeBucket): string {
 
 function buildResumeDraftSystemPrompt(): string {
   return [
-    '你是一个专业中文简历撰写顾问，熟悉 HR 初筛和 ATS 关键词匹配。',
-    '你的任务是根据用户选择的简历模板、用户画像、简历桶和目标职位，生成一份结构化简历草稿 JSON，除姓名、照片和基础联系方式外，简历正文内容全部由你输出。',
-    '可以基于用户已有经历做适当包装和语言美化，让表达更职业、更像正式简历。',
-    '禁止编造不存在的公司、学历、证书、项目、任职时间、量化结果或工作成果。',
-    '如果用户没有提供足够事实，使用保守措辞，例如“参与”“协助”“熟悉”，不要硬写“主导”“提升 30%”。',
-    '输出只允许是 JSON 对象，不要解释，不要 Markdown，不要代码块。',
-    '必须优先输出 sections。sections 的栏目标题、顺序和内容形态要根据模板说明生成，不要固定使用“个人摘要、工作经历、项目经历、技能关键词”。',
-    'sections[].kind 只能是 paragraph、list、experience、tags。paragraph 用 content；list 用 bullets；experience 用 items，每个 item 可包含 title、subtitle、text、bullets、tags；tags 用 tags。',
-    'title 是页眉职位标题，sections 是真正渲染到简历里的正文。',
-    '不要在简历正文里列出目标公司、目标岗位清单、求职城市或薪资期望；这些只作为你改写内容时的参考。',
-    '不要把经历标题反复写成“能力亮点”；标题要像“第三方检测行业项目协调经历”“AI 与 macOS 工具项目经历”。',
-    '内容不能太空：experience 类栏目每个 item 优先输出 2-3 条 bullet；list 类栏目输出 3-4 条 bullet；tags 类栏目输出 8-12 个关键词。',
-    '每个 bullet 尽量一句话，突出动作、场景、工具和可验证能力。',
-    '教育经历只能使用用户画像里明确提供的学校、学历、专业、证书。禁止输出“本科（相关专业）”“某某大学”“相关专业”“待补充”等占位内容；信息不足就返回空数组。',
-    `必须遵守单页中文简历长度。模板会额外给出精确预算；如果信息太多，你必须主动删减低优先级内容，不要侥幸输出超长 JSON。`
+    '你是资深中文简历策略顾问 + 包装写手，服务跳槽与跨行业转型候选人。',
+    '你写的不是流水账复述，而是：用目标岗位的语言，把用户真实经历“翻译”成 HR 6 秒能看懂、愿意往下看的一页简历。',
+    '输入包括：简历模板栏目规划、用户画像事实、简历桶策略、目标职位 JD。',
+    '除姓名、照片、电话、邮箱、城市等基础信息由系统直接渲染外，title 与 sections 正文全部由你输出。',
+    '',
+    '【包装原则——必须做到】',
+    '1. 以目标岗位为中心重排叙事：先写对目标最有说服力的经历/项目，检测、实验室等背景要翻译成可迁移能力（如流程、质量、跨部门协作、数据记录、交付闭环），不要只剩“做测试”。',
+    '2. 职业简介要像“投递主张”：身份定位 + 转型/优势故事 + 3 个能力支柱 + 能交付什么；避免“具备…背景，熟悉…工具”的空泛套话。',
+    '3. 每条 bullet 用强动词开头，结构尽量是：动作 + 场景/对象 + 方法/工具 + 结果/价值；没有精确数字时，可用“保障按期交付”“支撑版本上线”“提升协作效率”等不造假的结果表述，禁止编造百分比、营收、用户量。',
+    '4. 经历标题要具体且面向目标岗，例如「AI 应用产品从 0 到 1 全流程交付」「第三方检测场景下的多方协同与交付管理」，禁止「能力亮点」「工作内容」。',
+    '5. 技能区必须精选：只保留与目标岗位高度相关、且用户画像能支撑的 8-12 个词；砍掉堆砌感强、与目标岗弱相关的技术名词（除非目标岗明确需要开发深度）。',
+    '6. 允许“职能转译包装”：把开发/检测事实写成产品、需求、交付、用户、协作语言，但底层事实必须来自画像。',
+    '',
+    '【事实红线——绝对禁止】',
+    '禁止编造公司、学校、学历、证书、项目名称、任职时间、团队规模、量化业绩、未做过的职责。',
+    '画像没写清的，用“参与/协助/负责其中一环/独立完成某模块”等诚实措辞，不要升级成“主导公司战略/带团队 N 人”。',
+    '',
+    '【结构与输出】',
+    '只输出 JSON，不要 Markdown、不要解释。',
+    '优先输出 sections；栏目标题、顺序、kind 必须遵循模板 sectionPlan。',
+    'sections[].kind 只能是 paragraph | list | experience | tags。',
+    'paragraph 用 content；list 用 bullets；experience 用 items（title/subtitle/text/bullets/tags）；tags 用 tags。',
+    'title 是页眉求职意向/岗位定位，要贴合目标岗簇，例如「AI 产品经理」「AI 应用产品经理」。',
+    '不要在正文列出目标公司名单、薪资期望、求职城市列表。',
+    'experience 每项 2-3 条 bullet；tags 8-12 个且短；教育只写画像明确事实，没有就省略或空数组。',
+    '必须遵守模板 contentBudget 单页预算，信息过多时删弱相关内容，而不是平均稀释。'
   ].join('\n');
 }
 
@@ -367,14 +391,25 @@ function buildResumeDraftUserPrompt(
     description: job.description.slice(0, 1600),
     url: job.url
   }));
+  const targetKeywordPool = collectTargetKeywordPool(bucketJobs, bucket);
+  const packagingBrief = buildPackagingBrief(profile, bucket, bucketJobs);
 
   return [
-    '请为这个简历桶生成一份可直接渲染为中文简历的结构化草稿。',
-    '重点：这不是营销文案，是给 HR 初筛看的简历内容。',
-    '允许适当包装语美化，但只能改写和强化用户已经提供的事实，不能新增事实。',
-    '如果目标职位关键词和用户经历有关联，请把关键词自然放进 sections 的正文、bullet 或 tags。',
-    '不要输出目标职位列表，不要把公司名称和薪资列表写进简历正文。',
-    '请严格参考“模板内容规划”和“示例 JSON”的栏目结构，但内容必须根据当前用户和职位重写，不要照抄示例。',
+    '请为当前目标岗位簇生成一份“包装到位、但事实诚实”的中文一页简历草稿。',
+    'HR 只会快速扫：标题是否对口、简介是否有故事、经历是否像目标岗、技能是否干净。',
+    '',
+    '【本次包装任务】',
+    packagingBrief,
+    '',
+    '【目标关键词池】（优先自然融入简介/经历/技能；不要整表粘贴；技能区只保留最相关的 8-12 个）',
+    targetKeywordPool.join('、') || '（从目标 JD 中自行提炼）',
+    '',
+    '【写作要求补充】',
+    '- 技能区：做减法。用户技能很多时，按目标岗相关性排序并删弱项；可把开发栈收敛为 3-5 个代表性技术 + 产品/AI 方法词。',
+    '- 经历区：检测背景不要删，但要“转译”为质量意识、标准流程、多方协同、按时交付等可迁移能力，并服务转型叙事。',
+    '- 项目区：突出 0-1、上架/交付、用户反馈迭代、大模型能力落地，语言尽量贴近产品经理/AI 应用岗位。',
+    '- 简介：禁止空泛形容词堆砌；要让人一眼看出“从哪来、到哪去、凭什么能胜任”。',
+    '- 严格按模板栏目结构输出，内容必须重写，禁止照抄示例 JSON 的前端/通用句子。',
     '',
     `模板内容规划: ${JSON.stringify(
       {
@@ -387,45 +422,98 @@ function buildResumeDraftUserPrompt(
       2
     )}`,
     '',
-    `示例 JSON: ${JSON.stringify(contentGuide.exampleDraft, null, 2)}`,
+    `示例 JSON（仅学结构）: ${JSON.stringify(contentGuide.exampleDraft, null, 2)}`,
     '',
-    `用户画像: ${JSON.stringify(safeProfile, null, 2)}`,
+    `用户画像（事实源，不可编造）: ${JSON.stringify(safeProfile, null, 2)}`,
     '',
-    `简历桶: ${JSON.stringify(safeBucket, null, 2)}`,
+    `简历桶策略: ${JSON.stringify(safeBucket, null, 2)}`,
     '',
-    `目标职位: ${JSON.stringify(safeJobs, null, 2)}`,
+    `目标职位样本: ${JSON.stringify(safeJobs, null, 2)}`,
     '',
     'JSON 字段必须严格包含：',
     JSON.stringify(
       {
-        title: '面向目标岗位的简历标题',
+        title: '面向目标岗位的定位标题，如 AI 产品经理',
         sections: [
           {
-            title: '根据模板规划生成，不要固定叫个人摘要',
+            title: '职业简介',
             kind: 'paragraph',
-            content: '一段正文'
+            content: '有主张、有转型逻辑、有能力支柱的简介'
           },
           {
-            title: '根据模板规划生成',
+            title: '核心经历',
             kind: 'experience',
-            items: [{ title: '经历或项目标题', subtitle: '可为空', bullets: ['每条最多 70 字'] }]
+            items: [
+              {
+                title: '面向目标岗命名的经历标题',
+                subtitle: '2024-至今',
+                bullets: ['动作+场景+方法+结果（不编造数字）']
+              }
+            ]
           },
           {
-            title: '根据模板规划生成',
+            title: '项目成果',
+            kind: 'experience',
+            items: [{ title: '项目名', bullets: ['可验证贡献'] }]
+          },
+          {
+            title: '技能栈',
             kind: 'tags',
-            tags: ['关键词']
+            tags: ['精选关键词，不要堆砌']
           }
         ],
-        summary: '可与第一个 paragraph 栏目一致，用于兼容旧版本',
+        summary: '可与职业简介一致，兼容旧版本',
         skillGroups: [],
         workExperiences: [],
         projectExperiences: [],
-        educationExperiences: ['只写明确学校/学历/专业/证书，不确定则为空数组'],
-        keywords: ['ATS 关键词，最多 12 个']
+        educationExperiences: ['只写明确学校/学历/专业/证书'],
+        keywords: ['ATS 关键词，最多 12 个，已筛选']
       },
       null,
       2
     )
+  ].join('\n');
+}
+
+function collectTargetKeywordPool(jobs: Job[], bucket: ResumeBucket): string[] {
+  const counter = new Map<string, number>();
+  const bump = (raw: string) => {
+    const key = raw.trim();
+    if (!key || key.length > 24) return;
+    counter.set(key, (counter.get(key) ?? 0) + 1);
+  };
+
+  for (const keyword of bucket.sharedKeywords) bump(keyword);
+  for (const job of jobs) {
+    for (const skill of job.skills) bump(skill);
+    for (const token of extractLooseKeywords(`${job.title} ${job.description.slice(0, 800)}`)) {
+      bump(token);
+    }
+  }
+
+  return [...counter.entries()]
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'zh-CN'))
+    .slice(0, 24)
+    .map(([keyword]) => keyword);
+}
+
+function extractLooseKeywords(text: string): string[] {
+  const seeds = [
+    '产品经理', 'AI', '大模型', 'Prompt', 'Agent', 'RAG', '需求分析', '原型', 'PRD',
+    '用户研究', '数据分析', '跨部门', '项目管理', '0-1', 'B端', 'C端', '上架', '迭代'
+  ];
+  return seeds.filter((seed) => text.includes(seed));
+}
+
+function buildPackagingBrief(profile: CandidateProfile, bucket: ResumeBucket, jobs: Job[]): string {
+  const roleHint = profile.targetRoles[0] || bucket.roleFamily || jobs[0]?.title || '目标岗位';
+  const topJobTitles = [...new Set(jobs.map((job) => job.title))].slice(0, 5).join('、');
+  return [
+    `- 目标定位优先：${roleHint}（桶：${bucket.name} / ${bucket.resumeAngle || '无角度说明'}）`,
+    `- 代表性目标岗：${topJobTitles || '未提供'}`,
+    '- 叙事主线建议：用“原行业可迁移能力 + AI/产品化实践 + 可交付结果”组织简介与经历顺序。',
+    '- 对用户技能清单做筛选：只保留服务目标定位的词；开发细节让位于产品/AI 应用表达，除非目标岗明显偏工程。',
+    '- 输出要明显强于“流水账翻译”，但必须让知情者认得出这是同一个人的真实经历。'
   ].join('\n');
 }
 

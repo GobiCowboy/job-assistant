@@ -53,6 +53,61 @@ export function touchResumeDocument(
   };
 }
 
+/**
+ * 所见即所得导出：直接使用编辑器 HTML，样式对齐工作台纸张，
+ * 不再走另一套模板渲染链路。
+ */
+export function buildWysiwygResumeHtmlDocument(title: string, editorHtml: string): string {
+  const safeTitle = escapeHtml(title || '简历');
+  return [
+    '<!DOCTYPE html>',
+    '<html lang="zh-CN">',
+    '<head>',
+    '<meta charset="UTF-8">',
+    '<meta name="viewport" content="width=device-width, initial-scale=1.0">',
+    `<title>${safeTitle}</title>`,
+    '<style>',
+    wysiwygResumeCss(),
+    '</style>',
+    '</head>',
+    '<body>',
+    '<div class="resume-print-page">',
+    `<div class="resume-editor-content">${editorHtml}</div>`,
+    '</div>',
+    '</body>',
+    '</html>'
+  ].join('');
+}
+
+function wysiwygResumeCss(): string {
+  return [
+    '*{box-sizing:border-box;}',
+    'html,body{margin:0;padding:0;background:#e8eaee;}',
+    'body{padding:24px;}',
+    '@page{size:A4;margin:12mm;}',
+    '@media print{body{background:#fff;padding:0;} .resume-print-page{box-shadow:none!important;margin:0 auto;}}',
+    '.resume-print-page{width:min(760px,100%);min-height:1075px;margin:0 auto;background:#fff;box-shadow:0 10px 30px rgba(32,33,36,.12);}',
+    '.resume-editor-content{min-height:1075px;padding:50px 58px;color:#232323;font-family:"Songti SC","Noto Serif CJK SC","Songti TC",serif;font-size:14px;line-height:1.65;}',
+    '.resume-editor-content h1,.resume-editor-content h2,.resume-editor-content h3{font-family:Manrope,"PingFang SC","Microsoft YaHei",sans-serif;color:#171717;}',
+    '.resume-editor-content h1{margin:0 0 12px;font-size:22px;line-height:1.3;}',
+    '.resume-editor-content h2{margin:24px 0 9px;padding-bottom:5px;border-bottom:1px solid #d9d9d9;font-size:17px;}',
+    '.resume-editor-content h2:first-child{margin-top:0;}',
+    '.resume-editor-content h3{margin:16px 0 7px;font-size:14px;}',
+    '.resume-editor-content p{margin:7px 0;}',
+    '.resume-editor-content ul,.resume-editor-content ol{margin:7px 0;padding-left:22px;}',
+    '.resume-editor-content li{margin:3px 0;}',
+    '.resume-editor-content strong{font-weight:700;}'
+  ].join('');
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
 function sectionToNodes(section: ResumeDraftSection): RichTextNode[] {
   const nodes: RichTextNode[] = [headingNode(section.title, 2)];
 
