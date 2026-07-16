@@ -51,7 +51,7 @@ export const uiState: PopupUiState = {
   profilePhotoTouched: false,
   resumePlanGenerated: false,
   resumeDrafts: {},
-  selectedResumeTemplateId: 'orbit-color-4',
+  selectedResumeTemplateId: 'local-guojin-hongfeng',
   generatingResumeBucketId: '',
   expandedResumeBucketIds: [],
   expandedResumeJobsBucketIds: []

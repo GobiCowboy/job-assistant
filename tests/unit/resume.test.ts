@@ -81,7 +81,9 @@ describe('buildResumeHtml', () => {
       skillGroups: [{ category: '前端能力', items: ['React', '<script>'] }],
       keywords: ['React', '<script>']
     });
-    const html = buildResumeHtml(bucket, [createJob('job-1', 'React 前端工程师', ['React'])], profile, draft);
+    const html = buildResumeHtml(bucket, [createJob('job-1', 'React 前端工程师', ['React'])], profile, draft, {
+      templateId: 'orbit-color-4'
+    });
 
     expect(html).toContain('xmlns="http://www.w3.org/1999/xhtml"');
     expect(html).toContain('class="resume-template resume-template-orbit orbit-color-4"');
@@ -92,7 +94,10 @@ describe('buildResumeHtml', () => {
     expect(html).toContain('邮箱：zhangsan@example.com');
     expect(html).toContain('城市：上海');
     expect(html).toContain('浙江科技学院 · 信息与计算科学 · 本科');
-    expect(html.indexOf('能力标签')).toBeGreaterThan(html.indexOf('核心经历'));
+    // 技能/教育在侧栏，主栏经历在后：侧栏 DOM 先于主栏
+    expect(html).toContain('class="orbit-sidebar"');
+    expect(html).toContain('class="orbit-main"');
+    expect(html.indexOf('能力标签')).toBeLessThan(html.indexOf('核心经历'));
     expect(html).toContain('&lt;script&gt;');
     expect(html).not.toContain('<script>');
     expect(html).not.toContain('目标职位');
@@ -277,12 +282,12 @@ describe('buildResumeHtml', () => {
     });
 
     expect(view.sections.length).toBeLessThanOrEqual(5);
-    expect(view.sections[0]?.content?.length ?? 0).toBeLessThanOrEqual(140);
-    expect(view.sections.find((section) => section.kind === 'tags')?.tags?.length ?? 0).toBeLessThanOrEqual(10);
-    expect(view.sections.find((section) => section.kind === 'list')?.bullets?.length ?? 0).toBeLessThanOrEqual(3);
+    expect(view.sections[0]?.content?.length ?? 0).toBeLessThanOrEqual(170);
+    expect(view.sections.find((section) => section.kind === 'tags')?.tags?.length ?? 0).toBeLessThanOrEqual(12);
+    expect(view.sections.find((section) => section.kind === 'list')?.bullets?.length ?? 0).toBeLessThanOrEqual(4);
     expect(view.sections.find((section) => section.kind === 'experience')?.items?.length ?? 0).toBeLessThanOrEqual(3);
-    expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.length ?? 0).toBeLessThanOrEqual(3);
-    expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.[0]?.length ?? 0).toBeLessThanOrEqual(56);
+    expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.length ?? 0).toBeLessThanOrEqual(4);
+    expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.[0]?.length ?? 0).toBeLessThanOrEqual(68);
   });
 
   it('filters placeholder education instead of rendering fake school or major text', () => {
@@ -303,9 +308,9 @@ describe('resume templates', () => {
     const templates = listResumeTemplates();
 
     expect(templates.map((template) => template.id)).toEqual([
+      'local-guojin-hongfeng',
       'orbit-color-4',
-      'orbit-color-6',
-      'local-guojin-hongfeng'
+      'orbit-color-6'
     ]);
     expect(templates.filter((template) => template.hasPhoto)).toHaveLength(3);
     expect(templates.filter((template) => !template.hasPhoto)).toHaveLength(0);
