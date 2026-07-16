@@ -6,6 +6,7 @@ import {
   DownloadSimple,
   MagicWand,
   Minus,
+  PaperPlaneTilt,
   Plus,
   WarningCircle
 } from '@phosphor-icons/react';
@@ -27,6 +28,7 @@ import {
   type ResumeTemplateId
 } from '../../resume';
 import { PageLayout } from '../components/PageLayout';
+import type { Notify } from '../components/Toast';
 import { runMessage, saveDocument, saveDrafts } from '../services/runtime';
 import type { WorkbenchData } from '../types';
 import { analysisScoreToPercent } from '../utils/score';
@@ -34,6 +36,7 @@ import { analysisScoreToPercent } from '../utils/score';
 interface Props {
   data: WorkbenchData;
   onUpdate: (patch: Partial<WorkbenchData>) => void;
+  onNotify?: Notify;
 }
 
 interface TargetJob {
@@ -56,7 +59,7 @@ interface ResumeTube {
   items: TargetJob[];
 }
 
-export function ResumePage({ data, onUpdate }: Props) {
+export function ResumePage({ data, onUpdate, onNotify }: Props) {
   const plan = useMemo(
     () => buildResumePlan(data.jobs, data.analyses, data.profile),
     [data.jobs, data.analyses, data.profile]
@@ -67,19 +70,29 @@ export function ResumePage({ data, onUpdate }: Props) {
     return <EmptyResume hasJobs={data.jobs.length > 0} hasAnalyses={Object.keys(data.analyses).length > 0} />;
   }
 
-  return <ResumeWorkspace data={data} plan={plan} targets={targets} onUpdate={onUpdate} />;
+  return (
+    <ResumeWorkspace
+      data={data}
+      plan={plan}
+      targets={targets}
+      onUpdate={onUpdate}
+      onNotify={onNotify}
+    />
+  );
 }
 
 function ResumeWorkspace({
   data,
   plan,
   targets,
-  onUpdate
+  onUpdate,
+  onNotify
 }: {
   data: WorkbenchData;
   plan: ResumePlan;
   targets: TargetJob[];
   onUpdate: (patch: Partial<WorkbenchData>) => void;
+  onNotify?: Notify;
 }) {
   const templates = useMemo(() => listResumeTemplates(), []);
   const tubes = useMemo(() => buildResumeTubes(plan, targets), [plan, targets]);
@@ -212,6 +225,37 @@ function ResumeWorkspace({
     setCollapsed((current) => ({ ...current, [tubeId]: !current[tubeId] }));
   };
 
+  /** 打开本筒已选岗位 URL（多标签）；无链接仅提示 */
+  const sendTubeJobs = async (tube: ResumeTube) => {
+    const picked = tube.items.filter((item) => selectedIds.has(item.job.id));
+    if (!picked.length) {
+      onNotify?.('请先勾选本筒要打开的岗位', 'warning');
+      return;
+    }
+
+    const withUrl = picked.filter((item) => isOpenableJobUrl(item.job.url));
+    const missing = picked.filter((item) => !isOpenableJobUrl(item.job.url));
+
+    if (!withUrl.length) {
+      onNotify?.(
+        `本筒已选 ${picked.length} 岗均无有效链接，无法打开`,
+        'warning'
+      );
+      return;
+    }
+
+    await openJobUrls(withUrl.map((item) => item.job.url));
+
+    if (missing.length) {
+      onNotify?.(
+        `已打开 ${withUrl.length} 个岗位；${missing.length} 个无链接已跳过`,
+        'warning'
+      );
+    } else {
+      onNotify?.(`已打开 ${withUrl.length} 个岗位页面`, 'success');
+    }
+  };
+
   const generateOne = async (tube: ResumeTube, jobIds: string[]) => {
     let nextDraft: ResumeDraft;
     try {
@@ -334,6 +378,7 @@ function ResumeWorkspace({
           onToggleCollapse={toggleCollapsed}
           onSelectAll={selectAllInTube}
           onToggleJob={toggleJob}
+          onSendTube={(tube) => void sendTubeJobs(tube)}
           onFocusJob={(jobId, tubeId) => {
             setFocusJobId(jobId);
             setActiveTubeId(tubeId);
@@ -605,6 +650,7 @@ function BucketPanel({
   onToggleCollapse,
   onSelectAll,
   onToggleJob,
+  onSendTube,
   onFocusJob,
   onFocusTube
 }: {
@@ -617,6 +663,7 @@ function BucketPanel({
   onToggleCollapse: (tubeId: string) => void;
   onSelectAll: (tube: ResumeTube, checked: boolean) => void;
   onToggleJob: (jobId: string) => void;
+  onSendTube: (tube: ResumeTube) => void;
   onFocusJob: (jobId: string, tubeId: string) => void;
   onFocusTube: (tubeId: string) => void;
 }) {
@@ -655,14 +702,30 @@ function BucketPanel({
                     {hasDraft ? ' · 已生成' : ''}
                   </small>
                 </button>
-                <label className="resume-tube-all" title="全选本筒">
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    onChange={(event) => onSelectAll(tube, event.target.checked)}
-                  />
-                  <span>全选</span>
-                </label>
+                <div className="resume-tube-actions">
+                  <button
+                    type="button"
+                    className="resume-tube-send"
+                    disabled={selectedInTube === 0}
+                    onClick={() => onSendTube(tube)}
+                    title={
+                      selectedInTube > 0
+                        ? `打开本筒已选 ${selectedInTube} 个岗位`
+                        : '请先勾选本筒岗位'
+                    }
+                    aria-label={`发送简历：打开本筒已选 ${selectedInTube} 个岗位`}
+                  >
+                    <PaperPlaneTilt size={14} weight="fill" />
+                  </button>
+                  <label className="resume-tube-all" title="全选本筒">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={(event) => onSelectAll(tube, event.target.checked)}
+                    />
+                    <span>全选</span>
+                  </label>
+                </div>
               </div>
               {!collapsedNow && (
                 <div className="resume-tube-jobs">
@@ -810,6 +873,63 @@ function StrategyPill({
   if (recommendation === 'apply') return <span className="status-pill status-apply">建议投</span>;
   if (recommendation === 'consider') return <span className="status-pill status-consider">可考虑</span>;
   return <span className="status-pill status-muted">待策略</span>;
+}
+
+function isOpenableJobUrl(url?: string): boolean {
+  if (!url || url === '#') return false;
+  return /^https?:\/\//i.test(url.trim());
+}
+
+async function openJobUrls(urls: string[]) {
+  const unique = [...new Set(urls.map((url) => url.trim()).filter(Boolean))];
+  if (!unique.length) return;
+
+  const tabsApi = typeof chrome !== 'undefined' ? chrome.tabs : undefined;
+  const windowsApi = typeof chrome !== 'undefined' ? chrome.windows : undefined;
+
+  // 工作台是 popup 窗：岗位要开到 normal 浏览器窗，并 focus 到前台
+  if (tabsApi?.create && windowsApi?.getAll && windowsApi?.update) {
+    const normalWindows = await windowsApi.getAll({ windowTypes: ['normal'] });
+    let targetWindowId = normalWindows.find((item) => item.id !== undefined)?.id;
+
+    if (targetWindowId === undefined && windowsApi.create) {
+      const created = await windowsApi.create({
+        url: unique[0],
+        type: 'normal',
+        focused: true
+      });
+      targetWindowId = created.id;
+      for (let index = 1; index < unique.length; index += 1) {
+        await tabsApi.create({
+          url: unique[index],
+          windowId: targetWindowId,
+          active: false
+        });
+      }
+    } else if (targetWindowId !== undefined) {
+      for (let index = 0; index < unique.length; index += 1) {
+        await tabsApi.create({
+          url: unique[index],
+          windowId: targetWindowId,
+          active: index === 0
+        });
+      }
+    }
+
+    if (targetWindowId !== undefined) {
+      const target = await windowsApi.get(targetWindowId);
+      const patch: chrome.windows.UpdateInfo = { focused: true, drawAttention: true };
+      if (target.state === 'minimized') {
+        patch.state = 'normal';
+      }
+      await windowsApi.update(targetWindowId, patch);
+    }
+    return;
+  }
+
+  for (const url of unique) {
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
 }
 
 function EmptyResume({ hasJobs, hasAnalyses }: { hasJobs: boolean; hasAnalyses: boolean }) {

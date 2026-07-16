@@ -33,7 +33,7 @@
 |------|------|------|------|----------|------|
 | 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化；五页共用 `PageLayout`；采集 Switch；全局 Toast |
 | 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块自动状态；左右可编辑；右侧润色确认后替换；保留空格与换行 |
-| 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | 左目标岗 / 中终稿纸 / 右 JD 对照；A4 所见即所得、自动保存与 HTML 导出 |
+| 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | 简历筒 + 门面/JD + A4 预览；筒标题纸飞机打开已选岗位 URL |
 
 ## v0.1 非功能要求
 

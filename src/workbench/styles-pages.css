@@ -301,6 +301,32 @@ td.checkbox-cell {
   padding: 6px 6px 6px 4px;
   background: var(--surface-subtle);
 }
+.resume-tube-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.resume-tube-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--primary);
+  background: transparent;
+  cursor: pointer;
+}
+.resume-tube-send:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+.resume-tube-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .resume-tube-toggle {
   display: grid;
   place-items: center;
