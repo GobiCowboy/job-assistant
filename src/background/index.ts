@@ -812,6 +812,34 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
   return true;
 });
 
+/** 购买页（本地域名）回填官方额度 Key */
+chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
+  void (async () => {
+    try {
+      if (!message || message.type !== 'JOB_ASSISTANT_APPLY_OFFICIAL_KEY') {
+        sendResponse({ ok: false, error: 'UNKNOWN_MESSAGE' });
+        return;
+      }
+      const settings = {
+        providerId: String(message.providerId || 'official'),
+        providerLabel: String(message.providerLabel || '官方额度'),
+        baseUrl: String(message.baseUrl || '').trim(),
+        apiKey: String(message.apiKey || '').trim(),
+        model: String(message.model || '').trim()
+      };
+      if (!settings.baseUrl || !settings.apiKey || !settings.model) {
+        sendResponse({ ok: false, error: 'INVALID_SETTINGS' });
+        return;
+      }
+      await saveAiSettingsState(settings);
+      sendResponse({ ok: true });
+    } catch (error) {
+      sendResponse({ ok: false, error: getSafeErrorMessage(error) });
+    }
+  })();
+  return true;
+});
+
 void storage.initialize().catch((error) => {
   logger.error({
     module: 'storage',
