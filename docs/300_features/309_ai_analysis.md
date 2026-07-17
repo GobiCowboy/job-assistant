@@ -49,9 +49,8 @@
 
 职责：
 
-- 从 `Job` 和 `CandidateProfile` 生成分析输入。
-- 控制 Prompt 版本。
-- 要求模型输出可解析 JSON。
+- 官方服务只从 `Job` 和 `CandidateProfile` 生成结构化业务请求，不发送模型名或 Prompt。
+- 自带 Provider 模式继续在本地构造 Prompt，并要求模型输出可解析 JSON。
 
 不负责：
 
@@ -65,6 +64,7 @@
 - 封装本地或云端 AI Provider。
 - 返回统一结构。
 - 处理 Provider 错误。
+- 官方模式调用 `POST /v1/job-analysis`，一个职位成功分析扣 1 个求职助手额度。
 
 不负责：
 

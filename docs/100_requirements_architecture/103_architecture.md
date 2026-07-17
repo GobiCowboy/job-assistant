@@ -172,7 +172,7 @@ JSON / CSV
 职责：
 
 - 读取本地 `Job` 和 `CandidateProfile`。
-- 构造 AI 分析 Prompt。
+- 官方模式构造结构化业务请求；自带 Provider 模式构造 AI Prompt。
 - 调用可替换的 AI Provider。
 - 保存 `JobAnalysis`。
 - 汇总生成 `SkillInsight`。
@@ -211,9 +211,9 @@ Popup 触发分析
 ↓
 读取 Job + CandidateProfile
 ↓
-Prompt Builder
+Business Capability Adapter / Prompt Builder
 ↓
-AI Provider Adapter
+官方 Model API / 自带 AI Provider
 ↓
 结构化 JSON
 ↓

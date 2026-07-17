@@ -822,12 +822,12 @@ chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) =>
       }
       const settings = {
         providerId: String(message.providerId || 'official'),
-        providerLabel: String(message.providerLabel || '官方额度'),
+        providerLabel: String(message.providerLabel || '求职助手次数'),
         baseUrl: String(message.baseUrl || '').trim(),
         apiKey: String(message.apiKey || '').trim(),
-        model: String(message.model || '').trim()
+        model: ''
       };
-      if (!settings.baseUrl || !settings.apiKey || !settings.model) {
+      if (!settings.baseUrl || !settings.apiKey) {
         sendResponse({ ok: false, error: 'INVALID_SETTINGS' });
         return;
       }

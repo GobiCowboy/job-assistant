@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  analyzeJobWithProvider,
   buildSkillInsight,
   createDefaultCandidateProfile,
   createJobAnalysisId,
@@ -27,6 +28,54 @@ describe('testAiProviderConnection', () => {
   it('reports a provider error without accepting the configuration', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('invalid key', { status: 401 })));
     await expect(testAiProviderConnection(createSettings())).rejects.toThrow('连接失败（401）');
+  });
+
+  it('checks the managed wallet without sending a model', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ balances: [] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(testAiProviderConnection(createOfficialSettings())).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://model-api.gobicowboy.cn/v1/wallet',
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer official-key' }) })
+    );
+  });
+});
+
+describe('analyzeJobWithProvider', () => {
+  it('uses the managed business endpoint without sending model or prompt fields', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      result: {
+        scoreOverall: 4.2,
+        recommendation: 'apply',
+        roleType: 'AI 产品经理',
+        matchedSkills: [],
+        missingSkills: [],
+        hardStops: [],
+        softGaps: [],
+        strengths: [],
+        risks: [],
+        salaryFit: 'ok',
+        locationFit: 'match',
+        summary: '适合投递',
+        nextAction: '准备简历',
+        confidence: 'high'
+      }
+    }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const analysis = await analyzeJobWithProvider(createJob('job-1', []), createDefaultCandidateProfile(), createOfficialSettings());
+    expect(analysis.model).toBe('managed');
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://model-api.gobicowboy.cn/v1/job-analysis',
+      expect.objectContaining({ method: 'POST' })
+    );
+    const request = fetchMock.mock.calls[0][1] as RequestInit;
+    const body = JSON.parse(String(request.body)) as Record<string, unknown>;
+    expect(body).toHaveProperty('job');
+    expect(body).toHaveProperty('profile');
+    expect(body).not.toHaveProperty('model');
+    expect(body).not.toHaveProperty('messages');
   });
 });
 
@@ -149,5 +198,15 @@ function createSettings(): AiSettings {
     baseUrl: 'https://api.example.com/v1/',
     apiKey: 'test-key',
     model: 'test-model'
+  };
+}
+
+function createOfficialSettings(): AiSettings {
+  return {
+    providerId: 'official',
+    providerLabel: '求职助手次数',
+    baseUrl: 'https://model-api.gobicowboy.cn/v1',
+    apiKey: 'official-key',
+    model: ''
   };
 }

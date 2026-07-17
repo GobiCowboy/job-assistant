@@ -12,6 +12,7 @@ import { MESSAGE_TYPE, type RuntimeRequest, type RuntimeResponse } from '../../s
 import { createDefaultCandidateProfile } from '../../analysis';
 import type { WorkbenchData, WorkbenchRuntimeState } from '../types';
 import type { ProfileModuleId } from '../../shared/models/job';
+import { hasAiProviderConfig } from '../../shared/config/ai';
 import { createMockWorkbenchData } from './mock';
 
 const hasChromeRuntime = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.sendMessage);
@@ -65,7 +66,7 @@ export async function saveAiSettings(settings: AiSettings): Promise<AiSettings> 
 }
 
 export async function testAiConnection(settings: AiSettings): Promise<void> {
-  if (!settings.providerId.trim() || !settings.baseUrl.trim() || !settings.model.trim() || !settings.apiKey.trim()) {
+  if (!hasAiProviderConfig(settings)) {
     throw new Error('请先补全供应商、Base URL、模型名称和 API Key。');
   }
   if (!hasChromeRuntime) {

@@ -1,6 +1,6 @@
 # 901 功能索引
 
-最后更新：2026-07-14
+最后更新：2026-07-17
 
 ## v0.1 P0 功能
 
@@ -19,13 +19,13 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 309 | AI Analysis | 已验收 | [309_ai_analysis.md](../300_features/309_ai_analysis.md) | `src/analysis/`, `src/background/`, `src/storage/`, `src/popup/`, `src/workbench/`, `src/export/` | 已支持列表选择、单条 / 批量分析、右侧详情检查器和 Provider 真实连接测试 |
+| 309 | AI Analysis | 已验收 | [309_ai_analysis.md](../300_features/309_ai_analysis.md) | `src/analysis/`, `src/background/`, `src/storage/`, `src/popup/`, `src/workbench/`, `src/export/` | 官方服务调用 `job-analysis`，每个职位扣 1 次；模型和 Prompt 由服务端管理 |
 
 ## v0.3 P0 功能
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 310 | Resume Strategy | 已验收 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | `src/resume/`, `src/popup/` | 基于已分析职位生成简历桶、AI 简历草稿、重点定制建议；模板层已独立，支持中文单页 HTML 和浏览器保存 PDF |
+| 310 | Resume Strategy | 已验收 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | `src/resume/`, `src/popup/` | 官方服务调用 `resume-generation`，每份简历扣 1 次；模板层独立并支持中文单页 HTML/PDF |
 
 ## v0.4 P0 功能
 

@@ -1,5 +1,5 @@
 import { createLogger } from '../logging';
-import { hasAiProviderConfig } from '../shared/config/ai';
+import { hasAiProviderConfig, isOfficialProvider } from '../shared/config/ai';
 import type {
   AnalysisConfidence,
   AnalysisRecommendation,
@@ -31,6 +31,44 @@ interface DeepSeekChatResponse {
       content?: string;
     };
   }>;
+}
+
+interface OfficialCapabilityResponse {
+  result?: unknown;
+  error?: string;
+}
+
+async function fetchOfficialCapability(
+  settings: AiSettings,
+  capability: string,
+  body: Record<string, unknown>,
+  timeoutMs: number
+): Promise<OfficialCapabilityResponse> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/${capability}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${settings.apiKey}`,
+        'X-Request-Id': crypto.randomUUID()
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal
+    });
+    const payload = await response.json().catch(() => ({})) as OfficialCapabilityResponse;
+    if (!response.ok) throw new Error(payload.error || `官方服务请求失败（${response.status}）`);
+    if (!payload.result) throw new Error('官方服务没有返回业务结果。');
+    return payload;
+  } catch (cause) {
+    if (cause instanceof Error && (cause.name === 'AbortError' || /aborted/i.test(cause.message))) {
+      throw new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒）。请稍后重试。`);
+    }
+    throw cause;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchChatCompletions(
@@ -80,6 +118,20 @@ async function fetchChatCompletions(
 export async function testAiProviderConnection(settings: AiSettings): Promise<void> {
   if (!hasAiProviderConfig(settings)) {
     throw new Error('请先填写供应商、Base URL、模型名称和 API Key。');
+  }
+
+  if (isOfficialProvider(settings)) {
+    const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/wallet`, {
+      headers: { Authorization: `Bearer ${settings.apiKey}` }
+    });
+    if (!response.ok) throw new Error(`连接失败（${response.status}）`);
+    logger.info({
+      module: 'analysis',
+      action: 'ai_connection_tested',
+      message: 'Tested managed AI service connection.',
+      meta: { provider: 'official', model: 'managed' }
+    });
+    return;
   }
 
   const response = await fetchChatCompletions(
@@ -137,41 +189,34 @@ export async function analyzeJobWithProvider(
     throw new Error('请先在 API 设置中配置供应商、Base URL、模型名称和 API Key。');
   }
 
-  const response = await fetchChatCompletions(
-    settings,
-    {
-      model: settings.model,
-      temperature: 0.2,
-      response_format: {
-        type: 'json_object'
+  let result: unknown;
+  if (isOfficialProvider(settings)) {
+    result = (await fetchOfficialCapability(settings, 'job-analysis', { job, profile }, AI_REQUEST_TIMEOUT_MS)).result;
+  } else {
+    const response = await fetchChatCompletions(
+      settings,
+      {
+        model: settings.model,
+        temperature: 0.2,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: buildSystemPrompt() },
+          { role: 'user', content: buildUserPrompt(job, profile) }
+        ]
       },
-      messages: [
-        {
-          role: 'system',
-          content: buildSystemPrompt()
-        },
-        {
-          role: 'user',
-          content: buildUserPrompt(job, profile)
-        }
-      ]
-    },
-    AI_REQUEST_TIMEOUT_MS
-  );
-
-  if (!response.ok) {
-    const message = (await response.text()).slice(0, 240);
-    throw new Error(`AI 请求失败（${response.status}）${message ? `：${message}` : ''}`);
+      AI_REQUEST_TIMEOUT_MS
+    );
+    if (!response.ok) {
+      const message = (await response.text()).slice(0, 240);
+      throw new Error(`AI 请求失败（${response.status}）${message ? `：${message}` : ''}`);
+    }
+    const payload = (await response.json()) as DeepSeekChatResponse;
+    const content = payload.choices?.[0]?.message?.content;
+    if (!content) throw new Error('AI provider returned an empty completion.');
+    result = extractJsonObject(content);
   }
 
-  const payload = (await response.json()) as DeepSeekChatResponse;
-  const content = payload.choices?.[0]?.message?.content;
-
-  if (!content) {
-    throw new Error('AI provider returned an empty completion.');
-  }
-
-  const normalized = normalizeAnalysisPayload(extractJsonObject(content));
+  const normalized = normalizeAnalysisPayload(result);
 
   logger.info({
     module: 'analysis',
@@ -179,7 +224,7 @@ export async function analyzeJobWithProvider(
     message: 'Analyzed one job with AI provider.',
     meta: {
       provider: settings.providerId,
-      model: settings.model,
+      model: isOfficialProvider(settings) ? 'managed' : settings.model,
       jobId: job.id
     }
   });
@@ -189,7 +234,7 @@ export async function analyzeJobWithProvider(
     jobId: job.id,
     profileId: profile.id,
     provider: settings.providerId,
-    model: settings.model,
+    model: isOfficialProvider(settings) ? 'managed' : settings.model,
     promptVersion: ANALYSIS_PROMPT_VERSION,
     analyzedAt: new Date().toISOString(),
     ...normalized
@@ -198,10 +243,21 @@ export async function analyzeJobWithProvider(
 
 export async function enhanceCandidateProfileText(
   text: string,
-  settings: AiSettings
+  settings: AiSettings,
+  moduleId?: ProfileModuleId
 ): Promise<CandidateProfileDraft> {
   if (!hasAiProviderConfig(settings)) {
     throw new Error('请先在 API 设置中配置供应商、Base URL、模型名称和 API Key。');
+  }
+
+  if (isOfficialProvider(settings)) {
+    const payload = await fetchOfficialCapability(
+      settings,
+      'profile-enhancement',
+      { text, ...(moduleId ? { moduleId } : {}) },
+      AI_REQUEST_TIMEOUT_MS
+    );
+    return normalizeProfileDraft(payload.result);
   }
 
   const response = await fetchChatCompletions(
@@ -261,7 +317,8 @@ export async function enhanceCandidateProfileModule(
 ): Promise<CandidateProfileModulePatch> {
   const draft = await enhanceCandidateProfileText(
     `请只处理画像模块 ${moduleId}。以下是用户提供的事实，请在不编造任何事实的前提下进行结构化和语言润色：\n${text}`,
-    settings
+    settings,
+    moduleId
   );
 
   return getProfileModulePatch(draft, moduleId);

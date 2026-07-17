@@ -1,6 +1,7 @@
 import { CheckCircle, Cloud, Cpu, Eye, EyeSlash, FloppyDisk, PlugsConnected, ShoppingCart, SlidersHorizontal, Stack, WarningCircle } from '@phosphor-icons/react';
 import { useEffect, useState, type ComponentType } from 'react';
 import type { AiSettings } from '../../shared/models/job';
+import { hasAiProviderConfig } from '../../shared/config/ai';
 import { PageLayout } from '../components/PageLayout';
 import type { Notify } from '../components/Toast';
 import { testAiConnection } from '../services/runtime';
@@ -13,7 +14,7 @@ export const OFFICIAL_BILLING_ORIGIN = 'https://billing.gobicowboy.cn';
 export const OFFICIAL_MODEL_ORIGIN = 'https://model-api.gobicowboy.cn';
 
 const PROVIDERS: Array<{ id: string; label: string; baseUrl: string; model: string; icon: ComponentType<{ size?: number }> }> = [
-  { id: 'official', label: '简历分析次数', baseUrl: `${OFFICIAL_MODEL_ORIGIN}/v1`, model: 'qwen-plus', icon: ShoppingCart },
+  { id: 'official', label: '求职助手次数', baseUrl: `${OFFICIAL_MODEL_ORIGIN}/v1`, model: '', icon: ShoppingCart },
   { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', icon: Cpu },
   { id: 'siliconflow', label: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', model: '', icon: Stack },
   { id: 'bailian', label: '百炼', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: '', icon: Cloud },
@@ -35,7 +36,7 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
     }
   };
   const testConfig = async () => {
-    if (!local.providerId.trim() || !local.baseUrl.trim() || !local.model.trim() || !local.apiKey.trim()) {
+    if (!hasAiProviderConfig(local)) {
       setTestState('incomplete');
       onNotify('请先补全连接配置', 'warning');
       return;
@@ -65,10 +66,10 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
       if (typeof data.apiKey !== 'string' || !data.apiKey.startsWith('sk_')) return;
       const next: AiSettings = {
         providerId: data.providerId || 'official',
-        providerLabel: data.providerLabel || '简历分析次数',
+        providerLabel: data.providerLabel || '求职助手次数',
         baseUrl: data.baseUrl || `${OFFICIAL_MODEL_ORIGIN}/v1`,
         apiKey: data.apiKey,
-        model: data.model || 'qwen-plus'
+        model: ''
       };
       setLocal(next);
       void (async () => {
@@ -145,7 +146,9 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
             </fieldset>
             <div className="settings-fields">
               <Field label="Base URL" value={local.baseUrl} onChange={(baseUrl) => update({ baseUrl })} placeholder="https://api.example.com/v1" />
-              <Field label="模型名称" value={local.model} onChange={(model) => update({ model })} placeholder="model-name" />
+              {local.providerId === 'official'
+                ? <Field label="模型" value="由服务器自动选择" onChange={() => undefined} placeholder="" readOnly />
+                : <Field label="模型名称" value={local.model} onChange={(model) => update({ model })} placeholder="model-name" />}
               <label>
                 <span>API Key</span>
                 <div className="secret-input">
@@ -175,8 +178,8 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
             <li>支持 OpenAI 兼容接口</li>
             <li>API Key 仅保存在扩展本地</li>
             <li>未配置时仍可使用采集功能</li>
-            <li>「简历分析次数」在 {OFFICIAL_BILLING_ORIGIN} 购买，按次扣费、售出不退</li>
-            <li>也可自备 DeepSeek / 百炼等 Key，与分析次数二选一即可</li>
+            <li>「求职助手次数」在 {OFFICIAL_BILLING_ORIGIN} 购买，职位分析和简历生成按次扣费、售出不退</li>
+            <li>也可自备 DeepSeek / 百炼等 Key，与官方求职助手次数二选一即可</li>
           </ul>
         </aside>
       </div>
@@ -184,7 +187,7 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
   );
 }
 
-function Field({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (value: string) => void; placeholder: string }) { return <label><span>{label}</span><input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>; }
+function Field({ label, value, onChange, placeholder, readOnly = false }: { label: string; value: string; onChange: (value: string) => void; placeholder: string; readOnly?: boolean }) { return <label><span>{label}</span><input value={value} readOnly={readOnly} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>; }
 
 function ConnectionState({ state, configured }: { state: TestState; configured: boolean }) {
   if (state === 'success') return <span className="status-pill status-success"><CheckCircle size={13} />连接成功</span>;

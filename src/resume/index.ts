@@ -1,5 +1,5 @@
 import { extractJsonObject } from '../analysis';
-import { hasAiProviderConfig } from '../shared/config/ai';
+import { hasAiProviderConfig, isOfficialProvider } from '../shared/config/ai';
 import type {
   AiSettings,
   CandidateProfile,
@@ -213,45 +213,63 @@ export async function generateResumeDraftWithProvider(
   const templateId = options.templateId ?? getDefaultResumeTemplateId();
   const contentGuide = getResumeTemplateContentGuide(templateId);
   const bucketJobs = jobs.filter((job) => bucket.jobIds.includes(job.id)).slice(0, 8);
-  const endpoint = `${settings.baseUrl.replace(/\/$/, '')}/chat/completions`;
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${settings.apiKey}`
-    },
-    body: JSON.stringify({
-      model: settings.model,
-      temperature: 0.45,
-      response_format: {
-        type: 'json_object'
+  let result: unknown;
+
+  if (isOfficialProvider(settings)) {
+    const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/resume-generation`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${settings.apiKey}`,
+        'X-Request-Id': crypto.randomUUID()
       },
-      messages: [
-        {
-          role: 'system',
-          content: buildResumeDraftSystemPrompt()
-        },
-        {
-          role: 'user',
-          content: buildResumeDraftUserPrompt(bucket, bucketJobs, profile, contentGuide)
+      body: JSON.stringify({
+        bucket,
+        jobs: bucketJobs,
+        profile,
+        template: {
+          id: templateId,
+          templateName: contentGuide.templateName,
+          writingStyle: contentGuide.writingStyle,
+          contentBudget: contentGuide.contentBudget,
+          sectionPlan: contentGuide.sectionPlan,
+          exampleDraft: contentGuide.exampleDraft
         }
-      ]
-    })
-  });
-
-  if (!response.ok) {
-    const message = await response.text();
-    throw new Error(`AI provider request failed: ${response.status} ${message}`);
+      })
+    });
+    const payload = await response.json().catch(() => ({})) as { result?: unknown; error?: string };
+    if (!response.ok) throw new Error(payload.error || `简历生成服务请求失败（${response.status}）`);
+    if (!payload.result) throw new Error('简历生成服务没有返回草稿。');
+    result = payload.result;
+  } else {
+    const endpoint = `${settings.baseUrl.replace(/\/$/, '')}/chat/completions`;
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${settings.apiKey}`
+      },
+      body: JSON.stringify({
+        model: settings.model,
+        temperature: 0.45,
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: buildResumeDraftSystemPrompt() },
+          { role: 'user', content: buildResumeDraftUserPrompt(bucket, bucketJobs, profile, contentGuide) }
+        ]
+      })
+    });
+    if (!response.ok) {
+      const message = await response.text();
+      throw new Error(`AI provider request failed: ${response.status} ${message}`);
+    }
+    const payload = (await response.json()) as ChatCompletionResponse;
+    const content = payload.choices?.[0]?.message?.content;
+    if (!content) throw new Error('AI provider returned an empty resume draft.');
+    result = extractJsonObject(content);
   }
 
-  const payload = (await response.json()) as ChatCompletionResponse;
-  const content = payload.choices?.[0]?.message?.content;
-
-  if (!content) {
-    throw new Error('AI provider returned an empty resume draft.');
-  }
-
-  const normalized = normalizeResumeDraftPayload(extractJsonObject(content), bucket, contentGuide.contentBudget);
+  const normalized = normalizeResumeDraftPayload(result, bucket, contentGuide.contentBudget);
   const now = new Date().toISOString();
 
   const draft: ResumeDraft = {
@@ -260,7 +278,7 @@ export async function generateResumeDraftWithProvider(
     bucketId: bucket.id,
     generatedAt: now,
     provider: settings.providerId,
-    model: settings.model,
+    model: isOfficialProvider(settings) ? 'managed' : settings.model,
     promptVersion: `${RESUME_DRAFT_PROMPT_VERSION}:${templateId}`,
     ...normalized
   };
