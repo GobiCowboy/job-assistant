@@ -1,6 +1,6 @@
 # 103 系统架构
 
-最后更新：2026-07-13
+最后更新：2026-07-17
 
 ## 总体架构
 
@@ -223,6 +223,21 @@ SkillInsight 聚合
 ↓
 Popup 展示投递建议
 ```
+
+## 外部服务架构
+
+```text
+Employee Extension
+├── 购买页面 ─────────────► Billing
+│                              │ 支付成功发放权益
+│                              ▼
+└── 业务 API + local API Key ► Model API ─► Aliyun
+```
+
+- Employee 保存本地业务数据和 API Key，不保存支付私钥或云模型 Key。
+- Billing 只负责商品、订单、支付宝和权益履约。
+- Model API 负责匿名钱包、余额、幂等计量、系统 Prompt 和云模型路由。
+- 官方模式请求体按业务接口定制；自定义 Provider 模式仍调用用户配置的 OpenAI-compatible API。
 
 ## v0.4 工作台数据流
 

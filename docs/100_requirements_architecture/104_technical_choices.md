@@ -1,6 +1,6 @@
 # 104 技术选型
 
-最后更新：2026-07-13
+最后更新：2026-07-17
 
 ## 技术选型表
 
@@ -18,8 +18,8 @@
 | 测试 | Vitest | 适合 TypeScript 单元测试 | 已落地 |
 | E2E | Playwright | 后续验证扩展 UI 和页面交互 | 待最终确认 |
 | 导出 | Blob + download API | 浏览器内直接导出 JSON / CSV | 已落地 |
-| AI Provider | 可替换 Adapter | 先接通一个 Provider，后续支持本地和云端切换 | 方案设计中 |
-| AI 输出格式 | JSON 结构化输出 | 方便保存、统计、排序和导出 | 方案设计中 |
+| AI Provider | 官方业务能力 API + 自定义 Adapter | 官方服务治理模型和计费，同时保留用户自带 Key | 已落地 |
+| AI 输出格式 | JSON 结构化输出 | 方便保存、统计、排序和导出 | 已落地 |
 
 ## 关键取舍
 
@@ -50,7 +50,6 @@ JSON 最适合作为后续 AI、脚本和数据迁移的基础格式。
 
 ## 暂不引入
 
-- 后端服务。
 - 云数据库。
 - 用户账号。
 - 云同步。
@@ -69,7 +68,7 @@ JSON 最适合作为后续 AI、脚本和数据迁移的基础格式。
 | 自动 Hover DOM 定位 | 放入 Adapter |
 | 页面网络监听 | Page Bridge |
 | IndexedDB 封装 | 原生封装 |
-| AI 分析 | Provider Adapter + Prompt Builder |
+| AI 分析 | 官方 Business Capability API / 自定义 Provider Adapter |
 
 ## 待确认问题
 
@@ -77,7 +76,14 @@ JSON 最适合作为后续 AI、脚本和数据迁移的基础格式。
 |------|----------|----------|
 | IndexedDB 是否使用 Dexie | Dexie / 原生封装 | 先保留选择权，Storage 开发前再定 |
 | E2E 是否引入 Playwright | Playwright / 手动验收优先 | Capture 和 Popup 稳定后再引入 |
-| v0.2 首个 AI Provider | 本地模型服务 / 云端模型服务 | 优先本地服务，云端作为显式配置 |
+| 官方模型选择 | 客户端指定 / 服务端托管 | 服务端托管，客户端不传模型 |
+
+## 官方接口取舍
+
+- 不向官方客户端暴露 `/chat/completions`。
+- 职位分析、简历生成、画像润色使用独立 POST Schema。
+- 用户 Prompt、音频、图片等可作为未来业务字段，但系统 Prompt、模型和云密钥由服务端控制。
+- 次数、秒数等用量由服务端计算，客户端声明不作为扣费依据。
 
 ## 版本迁移预留
 

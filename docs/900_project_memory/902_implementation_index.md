@@ -1,6 +1,6 @@
 # 902 实现索引
 
-最后更新：2026-07-14
+最后更新：2026-07-17
 
 记录项目中已经出现、后续可以复用的实现。
 
@@ -21,6 +21,7 @@
 | IMP-013 | Analysis Score Presenter | 公共 UI 工具 | `src/workbench/utils/score.ts` | 已落地 | 将 0–5 分分析结果统一换算并限制为 0–100% |
 | IMP-014 | Workbench Toast | 公共 UI 组件 | `src/workbench/components/Toast.tsx` | 已落地 | 统一保存、润色、分析和连接测试的成功 / 警告 / 错误反馈 |
 | IMP-015 | AI Provider Connection Test | 公共服务 | `src/analysis/index.ts`, `src/background/index.ts`, `src/workbench/services/runtime.ts` | 已落地 | 通过最小 Chat Completion 请求验证 OpenAI 兼容 Provider 配置 |
+| IMP-016 | Official Capability Client | 服务集成 | `src/analysis/index.ts`, `src/resume/index.ts`, `src/shared/config/ai.ts` | 已落地 | 官方模式调用专用业务接口，不发送模型或系统 Prompt |
 
 ## 记录规则
 

@@ -1,6 +1,6 @@
 # 102 用户流程
 
-最后更新：2026-07-13
+最后更新：2026-07-17
 
 ## 用户角色
 
@@ -162,6 +162,33 @@ detailCaptured = true
 - AI 分析只处理本地 `jobs` 表中已有职位。
 - AI 分析不采集新职位。
 - AI 分析不自动投递、不自动填写表单。
+
+## 主流程十：购买并使用官方额度
+
+```text
+用户在设置页点击购买
+↓
+打开 billing.gobicowboy.cn
+↓
+创建订单并在支付宝完成支付
+↓
+Billing 异步回调发放 job.assistant.credit
+↓
+支付页把 Base URL + API Key 写回插件
+↓
+API Key 保存到扩展本地
+↓
+插件直接调用 model-api.gobicowboy.cn
+```
+
+Billing 不参与后续职位分析或简历生成。
+
+## 官方业务接口流程
+
+- 单职位分析：发送 `job + profile` 到 `/v1/job-analysis`，不发送模型名，成功扣 1 次。
+- 简历生成：发送 `bucket + jobs + profile + template` 到 `/v1/resume-generation`，成功扣 1 次。
+- 画像润色：发送 `text + moduleId?` 到 `/v1/profile-enhancement`，成功扣 1 次。
+- 每次请求生成唯一 `X-Request-Id`；失败由 Model API 返还预扣额度。
 
 ## 主流程八：模块化个人画像
 

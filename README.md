@@ -20,7 +20,7 @@
 | 模块 | 说明 |
 |------|------|
 | **数据采集** | 观察式捕获当前页职位列表/详情；可选自动 Hover 补全（需用户开启） |
-| **职位分析** | 对接你自己配置的 AI Provider，输出推荐 / 考虑 / 跳过与匹配说明 |
+| **职位分析** | 支持官方求职助手额度或自备 AI Provider，输出推荐 / 考虑 / 跳过与匹配说明 |
 | **候选人画像** | 模块化维护经历、项目、技能等，供分析与简历生成使用 |
 | **简历工作台** | 按策略分成「简历筒」；可折叠、全选、按筒批量生成 |
 | **模板预览** | 单栏宽松 / 双栏紧凑等模板；预览可缩放；导出 HTML 打印 |
@@ -32,7 +32,7 @@
 - **浏览器**：Chrome / Chromium（Manifest V3）
 - **系统**：macOS、Windows
 - **招聘平台**：智联招聘（首发适配）
-- **AI**：用户在设置页自行填写兼容 OpenAI 风格的 `baseUrl` / `apiKey` / `model`（数据默认本机，分析时才外发）
+- **AI**：官方模式只需支付后获得的 API Key，模型由服务端托管；也可自行填写兼容 OpenAI 风格的 `baseUrl` / `apiKey` / `model`
 
 ## 产品边界（请先读）
 
@@ -76,8 +76,8 @@ npm run build
 ### 配置 AI（可选，分析/生成需要）
 
 1. 工作台进入 **API 设置**
-2. 填写 Provider 的 `Base URL`、`API Key`、`Model`
-3. 在「职位分析」「简历」中按需触发调用
+2. 选择「求职助手次数」购买并自动回填 API Key，或填写自备 Provider 配置
+3. 官方模式不需要选择模型；在「职位分析」「简历」中按需触发调用
 
 密钥只保存在你的浏览器扩展存储中，请勿把真实 Key 提交到 Git。
 
@@ -124,6 +124,7 @@ public/           # manifest、图标、content-script
 - [AI 分析](docs/300_features/309_ai_analysis.md)
 - [简历策略](docs/300_features/310_resume_strategy.md)
 - [简历编辑器](docs/300_features/313_resume_editor.md)
+- [官方托管服务](docs/300_features/314_official_managed_service.md)
 
 协作约定见 [AGENTS.md](./AGENTS.md)。
 

@@ -1,6 +1,6 @@
 # 203 数据模型
 
-最后更新：2026-07-13
+最后更新：2026-07-17
 
 ## 设计原则
 
@@ -305,6 +305,34 @@ interface ResumeDraft {
 - `ResumeDraft` 暂存于 `chrome.storage.local.resumeDraftsByBucket`。
 - key 为 `bucketId`。
 - 重新生成简历策略时清空旧草稿，避免新职位复用旧内容。
+
+## AiSettings
+
+```ts
+interface AiSettings {
+  providerId: string
+  providerLabel: string
+  baseUrl: string
+  apiKey: string
+  model: string
+}
+```
+
+- 官方模式中 `model` 为空，模型由 Model API 托管。
+- 自定义 Provider 模式中 `model` 必填。
+- `apiKey` 只保存在 IndexedDB `settings` Store，不进入 Job、分析导出或日志。
+- API Key 对应 Model API 的匿名钱包，插件不保存服务器 `account_id`。
+
+## 外部数据边界
+
+| 数据 | 是否上传官方服务 | 说明 |
+|------|------------------|------|
+| API Key | 请求 Header | 只用于鉴权 |
+| 当前职位与画像 | 用户触发分析时 | `/job-analysis` |
+| 简历桶、目标职位、画像、模板规划 | 用户触发生成时 | `/resume-generation` |
+| 当前画像模块文本 | 用户触发润色时 | `/profile-enhancement` |
+| RawCapture 和完整职位库 | 否 | 保持本地 |
+| 用户编辑后的 ResumeDocument | 否 | 保持本地 |
 
 ## ResumeDocument
 

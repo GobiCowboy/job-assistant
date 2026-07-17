@@ -1,6 +1,6 @@
 # 201 环境配置
 
-最后更新：2026-07-03
+最后更新：2026-07-17
 
 ## 当前状态
 
@@ -31,18 +31,29 @@ npm run build
 npm test
 ```
 
-## 环境变量
+## AI 配置
 
-v0.1 不需要 API Key。
+运行时 AI 设置保存在扩展 IndexedDB `settings/aiSettings`，不写入仓库环境变量。
 
-原因：
+官方模式：
 
-- 不调用 AI。
-- 不调用云服务。
-- 不使用后端。
-- 不主动请求第三方接口。
+```text
+providerId = official
+baseUrl = https://model-api.gobicowboy.cn/v1
+apiKey = 支付后获得的 sk_live_...
+model = 空；由服务器托管
+```
 
-如果后续引入 AI 或云同步，必须单独更新本文件，并遵守环境变量和密钥管理规范。
+自定义模式仍需要 `baseUrl + apiKey + model`。
+
+Manifest 必须保留以下 host permissions：
+
+```text
+https://billing.gobicowboy.cn/*
+https://model-api.gobicowboy.cn/*
+```
+
+API Key 只能保存在扩展本地，不写代码、日志、导出文件或截图。
 
 ## Chrome 扩展加载方式
 
@@ -71,7 +82,7 @@ v0.1 数据保存在浏览器 IndexedDB 中。
 
 ## 禁止事项
 
-- 不把 API Key 写入代码。
+- 不把 API Key 写入代码、文档、日志或导出数据。
 - 不全局安装 npm 包，除非用户确认。
-- 不引入后端服务来绕过 v0.1 范围。
+- 不让 Billing 代理模型调用，也不让插件持有官方云模型 Key。
 - 不在文档阶段提前创建无关配置。
