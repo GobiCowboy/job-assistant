@@ -10,9 +10,10 @@ type TestState = 'idle' | 'testing' | 'success' | 'failed' | 'incomplete';
 
 /** 通用支付站；本地开发可临时改回 http://127.0.0.1:8787 */
 export const OFFICIAL_BILLING_ORIGIN = 'https://billing.gobicowboy.cn';
+export const OFFICIAL_MODEL_ORIGIN = 'https://model-api.gobicowboy.cn';
 
 const PROVIDERS: Array<{ id: string; label: string; baseUrl: string; model: string; icon: ComponentType<{ size?: number }> }> = [
-  { id: 'official', label: '简历分析次数', baseUrl: `${OFFICIAL_BILLING_ORIGIN}/v1`, model: 'qwen-plus', icon: ShoppingCart },
+  { id: 'official', label: '简历分析次数', baseUrl: `${OFFICIAL_MODEL_ORIGIN}/v1`, model: 'qwen-plus', icon: ShoppingCart },
   { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', icon: Cpu },
   { id: 'siliconflow', label: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', model: '', icon: Stack },
   { id: 'bailian', label: '百炼', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: '', icon: Cloud },
@@ -58,13 +59,14 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
+      if (event.origin !== OFFICIAL_BILLING_ORIGIN) return;
       const data = event.data;
       if (!data || data.type !== 'JOB_ASSISTANT_APPLY_OFFICIAL_KEY') return;
       if (typeof data.apiKey !== 'string' || !data.apiKey.startsWith('sk_')) return;
       const next: AiSettings = {
         providerId: data.providerId || 'official',
         providerLabel: data.providerLabel || '简历分析次数',
-        baseUrl: data.baseUrl || `${OFFICIAL_BILLING_ORIGIN}/v1`,
+        baseUrl: data.baseUrl || `${OFFICIAL_MODEL_ORIGIN}/v1`,
         apiKey: data.apiKey,
         model: data.model || 'qwen-plus'
       };
