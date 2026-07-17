@@ -8,11 +8,11 @@ import { testAiConnection } from '../services/runtime';
 interface Props { settings: AiSettings; onSaved: (settings: AiSettings) => void | Promise<void>; onNotify: Notify; }
 type TestState = 'idle' | 'testing' | 'success' | 'failed' | 'incomplete';
 
-/** 官方额度购买站（生产）；本地开发可临时改回 http://127.0.0.1:8787 */
-export const OFFICIAL_BILLING_ORIGIN = 'https://job-api.gobicowboy.cn';
+/** 通用支付站；本地开发可临时改回 http://127.0.0.1:8787 */
+export const OFFICIAL_BILLING_ORIGIN = 'https://billing.gobicowboy.cn';
 
 const PROVIDERS: Array<{ id: string; label: string; baseUrl: string; model: string; icon: ComponentType<{ size?: number }> }> = [
-  { id: 'official', label: '官方额度', baseUrl: `${OFFICIAL_BILLING_ORIGIN}/v1`, model: 'qwen-plus', icon: ShoppingCart },
+  { id: 'official', label: '简历分析次数', baseUrl: `${OFFICIAL_BILLING_ORIGIN}/v1`, model: 'qwen-plus', icon: ShoppingCart },
   { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', icon: Cpu },
   { id: 'siliconflow', label: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', model: '', icon: Stack },
   { id: 'bailian', label: '百炼', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: '', icon: Cloud },
@@ -63,7 +63,7 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
       if (typeof data.apiKey !== 'string' || !data.apiKey.startsWith('sk_')) return;
       const next: AiSettings = {
         providerId: data.providerId || 'official',
-        providerLabel: data.providerLabel || '官方额度',
+        providerLabel: data.providerLabel || '简历分析次数',
         baseUrl: data.baseUrl || `${OFFICIAL_BILLING_ORIGIN}/v1`,
         apiKey: data.apiKey,
         model: data.model || 'qwen-plus'
@@ -72,9 +72,9 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
       void (async () => {
         try {
           await onSaved(next);
-          onNotify('已填入官方额度 API Key');
+          onNotify('已填入简历分析使用凭证');
         } catch (cause) {
-          onNotify(cause instanceof Error ? cause.message : '写入官方 Key 失败', 'error');
+          onNotify(cause instanceof Error ? cause.message : '写入凭证失败', 'error');
         }
       })();
     };
@@ -89,7 +89,7 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
       actions={(
         <>
           <button className="button" type="button" onClick={openOfficialPurchase}>
-            <ShoppingCart size={16} />购买官方额度
+            <ShoppingCart size={16} />购买分析次数
           </button>
           <button className="button button-primary" onClick={() => void save()}>
             <FloppyDisk size={16} />保存设置
@@ -173,8 +173,8 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
             <li>支持 OpenAI 兼容接口</li>
             <li>API Key 仅保存在扩展本地</li>
             <li>未配置时仍可使用采集功能</li>
-            <li>「官方额度」走自建计费服务（本地默认 {OFFICIAL_BILLING_ORIGIN}），按次扣费、售出不退</li>
-            <li>也可自备 DeepSeek / 百炼等 Key，与官方额度二选一即可</li>
+            <li>「简历分析次数」在 {OFFICIAL_BILLING_ORIGIN} 购买，按次扣费、售出不退</li>
+            <li>也可自备 DeepSeek / 百炼等 Key，与分析次数二选一即可</li>
           </ul>
         </aside>
       </div>

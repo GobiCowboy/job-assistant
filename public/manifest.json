@@ -17,12 +17,14 @@
     "https://dashscope.aliyuncs.com/*",
     "http://127.0.0.1:8787/*",
     "http://localhost:8787/*",
+    "https://billing.gobicowboy.cn/*",
     "https://job-api.gobicowboy.cn/*"
   ],
   "externally_connectable": {
     "matches": [
       "http://127.0.0.1:8787/*",
       "http://localhost:8787/*",
+      "https://billing.gobicowboy.cn/*",
       "https://job-api.gobicowboy.cn/*"
     ]
   },
