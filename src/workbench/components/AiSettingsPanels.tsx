@@ -64,7 +64,7 @@ export function OfficialSettingsPanel({
         <div>
           <span>剩余可用次数</span>
           <strong>{profile.remainingCredits ?? '—'}<small> 次</small></strong>
-          <p>{exhausted ? '次数已用完，购买后原凭证会自动增加额度。' : '每次业务调用完成后自动更新。'}</p>
+          <p>{exhausted ? '次数已用完，购买后原凭证会自动续充。' : '每次业务调用完成后自动更新，再次购买会续充当前钱包。'}</p>
         </div>
         <Wallet size={42} weight="duotone" />
       </section>

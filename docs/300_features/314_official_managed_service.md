@@ -27,6 +27,8 @@
 - 官方请求不包含 `model`、`messages` 或云 API Key。
 - 职位分析按职位、画像更新时间和 Prompt 版本生成稳定 `X-Request-Id`，同一快照重试不重复扣费；其他一次性操作使用独立 ID。
 - 购买页回填只接受 Billing 正式源站，并在付款前写入 pending Key；支付回调到账后该 Key 自动激活。
+- 再次购买时 Billing 通过扩展白名单消息读取当前官方 Key，Model API 解析为已有凭证并把新额度发放到同一匿名钱包；首次购买才创建新钱包。
+- 当前官方 Key 只在扩展消息和 Billing HTTPS 请求体中传递，不进入 URL、Billing 数据库或日志。
 - Billing 必须取得扩展后台或设置窗口的保存确认后，才允许从插件购买流程进入收银台。
 - 自定义 Provider 保持原有 OpenAI-compatible 路径，与官方模式分支隔离。
 
@@ -46,6 +48,7 @@
 - 重新进入设置页仍显示最后测试状态和已知余额。
 - 分析和简历生成生产环境真实阿里云返回结构化结果。
 - 重复请求不重复扣费。
+- 已有 Key 再次购买不会覆盖本地凭证，支付成功后原钱包余额增加。
 - 旧官方 `/chat/completions` 路径不可用。
 
 代码：`src/analysis/`、`src/resume/`、`src/workbench/pages/SettingsPage.tsx`、`src/background/`。

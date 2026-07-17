@@ -872,6 +872,14 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
   void (async () => {
     try {
+      if (message?.type === 'JOB_ASSISTANT_GET_OFFICIAL_KEY') {
+        const current = await storage.getAiSettings();
+        const official = getAiProfile(current, 'official');
+        sendResponse(official.apiKey
+          ? { ok: true, apiKey: official.apiKey }
+          : { ok: false, error: 'OFFICIAL_KEY_NOT_CONFIGURED' });
+        return;
+      }
       if (!message || message.type !== 'JOB_ASSISTANT_APPLY_OFFICIAL_KEY') {
         sendResponse({ ok: false, error: 'UNKNOWN_MESSAGE' });
         return;
