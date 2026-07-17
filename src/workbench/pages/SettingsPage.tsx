@@ -8,8 +8,8 @@ import { testAiConnection } from '../services/runtime';
 interface Props { settings: AiSettings; onSaved: (settings: AiSettings) => void | Promise<void>; onNotify: Notify; }
 type TestState = 'idle' | 'testing' | 'success' | 'failed' | 'incomplete';
 
-/** 本地计费服务；上线后改为正式域名 */
-export const OFFICIAL_BILLING_ORIGIN = 'http://127.0.0.1:8787';
+/** 官方额度购买站（生产）；本地开发可临时改回 http://127.0.0.1:8787 */
+export const OFFICIAL_BILLING_ORIGIN = 'https://job-api.gobicowboy.cn';
 
 const PROVIDERS: Array<{ id: string; label: string; baseUrl: string; model: string; icon: ComponentType<{ size?: number }> }> = [
   { id: 'official', label: '官方额度', baseUrl: `${OFFICIAL_BILLING_ORIGIN}/v1`, model: 'qwen-plus', icon: ShoppingCart },
