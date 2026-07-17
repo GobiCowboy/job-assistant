@@ -6,16 +6,21 @@ import { fileURLToPath } from 'node:url';
 const ROOT_DIR = fileURLToPath(new URL('.', import.meta.url));
 
 function resolveAiConfig() {
-  const deepseekUrl = process.env.MODEL_CLOUD_DEEPSEEK_URL || '';
-  const deepseekKey = process.env.MODEL_CLOUD_DEEPSEEK_KEY || '';
-  const deepseekModel = process.env.MODEL_CLOUD_DEEPSEEK || 'deepseek-chat';
-
   return {
-    providerId: 'deepseek',
-    providerLabel: 'DeepSeek',
-    baseUrl: deepseekUrl,
-    apiKey: deepseekKey,
-    model: deepseekModel
+    providerId: 'official',
+    providerLabel: '求职助手',
+    baseUrl: 'https://model-api.gobicowboy.cn/v1',
+    apiKey: '',
+    model: '',
+    activeMode: 'official',
+    customProfile: {
+      providerId: 'deepseek',
+      providerLabel: 'DeepSeek',
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: '',
+      model: 'deepseek-v4-flash',
+      connectionStatus: 'untested'
+    }
   };
 }
 

@@ -2,12 +2,20 @@ import { createLogger } from '../logging';
 import { MESSAGE_TYPE, type RuntimeRequest, type RuntimeResponse } from '../shared/types/messages';
 import type {
   AnalysisRun,
+  AiProviderProfile,
   AiSettings,
   CandidateProfile,
   CandidateProfileDraft,
   JobAnalysis,
   ProfileModuleId
 } from '../shared/models/job';
+import {
+  activateAiProfile,
+  getAiProfile,
+  normalizeAiSettings,
+  updateAiProfile
+} from '../shared/config/ai';
+import type { OfficialWalletSnapshot } from '../shared/services/official-api';
 import { getSafeErrorMessage } from '../shared/utils/runtime';
 import { createRuntimeStorage } from '../storage';
 import { parseRawCapture } from '../parser';
@@ -254,13 +262,11 @@ async function saveCandidateProfileState(profileDraft: CandidateProfileDraft): P
 }
 
 async function saveAiSettingsState(settings: AiSettings): Promise<RuntimeResponse> {
-  await storage.saveAiSettings({
-    providerId: settings.providerId.trim() || 'custom',
-    providerLabel: settings.providerLabel.trim() || settings.providerId.trim() || 'Custom',
-    baseUrl: settings.baseUrl.trim().replace(/\/$/, ''),
-    apiKey: settings.apiKey.trim(),
-    model: settings.model.trim()
-  });
+  let normalized = normalizeAiSettings(settings);
+  normalized = updateAiProfile(normalized, 'official', cleanProviderProfile(getAiProfile(normalized, 'official')));
+  normalized = updateAiProfile(normalized, 'custom', cleanProviderProfile(getAiProfile(normalized, 'custom')));
+  normalized = activateAiProfile(normalized, settings.activeMode ?? normalized.activeMode ?? 'official');
+  await storage.saveAiSettings(normalized);
 
   logger.info({
     module: 'analysis',
@@ -278,18 +284,62 @@ async function saveAiSettingsState(settings: AiSettings): Promise<RuntimeRespons
 }
 
 async function testAiConnectionState(settings: AiSettings): Promise<RuntimeResponse> {
-  const normalized = {
-    ...settings,
-    baseUrl: settings.baseUrl.trim().replace(/\/$/, ''),
-    apiKey: settings.apiKey.trim(),
-    model: settings.model.trim()
-  };
-  await testAiProviderConnection(normalized);
+  const normalized = normalizeAiSettings(settings);
+  const mode = normalized.activeMode ?? 'official';
+  const testedAt = new Date().toISOString();
+  try {
+    const wallet = await testAiProviderConnection(normalized);
+    let next = updateAiProfile(normalized, mode, {
+      connectionStatus: 'success',
+      lastTestedAt: testedAt,
+      lastTestError: ''
+    });
+    if (mode === 'official' && wallet) {
+      next = mergeOfficialWallet(next, wallet);
+    }
+    next = activateAiProfile(next, mode);
+    await storage.saveAiSettings(next);
+    return {
+      ok: true,
+      providerLabel: next.providerLabel || next.providerId,
+      model: next.model,
+      settings: next
+    };
+  } catch (error) {
+    const failed = activateAiProfile(updateAiProfile(normalized, mode, {
+      connectionStatus: 'failed',
+      lastTestedAt: testedAt,
+      lastTestError: getSafeErrorMessage(error)
+    }), mode);
+    await storage.saveAiSettings(failed);
+    throw error;
+  }
+}
+
+function cleanProviderProfile(profile: AiProviderProfile): AiProviderProfile {
+  const providerId = profile.providerId.trim() || 'custom';
   return {
-    ok: true,
-    providerLabel: normalized.providerLabel || normalized.providerId,
-    model: normalized.model
+    ...profile,
+    providerId,
+    providerLabel: profile.providerLabel.trim() || providerId,
+    baseUrl: profile.baseUrl.trim().replace(/\/$/, ''),
+    apiKey: profile.apiKey.trim(),
+    model: profile.model.trim()
   };
+}
+
+function mergeOfficialWallet(settings: AiSettings, wallet: OfficialWalletSnapshot): AiSettings {
+  return updateAiProfile(settings, 'official', {
+    ...(wallet.accountId ? { accountId: wallet.accountId } : {}),
+    ...(wallet.keyPrefix ? { keyPrefix: wallet.keyPrefix } : {}),
+    ...(wallet.remainingCredits !== undefined ? { remainingCredits: wallet.remainingCredits } : {}),
+    creditsUpdatedAt: wallet.updatedAt
+  });
+}
+
+async function persistOfficialWallet(wallet: OfficialWalletSnapshot): Promise<void> {
+  const current = await storage.getAiSettings();
+  await storage.saveAiSettings(mergeOfficialWallet(current, wallet));
 }
 
 async function clearAllData(): Promise<RuntimeResponse> {
@@ -321,7 +371,7 @@ async function analyzeJobById(jobId: string): Promise<RuntimeResponse> {
 
   // 略长于模型层超时，确保模型层能先返回可读错误。
   const analysis = await Promise.race([
-    analyzeJobWithProvider(job, profile, settings),
+    analyzeJobWithProvider(job, profile, settings, persistOfficialWallet),
     new Promise<never>((_, reject) => {
       setTimeout(() => {
         reject(new Error('分析超时（95 秒）。请检查 API 设置与网络后重试。'));
@@ -371,7 +421,8 @@ async function generateResumeDraftState(bucketId: string, templateId: string | u
   }
 
   const draft = await generateResumeDraftWithProvider(bucket, jobs, profile, settings, {
-    templateId: templateId && isResumeTemplateId(templateId) ? templateId : getDefaultResumeTemplateId()
+    templateId: templateId && isResumeTemplateId(templateId) ? templateId : getDefaultResumeTemplateId(),
+    onWalletUpdate: persistOfficialWallet
   });
 
   return {
@@ -404,7 +455,7 @@ async function analyzeUnanalyzedJobs(): Promise<RuntimeResponse> {
 
   for (const job of pendingJobs) {
     try {
-      const analysis = await analyzeJobWithProvider(job, profile, settings);
+      const analysis = await analyzeJobWithProvider(job, profile, settings, persistOfficialWallet);
       await storage.saveJobAnalysis(analysis);
       run.completedJobs += 1;
       await storage.saveAnalysisRun(run);
@@ -468,7 +519,7 @@ async function analyzeSelectedJobs(jobIds: string[]): Promise<RuntimeResponse> {
 
   for (const job of selectedJobs) {
     try {
-      const analysis = await analyzeJobWithProvider(job, profile, settings);
+      const analysis = await analyzeJobWithProvider(job, profile, settings, persistOfficialWallet);
       await storage.saveJobAnalysis(analysis);
       run.completedJobs += 1;
       await storage.saveAnalysisRun(run);
@@ -534,7 +585,7 @@ async function enhanceCandidateProfileState(text: string): Promise<RuntimeRespon
 
   const settings = await storage.getAiSettings();
   const current = (await storage.getCandidateProfile()) ?? createDefaultCandidateProfile();
-  const profileDraft = await enhanceCandidateProfileText(text, settings);
+  const profileDraft = await enhanceCandidateProfileText(text, settings, undefined, persistOfficialWallet);
   const nextProfile: CandidateProfile = {
     ...current,
     ...profileDraft,
@@ -565,7 +616,12 @@ async function enhanceProfileModuleState(moduleId: ProfileModuleId, text: string
     throw new Error('请先输入当前模块的事实内容。');
   }
 
-  const patch = await enhanceCandidateProfileModule(moduleId, text, await storage.getAiSettings());
+  const patch = await enhanceCandidateProfileModule(
+    moduleId,
+    text,
+    await storage.getAiSettings(),
+    persistOfficialWallet
+  );
   logger.info({
     module: 'profile',
     action: 'module_polished',
@@ -820,18 +876,31 @@ chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) =>
         sendResponse({ ok: false, error: 'UNKNOWN_MESSAGE' });
         return;
       }
-      const settings = {
+      const current = await storage.getAiSettings();
+      const officialProfile = {
         providerId: String(message.providerId || 'official'),
-        providerLabel: String(message.providerLabel || '求职助手次数'),
+        providerLabel: '求职助手',
         baseUrl: String(message.baseUrl || '').trim(),
         apiKey: String(message.apiKey || '').trim(),
-        model: ''
+        model: '',
+        connectionStatus: 'untested' as const,
+        lastTestedAt: '',
+        lastTestError: ''
       };
-      if (!settings.baseUrl || !settings.apiKey) {
+      if (!officialProfile.baseUrl || !officialProfile.apiKey) {
         sendResponse({ ok: false, error: 'INVALID_SETTINGS' });
         return;
       }
-      await saveAiSettingsState(settings);
+      const next = activateAiProfile(updateAiProfile(current, 'official', officialProfile), 'official');
+      await storage.saveAiSettings(next);
+      if (message.credentialStatus === 'paid') {
+        try {
+          const wallet = await testAiProviderConnection(next);
+          if (wallet) await storage.saveAiSettings(mergeOfficialWallet(next, wallet));
+        } catch {
+          // 支付回填先确认凭证落盘，到账查询失败可在设置页再次刷新。
+        }
+      }
       sendResponse({ ok: true });
     } catch (error) {
       sendResponse({ ok: false, error: getSafeErrorMessage(error) });

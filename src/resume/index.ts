@@ -12,6 +12,7 @@ import type {
   ResumeDraftSectionKind,
   ResumeDraftSkillGroup
 } from '../shared/models/job';
+import { requestOfficialCapability, type OfficialWalletReporter } from '../shared/services/official-api';
 import {
   buildResumeHtmlDocumentFromSheet,
   getDefaultResumeTemplateId,
@@ -104,6 +105,7 @@ export interface ResumeRenderOptions {
 
 export interface ResumeDraftGenerateOptions {
   templateId?: ResumeTemplateId;
+  onWalletUpdate?: OfficialWalletReporter;
 }
 
 interface ChatCompletionResponse {
@@ -216,14 +218,7 @@ export async function generateResumeDraftWithProvider(
   let result: unknown;
 
   if (isOfficialProvider(settings)) {
-    const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/resume-generation`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${settings.apiKey}`,
-        'X-Request-Id': crypto.randomUUID()
-      },
-      body: JSON.stringify({
+    result = await requestOfficialCapability(settings, 'resume-generation', {
         bucket,
         jobs: bucketJobs,
         profile,
@@ -235,12 +230,10 @@ export async function generateResumeDraftWithProvider(
           sectionPlan: contentGuide.sectionPlan,
           exampleDraft: contentGuide.exampleDraft
         }
-      })
-    });
-    const payload = await response.json().catch(() => ({})) as { result?: unknown; error?: string };
-    if (!response.ok) throw new Error(payload.error || `简历生成服务请求失败（${response.status}）`);
-    if (!payload.result) throw new Error('简历生成服务没有返回草稿。');
-    result = payload.result;
+      }, {
+        timeoutMs: 120_000,
+        onWalletUpdate: options.onWalletUpdate
+      });
   } else {
     const endpoint = `${settings.baseUrl.replace(/\/$/, '')}/chat/completions`;
     const response = await fetch(endpoint, {

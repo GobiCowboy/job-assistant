@@ -1,54 +1,116 @@
-import { CheckCircle, Cloud, Cpu, Eye, EyeSlash, FloppyDisk, PlugsConnected, ShoppingCart, SlidersHorizontal, Stack, WarningCircle } from '@phosphor-icons/react';
-import { useEffect, useState, type ComponentType } from 'react';
-import type { AiSettings } from '../../shared/models/job';
-import { hasAiProviderConfig } from '../../shared/config/ai';
+import { PlugsConnected, SlidersHorizontal, Wallet } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+import type {
+  AiProviderProfile,
+  AiSettings,
+  AiSettingsMode,
+  OfficialAiProfile
+} from '../../shared/models/job';
+import {
+  activateAiProfile,
+  getAiProfile,
+  hasAiProviderConfig,
+  normalizeAiSettings,
+  OFFICIAL_MODEL_BASE_URL,
+  updateAiProfile
+} from '../../shared/config/ai';
+import {
+  CustomSettingsPanel,
+  OfficialSettingsPanel,
+  SettingsConnectionHeader,
+  type SettingsTestState
+} from '../components/AiSettingsPanels';
 import { PageLayout } from '../components/PageLayout';
 import type { Notify } from '../components/Toast';
 import { testAiConnection } from '../services/runtime';
 
-interface Props { settings: AiSettings; onSaved: (settings: AiSettings) => void | Promise<void>; onNotify: Notify; }
-type TestState = 'idle' | 'testing' | 'success' | 'failed' | 'incomplete';
+interface Props {
+  settings: AiSettings;
+  onSaved: (settings: AiSettings) => Promise<AiSettings>;
+  onNotify: Notify;
+}
 
-/** 通用支付站；本地开发可临时改回 http://127.0.0.1:8787 */
 export const OFFICIAL_BILLING_ORIGIN = 'https://billing.gobicowboy.cn';
 export const OFFICIAL_MODEL_ORIGIN = 'https://model-api.gobicowboy.cn';
 
-const PROVIDERS: Array<{ id: string; label: string; baseUrl: string; model: string; icon: ComponentType<{ size?: number }> }> = [
-  { id: 'official', label: '求职助手次数', baseUrl: `${OFFICIAL_MODEL_ORIGIN}/v1`, model: '', icon: ShoppingCart },
-  { id: 'deepseek', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', model: 'deepseek-chat', icon: Cpu },
-  { id: 'siliconflow', label: '硅基流动', baseUrl: 'https://api.siliconflow.cn/v1', model: '', icon: Stack },
-  { id: 'bailian', label: '百炼', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', model: '', icon: Cloud },
-  { id: 'custom', label: '自定义', baseUrl: '', model: '', icon: SlidersHorizontal }
-];
-
 export function SettingsPage({ settings, onSaved, onNotify }: Props) {
-  const [local, setLocal] = useState(settings);
+  const [local, setLocal] = useState(() => normalizeAiSettings(settings));
+  const [activeTab, setActiveTab] = useState<AiSettingsMode>('official');
+  const [testing, setTesting] = useState(false);
+  const [incomplete, setIncomplete] = useState(false);
   const [showKey, setShowKey] = useState(false);
-  const [testState, setTestState] = useState<TestState>('idle');
-  const update = (patch: Partial<AiSettings>) => { setLocal((current) => ({ ...current, ...patch })); setTestState('idle'); };
-  const chooseProvider = (provider: typeof PROVIDERS[number]) => update({ providerId: provider.id, providerLabel: provider.label, baseUrl: provider.baseUrl, model: provider.model });
+  const [dirty, setDirty] = useState(false);
+  const localRef = useRef(local);
+
+  useEffect(() => { localRef.current = local; }, [local]);
+  useEffect(() => {
+    if (!dirty && !testing) setLocal(normalizeAiSettings(settings));
+  }, [dirty, settings, testing]);
+
+  const official = getAiProfile(local, 'official') as OfficialAiProfile;
+  const custom = getAiProfile(local, 'custom') as AiProviderProfile;
+  const visibleProfile = activeTab === 'official' ? official : custom;
+  const testState: SettingsTestState = testing
+    ? 'testing'
+    : incomplete
+      ? 'incomplete'
+      : visibleProfile.connectionStatus ?? 'untested';
+
+  const updateProfile = (mode: AiSettingsMode, patch: Partial<OfficialAiProfile>) => {
+    setLocal((current) => updateAiProfile(current, mode, {
+      ...patch,
+      connectionStatus: 'untested',
+      lastTestedAt: '',
+      lastTestError: ''
+    }));
+    setDirty(true);
+    setIncomplete(false);
+  };
+
   const save = async () => {
     try {
-      await onSaved(local);
-      onNotify('API 配置已保存');
+      const saved = await onSaved(activateAiProfile(local, activeTab));
+      setLocal(saved);
+      setDirty(false);
+      onNotify(activeTab === 'official' ? '求职助手凭证已保存' : '自定义 API 配置已保存');
     } catch (cause) {
       onNotify(cause instanceof Error ? cause.message : 'API 配置保存失败', 'error');
     }
   };
+
   const testConfig = async () => {
-    if (!hasAiProviderConfig(local)) {
-      setTestState('incomplete');
-      onNotify('请先补全连接配置', 'warning');
+    const candidate = activateAiProfile(local, activeTab);
+    if (!hasAiProviderConfig(candidate)) {
+      setIncomplete(true);
+      onNotify(activeTab === 'official' ? '请先购买或填入使用凭证' : '请补全 Base URL、模型和 API Key', 'warning');
       return;
     }
-    setTestState('testing');
+    setTesting(true);
+    setIncomplete(false);
     try {
-      await testAiConnection(local);
-      setTestState('success');
-      onNotify('连接测试成功');
+      const tested = await testAiConnection(candidate);
+      const saved = await onSaved(tested);
+      setLocal(saved);
+      setDirty(false);
+      const testedOfficial = getAiProfile(saved, 'official') as OfficialAiProfile;
+      if (activeTab === 'official' && testedOfficial.remainingCredits === 0) {
+        onNotify('连接正常，但求职助手次数已用完，请先购买', 'warning');
+      } else {
+        onNotify(activeTab === 'official' ? '余额已刷新，连接正常' : '自定义接口连接成功');
+      }
     } catch (cause) {
-      setTestState('failed');
-      onNotify(cause instanceof Error ? cause.message : '连接测试失败', 'error');
+      const message = cause instanceof Error ? cause.message : '连接测试失败';
+      const failed = activateAiProfile(updateAiProfile(local, activeTab, {
+        connectionStatus: 'failed',
+        lastTestedAt: new Date().toISOString(),
+        lastTestError: message
+      }), activeTab);
+      setLocal(failed);
+      setDirty(false);
+      await onSaved(failed).catch(() => undefined);
+      onNotify(message, 'error');
+    } finally {
+      setTesting(false);
     }
   };
 
@@ -64,17 +126,22 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
       const data = event.data;
       if (!data || data.type !== 'JOB_ASSISTANT_APPLY_OFFICIAL_KEY') return;
       if (typeof data.apiKey !== 'string' || !data.apiKey.startsWith('sk_')) return;
-      const next: AiSettings = {
-        providerId: data.providerId || 'official',
-        providerLabel: data.providerLabel || '求职助手次数',
-        baseUrl: data.baseUrl || `${OFFICIAL_MODEL_ORIGIN}/v1`,
+      const next = activateAiProfile(updateAiProfile(localRef.current, 'official', {
+        providerId: 'official',
+        providerLabel: '求职助手',
+        baseUrl: data.baseUrl || OFFICIAL_MODEL_BASE_URL,
         apiKey: data.apiKey,
-        model: ''
-      };
+        model: '',
+        connectionStatus: 'untested',
+        lastTestedAt: '',
+        lastTestError: ''
+      }), 'official');
       setLocal(next);
+      setActiveTab('official');
+      setDirty(false);
       void (async () => {
         try {
-          await onSaved(next);
+          const saved = await onSaved(next);
           if (event.source && typeof data.deliveryId === 'string') {
             (event.source as WindowProxy).postMessage({
               type: 'JOB_ASSISTANT_CREDENTIAL_APPLIED',
@@ -82,9 +149,13 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
               ok: true
             }, event.origin);
           }
+          if (data.credentialStatus === 'paid') {
+            const tested = await testAiConnection(saved);
+            setLocal(await onSaved(tested));
+          }
           onNotify(data.credentialStatus === 'pending'
             ? '使用凭证已保存，付款到账后自动生效'
-            : '使用凭证已保存，支付次数已到账');
+            : '支付次数已到账，余额已刷新');
         } catch (cause) {
           if (event.source && typeof data.deliveryId === 'string') {
             (event.source as WindowProxy).postMessage({
@@ -102,113 +173,66 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
   }, [onNotify, onSaved]);
 
   return (
-    <PageLayout
-      title="API 设置"
-      className="settings-page"
-      actions={(
-        <>
-          <button className="button" type="button" onClick={openOfficialPurchase}>
-            <ShoppingCart size={16} />购买分析次数
-          </button>
-          <button className="button button-primary" onClick={() => void save()}>
-            <FloppyDisk size={16} />保存设置
-          </button>
-        </>
-      )}
-    >
+    <PageLayout title="API 设置" className="settings-page">
       <div className="settings-layout">
         <section className="surface settings-form">
-          <div className="settings-status">
-            <div className="status-icon"><PlugsConnected size={22} /></div>
-            <div>
-              <span>当前连接</span>
-              <strong>{local.providerLabel || '尚未选择供应商'}</strong>
-              <small>
-                {testState === 'success'
-                  ? '模型已响应，可以保存使用'
-                  : testState === 'testing'
-                    ? '正在请求模型响应'
-                    : testState === 'failed'
-                      ? '连接失败，请检查配置'
-                      : testState === 'incomplete'
-                        ? '仍有必填项未完成'
-                        : local.apiKey
-                          ? '已配置，等待测试'
-                          : '尚未配置 API Key'}
-              </small>
-            </div>
-            <ConnectionState state={testState} configured={Boolean(local.apiKey)} />
-          </div>
+          <nav className="settings-mode-tabs" role="tablist" aria-label="API 模式">
+            <button type="button" role="tab" aria-selected={activeTab === 'official'} className={activeTab === 'official' ? 'is-active' : ''} onClick={() => { setActiveTab('official'); setIncomplete(false); }}>
+              <Wallet size={18} />求职助手
+            </button>
+            <button type="button" role="tab" aria-selected={activeTab === 'custom'} className={activeTab === 'custom' ? 'is-active' : ''} onClick={() => { setActiveTab('custom'); setIncomplete(false); }}>
+              <SlidersHorizontal size={18} />自定义
+            </button>
+          </nav>
+
+          <SettingsConnectionHeader profile={visibleProfile} state={testState} mode={activeTab} />
+
           <div className="settings-scroll">
-            <fieldset className="provider-section">
-              <legend>选择供应商</legend>
-              <div className="provider-grid">
-                {PROVIDERS.map((provider) => {
-                  const Icon = provider.icon;
-                  return (
-                    <button
-                      type="button"
-                      key={provider.id}
-                      className={`provider-card ${local.providerId === provider.id ? 'is-selected' : ''}`}
-                      onClick={() => chooseProvider(provider)}
-                    >
-                      <Icon size={20} />
-                      <span>{provider.label}</span>
-                      {local.providerId === provider.id && <CheckCircle size={16} weight="fill" />}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-            <div className="settings-fields">
-              <Field label="Base URL" value={local.baseUrl} onChange={(baseUrl) => update({ baseUrl })} placeholder="https://api.example.com/v1" />
-              {local.providerId === 'official'
-                ? <Field label="模型" value="由服务器自动选择" onChange={() => undefined} placeholder="" readOnly />
-                : <Field label="模型名称" value={local.model} onChange={(model) => update({ model })} placeholder="model-name" />}
-              <label>
-                <span>API Key</span>
-                <div className="secret-input">
-                  <input
-                    type={showKey ? 'text' : 'password'}
-                    value={local.apiKey}
-                    onChange={(event) => update({ apiKey: event.target.value })}
-                    placeholder="输入密钥"
-                  />
-                  <button type="button" onClick={() => setShowKey((value) => !value)} aria-label={showKey ? '隐藏密钥' : '显示密钥'}>
-                    {showKey ? <EyeSlash size={17} /> : <Eye size={17} />}
-                  </button>
-                </div>
-              </label>
-            </div>
-            <div className="settings-actions">
-              <button className="button" disabled={testState === 'testing'} onClick={() => void testConfig()}>
-                <PlugsConnected size={16} />{testState === 'testing' ? '正在测试…' : '测试连接'}
-              </button>
-            </div>
+            {activeTab === 'official' ? (
+              <OfficialSettingsPanel
+                profile={official}
+                showKey={showKey}
+                testing={testing}
+                onShowKey={() => setShowKey((value) => !value)}
+                onKeyChange={(apiKey) => updateProfile('official', { apiKey, baseUrl: OFFICIAL_MODEL_BASE_URL })}
+                onPurchase={openOfficialPurchase}
+                onSave={() => void save()}
+                onRefresh={() => void testConfig()}
+              />
+            ) : (
+              <CustomSettingsPanel
+                profile={custom}
+                showKey={showKey}
+                testing={testing}
+                onShowKey={() => setShowKey((value) => !value)}
+                onChange={(patch) => updateProfile('custom', patch)}
+                onSave={() => void save()}
+                onTest={() => void testConfig()}
+              />
+            )}
           </div>
         </section>
+
         <aside className="surface settings-note">
-          <div className="note-icon"><PlugsConnected size={22} /></div>
-          <h2>连接说明</h2>
-          <ul>
-            <li>支持 OpenAI 兼容接口</li>
-            <li>API Key 仅保存在扩展本地</li>
-            <li>未配置时仍可使用采集功能</li>
-            <li>「求职助手次数」在 {OFFICIAL_BILLING_ORIGIN} 购买，职位分析和简历生成按次扣费、售出不退</li>
-            <li>也可自备 DeepSeek / 百炼等 Key，与官方求职助手次数二选一即可</li>
-          </ul>
+          <div className="note-icon">{activeTab === 'official' ? <Wallet size={22} /> : <PlugsConnected size={22} />}</div>
+          <h2>{activeTab === 'official' ? '按次使用' : '自带模型'}</h2>
+          {activeTab === 'official' ? (
+            <>
+              <p>购买后凭证会自动写入本机，职位分析、画像润色和简历生成每次扣 1 次。</p>
+              <p>模型和提示词由服务器统一管理，客户端无需配置 Base URL 或模型名称。</p>
+            </>
+          ) : (
+            <>
+              <p>适合已有 DeepSeek、百炼或其他 OpenAI 兼容接口的用户。</p>
+              <p>自定义 Key 只保存在扩展本地，不会发送给 Billing。</p>
+            </>
+          )}
+          <div className="security-note">
+            <strong>隐私说明</strong>
+            <p>只有主动执行 AI 功能时才发送对应职位、画像或简历字段。</p>
+          </div>
         </aside>
       </div>
     </PageLayout>
   );
-}
-
-function Field({ label, value, onChange, placeholder, readOnly = false }: { label: string; value: string; onChange: (value: string) => void; placeholder: string; readOnly?: boolean }) { return <label><span>{label}</span><input value={value} readOnly={readOnly} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} /></label>; }
-
-function ConnectionState({ state, configured }: { state: TestState; configured: boolean }) {
-  if (state === 'success') return <span className="status-pill status-success"><CheckCircle size={13} />连接成功</span>;
-  if (state === 'testing') return <span className="status-pill status-muted"><span className="status-dot" />测试中</span>;
-  if (state === 'failed') return <span className="status-pill status-warning"><WarningCircle size={13} />连接失败</span>;
-  if (state === 'incomplete') return <span className="status-pill status-warning"><WarningCircle size={13} />待补充</span>;
-  return <span className="status-pill status-muted"><span className="status-dot" />{configured ? '待检查' : '未配置'}</span>;
 }

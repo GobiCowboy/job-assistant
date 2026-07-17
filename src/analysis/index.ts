@@ -16,6 +16,12 @@ import type {
 } from '../shared/models/job';
 import type { ProfileModuleId } from '../shared/models/job';
 import { getProfileModulePatch } from '../profile';
+import {
+  fetchOfficialWallet,
+  requestOfficialCapability,
+  type OfficialWalletReporter,
+  type OfficialWalletSnapshot
+} from '../shared/services/official-api';
 
 const logger = createLogger();
 
@@ -31,45 +37,6 @@ interface DeepSeekChatResponse {
       content?: string;
     };
   }>;
-}
-
-interface OfficialCapabilityResponse {
-  result?: unknown;
-  error?: string;
-}
-
-async function fetchOfficialCapability(
-  settings: AiSettings,
-  capability: string,
-  body: Record<string, unknown>,
-  timeoutMs: number,
-  requestId: string = crypto.randomUUID()
-): Promise<OfficialCapabilityResponse> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/${capability}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${settings.apiKey}`,
-        'X-Request-Id': requestId
-      },
-      body: JSON.stringify(body),
-      signal: controller.signal
-    });
-    const payload = await response.json().catch(() => ({})) as OfficialCapabilityResponse;
-    if (!response.ok) throw new Error(payload.error || `官方服务请求失败（${response.status}）`);
-    if (!payload.result) throw new Error('官方服务没有返回业务结果。');
-    return payload;
-  } catch (cause) {
-    if (cause instanceof Error && (cause.name === 'AbortError' || /aborted/i.test(cause.message))) {
-      throw new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒）。请稍后重试。`);
-    }
-    throw cause;
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 async function createOfficialJobAnalysisRequestId(job: Job, profile: CandidateProfile): Promise<string> {
@@ -130,23 +97,20 @@ async function fetchChatCompletions(
   }
 }
 
-export async function testAiProviderConnection(settings: AiSettings): Promise<void> {
+export async function testAiProviderConnection(settings: AiSettings): Promise<OfficialWalletSnapshot | undefined> {
   if (!hasAiProviderConfig(settings)) {
     throw new Error('请先填写供应商、Base URL、模型名称和 API Key。');
   }
 
   if (isOfficialProvider(settings)) {
-    const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/wallet`, {
-      headers: { Authorization: `Bearer ${settings.apiKey}` }
-    });
-    if (!response.ok) throw new Error(`连接失败（${response.status}）`);
+    const wallet = await fetchOfficialWallet(settings);
     logger.info({
       module: 'analysis',
       action: 'ai_connection_tested',
       message: 'Tested managed AI service connection.',
       meta: { provider: 'official', model: 'managed' }
     });
-    return;
+    return wallet;
   }
 
   const response = await fetchChatCompletions(
@@ -198,7 +162,8 @@ interface NormalizedAnalysisPayload {
 export async function analyzeJobWithProvider(
   job: Job,
   profile: CandidateProfile,
-  settings: AiSettings
+  settings: AiSettings,
+  onWalletUpdate?: OfficialWalletReporter
 ): Promise<JobAnalysis> {
   if (!hasAiProviderConfig(settings)) {
     throw new Error('请先在 API 设置中配置供应商、Base URL、模型名称和 API Key。');
@@ -207,13 +172,12 @@ export async function analyzeJobWithProvider(
   let result: unknown;
   if (isOfficialProvider(settings)) {
     const requestId = await createOfficialJobAnalysisRequestId(job, profile);
-    result = (await fetchOfficialCapability(
+    result = await requestOfficialCapability(
       settings,
       'job-analysis',
       { job, profile },
-      AI_REQUEST_TIMEOUT_MS,
-      requestId
-    )).result;
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, requestId, onWalletUpdate }
+    );
   } else {
     const response = await fetchChatCompletions(
       settings,
@@ -266,20 +230,21 @@ export async function analyzeJobWithProvider(
 export async function enhanceCandidateProfileText(
   text: string,
   settings: AiSettings,
-  moduleId?: ProfileModuleId
+  moduleId?: ProfileModuleId,
+  onWalletUpdate?: OfficialWalletReporter
 ): Promise<CandidateProfileDraft> {
   if (!hasAiProviderConfig(settings)) {
     throw new Error('请先在 API 设置中配置供应商、Base URL、模型名称和 API Key。');
   }
 
   if (isOfficialProvider(settings)) {
-    const payload = await fetchOfficialCapability(
+    const result = await requestOfficialCapability(
       settings,
       'profile-enhancement',
       { text, ...(moduleId ? { moduleId } : {}) },
-      AI_REQUEST_TIMEOUT_MS
+      { timeoutMs: AI_REQUEST_TIMEOUT_MS, onWalletUpdate }
     );
-    return normalizeProfileDraft(payload.result);
+    return normalizeProfileDraft(result);
   }
 
   const response = await fetchChatCompletions(
@@ -335,12 +300,14 @@ export async function enhanceCandidateProfileText(
 export async function enhanceCandidateProfileModule(
   moduleId: ProfileModuleId,
   text: string,
-  settings: AiSettings
+  settings: AiSettings,
+  onWalletUpdate?: OfficialWalletReporter
 ): Promise<CandidateProfileModulePatch> {
   const draft = await enhanceCandidateProfileText(
     `请只处理画像模块 ${moduleId}。以下是用户提供的事实，请在不编造任何事实的前提下进行结构化和语言润色：\n${text}`,
     settings,
-    moduleId
+    moduleId,
+    onWalletUpdate
   );
 
   return getProfileModulePatch(draft, moduleId);

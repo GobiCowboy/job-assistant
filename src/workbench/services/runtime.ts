@@ -65,15 +65,16 @@ export async function saveAiSettings(settings: AiSettings): Promise<AiSettings> 
   return (response as { settings: AiSettings }).settings;
 }
 
-export async function testAiConnection(settings: AiSettings): Promise<void> {
+export async function testAiConnection(settings: AiSettings): Promise<AiSettings> {
   if (!hasAiProviderConfig(settings)) {
     throw new Error('请先补全供应商、Base URL、模型名称和 API Key。');
   }
   if (!hasChromeRuntime) {
     await new Promise((resolve) => window.setTimeout(resolve, 450));
-    return;
+    return settings;
   }
-  await send({ type: MESSAGE_TYPE.TEST_AI_CONNECTION, settings });
+  const response = await send({ type: MESSAGE_TYPE.TEST_AI_CONNECTION, settings });
+  return (response as { settings: AiSettings }).settings;
 }
 
 export async function enhanceProfileModule(moduleId: ProfileModuleId, text: string): Promise<CandidateProfileModulePatch> {

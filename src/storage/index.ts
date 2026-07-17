@@ -13,7 +13,7 @@ import type {
 import { createJobId } from '../shared/utils/jobs';
 import { mergeParsedRecord } from '../merge';
 import { DEFAULT_PROFILE_ID } from '../analysis';
-import { AI_PROVIDER_CONFIG } from '../shared/config/ai';
+import { AI_PROVIDER_CONFIG, hasAiProviderConfig, normalizeAiSettings } from '../shared/config/ai';
 
 const DB_NAME = 'job-collector';
 const DB_VERSION = 2;
@@ -157,7 +157,7 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
       considerCount: analyses.filter((analysis) => analysis.recommendation === 'consider').length,
       skipCount: analyses.filter((analysis) => analysis.recommendation === 'skip').length,
       providerLabel: aiSettings.providerLabel,
-      providerConfigured: Boolean(aiSettings.baseUrl && aiSettings.apiKey && aiSettings.model),
+      providerConfigured: hasAiProviderConfig(aiSettings),
       profileConfigured: Boolean(profile && profile.resumeSummary.trim() && profile.targetRoles.length > 0),
       latestRun,
       latestSkillInsight
@@ -172,9 +172,7 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
       store.get(AI_SETTINGS_KEY)
     );
 
-    return record?.value ?? {
-      ...AI_PROVIDER_CONFIG
-    };
+    return normalizeAiSettings(record?.value ?? { ...AI_PROVIDER_CONFIG });
   }
 
   async saveAiSettings(settings: AiSettings): Promise<void> {
@@ -182,7 +180,7 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
     const transaction = db.transaction(SETTINGS_STORE, 'readwrite');
     transaction.objectStore(SETTINGS_STORE).put({
       key: AI_SETTINGS_KEY,
-      value: settings
+      value: normalizeAiSettings(settings)
     });
     await promisifyTransaction(transaction);
   }

@@ -113,7 +113,7 @@ export function App() {
   }
   if (page === 'profile') content = <ProfilePage profile={data.profile} onSaved={(profile) => updateData({ profile })} onNotify={notify} />;
   if (page === 'resume') content = <ResumePage data={data} onUpdate={updateData} onNotify={notify} />;
-  if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); }} onNotify={notify} />;
+  if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); return saved; }} onNotify={notify} />;
 
   return (
     <AppShell page={page} windowMode={windowMode} onNavigate={setPage} onWindowToggle={() => void toggleWindow()} onRefresh={() => void refresh()}>

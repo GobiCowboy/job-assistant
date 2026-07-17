@@ -249,12 +249,31 @@ export interface ResumeDocument {
   updatedAt: string;
 }
 
-export interface AiSettings {
+export type AiSettingsMode = 'official' | 'custom';
+export type AiConnectionStatus = 'untested' | 'success' | 'failed';
+
+export interface AiProviderProfile {
   providerId: string;
   providerLabel: string;
   baseUrl: string;
   apiKey: string;
   model: string;
+  connectionStatus?: AiConnectionStatus;
+  lastTestedAt?: string;
+  lastTestError?: string;
+}
+
+export interface OfficialAiProfile extends AiProviderProfile {
+  accountId?: string;
+  keyPrefix?: string;
+  remainingCredits?: number;
+  creditsUpdatedAt?: string;
+}
+
+export interface AiSettings extends AiProviderProfile {
+  activeMode?: AiSettingsMode;
+  officialProfile?: OfficialAiProfile;
+  customProfile?: AiProviderProfile;
 }
 
 export type AnalysisRecommendation = 'apply' | 'consider' | 'skip';

@@ -315,13 +315,19 @@ interface AiSettings {
   baseUrl: string
   apiKey: string
   model: string
+  activeMode?: 'official' | 'custom'
+  officialProfile?: OfficialAiProfile
+  customProfile?: AiProviderProfile
 }
 ```
 
 - 官方模式中 `model` 为空，模型由 Model API 托管。
 - 自定义 Provider 模式中 `model` 必填。
+- 官方和自定义配置分别持久化，切换 Tab 或启用其中一方不会清空另一方。
+- `connectionStatus`、`lastTestedAt` 和 `lastTestError` 按 Profile 保存，重新进入页面仍保留测试状态。
+- `OfficialAiProfile` 保存匿名 `accountId`、`keyPrefix`、`remainingCredits` 和余额更新时间。
 - `apiKey` 只保存在 IndexedDB `settings` Store，不进入 Job、分析导出或日志。
-- API Key 对应 Model API 的匿名钱包，插件不保存服务器 `account_id`。
+- API Key 对应 Model API 的匿名钱包；插件只保存不具备登录能力的服务器 `accountId` 用于展示，不建立账号体系。
 
 ## 外部数据边界
 

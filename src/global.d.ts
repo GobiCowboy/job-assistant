@@ -4,4 +4,13 @@ declare const __JOB_COLLECTOR_AI_CONFIG__: {
   baseUrl: string;
   apiKey: string;
   model: string;
+  activeMode?: 'official' | 'custom';
+  customProfile?: {
+    providerId: string;
+    providerLabel: string;
+    baseUrl: string;
+    apiKey: string;
+    model: string;
+    connectionStatus?: 'untested' | 'success' | 'failed';
+  };
 };

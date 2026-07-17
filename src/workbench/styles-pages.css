@@ -742,7 +742,11 @@ td.checkbox-cell {
 
 /* API settings */
 .settings-layout { display: grid; grid-template-columns: minmax(520px, 1.35fr) minmax(280px, .65fr); gap: 14px; min-height: 0; height: 100%; overflow: hidden; }
-.settings-form { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.settings-form { display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; }
+.settings-mode-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-bottom: 1px solid var(--line); background: var(--surface-subtle); }
+.settings-mode-tabs button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--muted); background: transparent; font-weight: 750; }
+.settings-mode-tabs button:hover { color: var(--text); background: var(--surface); }
+.settings-mode-tabs button.is-active { color: var(--primary); border-color: var(--line); background: var(--surface); box-shadow: 0 4px 16px rgba(31, 42, 36, .07); }
 .settings-status { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
 .settings-status > div:nth-child(2) { display: grid; gap: 3px; }
 .settings-status span, .settings-status small { color: var(--muted); font-size: 11px; }
@@ -764,6 +768,28 @@ td.checkbox-cell {
 .secret-input input { border: 0; background: transparent; }
 .secret-input button { display: grid; place-items: center; width: 38px; height: 38px; border: 0; color: var(--muted); background: transparent; }
 .settings-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.official-settings-panel, .custom-settings-panel { display: grid; gap: 16px; }
+.credit-card { position: relative; display: flex; align-items: flex-start; justify-content: space-between; min-height: 156px; padding: 22px; overflow: hidden; border: 1px solid #bfd8c7; border-radius: var(--radius-md); color: #173c2a; background: radial-gradient(circle at 88% 18%, rgba(255,255,255,.9), transparent 26%), linear-gradient(135deg, #eef8ef 0%, #dcefe2 58%, #cde5d7 100%); }
+.credit-card::after { position: absolute; right: -32px; bottom: -54px; width: 180px; height: 120px; border: 24px solid rgba(30, 101, 65, .07); border-radius: 50%; content: ''; }
+.credit-card > div { position: relative; z-index: 1; display: grid; gap: 7px; }
+.credit-card > svg { position: relative; z-index: 1; color: #28734c; }
+.credit-card span { color: #50705f; font-size: 12px; font-weight: 700; }
+.credit-card strong { font-family: Georgia, 'Times New Roman', serif; font-size: 48px; line-height: 1; letter-spacing: -.04em; }
+.credit-card strong small { font-family: inherit; font-size: 18px; letter-spacing: 0; }
+.credit-card p { margin: 2px 0 0; color: #50705f; font-size: 12px; }
+.credit-card.is-exhausted { border-color: #ecc8a8; color: #683b16; background: radial-gradient(circle at 88% 18%, rgba(255,255,255,.9), transparent 26%), linear-gradient(135deg, #fff7e8, #f7e2c6); }
+.credit-card.is-exhausted > svg { color: #b66a2b; }
+.credit-card.is-low { border-color: #e3d3a7; color: #5d4b19; background: radial-gradient(circle at 88% 18%, rgba(255,255,255,.9), transparent 26%), linear-gradient(135deg, #fffdf1, #efe7c7); }
+.credit-warning { display: flex; align-items: center; gap: 8px; margin-top: -6px; padding: 10px 12px; border: 1px solid #efcfac; border-radius: var(--radius-sm); color: #8a4c17; background: #fff8ec; font-size: 12px; font-weight: 700; }
+.account-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.account-facts > div { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 7px; min-width: 0; padding: 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-subtle); }
+.account-facts svg { grid-row: 1 / span 2; align-self: center; color: var(--primary); }
+.account-facts span { color: var(--muted); font-size: 10px; }
+.account-facts strong { overflow: hidden; font-family: 'SFMono-Regular', Consolas, monospace; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.settings-key-field { display: grid; gap: 6px; }
+.settings-key-field > span { color: var(--muted); font-size: 12px; }
+.official-actions { display: grid; grid-template-columns: 1.25fr 1fr 1fr; }
+.official-actions .button { justify-content: center; }
 .pane-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 12px; }
 .settings-note { align-self: start; padding: 22px; overflow: auto; }
 .settings-note h2 { margin: 16px 0 8px; }

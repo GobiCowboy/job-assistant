@@ -184,6 +184,7 @@ export interface TestAiConnectionResponse {
   ok: true;
   providerLabel: string;
   model: string;
+  settings: AiSettings;
 }
 
 export interface RuntimeErrorResponse {

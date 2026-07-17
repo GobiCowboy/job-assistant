@@ -31,10 +31,17 @@ describe('testAiProviderConnection', () => {
   });
 
   it('checks the managed wallet without sending a model', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ balances: [] }), { status: 200 }));
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      wallet: { accountId: 'acc_test', keyPrefix: 'sk_live_test', balance: 12 },
+      balances: [{ resource: 'job.assistant.credit', balance: 12 }]
+    }), { status: 200 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(testAiProviderConnection(createOfficialSettings())).resolves.toBeUndefined();
+    await expect(testAiProviderConnection(createOfficialSettings())).resolves.toMatchObject({
+      accountId: 'acc_test',
+      keyPrefix: 'sk_live_test',
+      remainingCredits: 12
+    });
     expect(fetchMock).toHaveBeenCalledWith(
       'https://model-api.gobicowboy.cn/v1/wallet',
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer official-key' }) })
