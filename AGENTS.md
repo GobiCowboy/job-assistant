@@ -7,6 +7,7 @@
 - 默认使用中文。
 - 开发前先读项目文档，不凭记忆直接改代码。
 - 变更产品边界时，先更新 PRD 或对应架构文档。
+- 涉及支付、额度、API Key 或官方模型能力时，先阅读 `/Users/jago/Documents/docker/data/obsidian/一以贯之/知识库/claude/119_付费项目扩展规范.md`。
 
 ## 必读入口
 
