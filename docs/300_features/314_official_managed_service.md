@@ -25,8 +25,9 @@
 ## 安全规则
 
 - 官方请求不包含 `model`、`messages` 或云 API Key。
-- 每次调用携带随机 `X-Request-Id`。
-- 购买页回填只接受 Billing 正式源站。
+- 职位分析按职位、画像更新时间和 Prompt 版本生成稳定 `X-Request-Id`，同一快照重试不重复扣费；其他一次性操作使用独立 ID。
+- 购买页回填只接受 Billing 正式源站，并在付款前写入 pending Key；支付回调到账后该 Key 自动激活。
+- Billing 必须取得扩展后台或设置窗口的保存确认后，才允许从插件购买流程进入收银台。
 - 自定义 Provider 保持原有 OpenAI-compatible 路径，与官方模式分支隔离。
 
 ## 验收

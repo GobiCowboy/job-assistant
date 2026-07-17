@@ -21,8 +21,8 @@ const logger = createLogger();
 
 export const DEFAULT_PROFILE_ID = 'default-profile';
 export const ANALYSIS_PROMPT_VERSION = 'v0.2.0-deepseek-json-1';
-/** 单次模型请求超时，避免错误 API 地址把批量分析卡死 */
-export const AI_REQUEST_TIMEOUT_MS = 20_000;
+/** 真实托管模型通常需要几十秒，仍保留上限避免异常请求永久挂起。 */
+export const AI_REQUEST_TIMEOUT_MS = 90_000;
 export const AI_TEST_TIMEOUT_MS = 12_000;
 
 interface DeepSeekChatResponse {
@@ -42,7 +42,8 @@ async function fetchOfficialCapability(
   settings: AiSettings,
   capability: string,
   body: Record<string, unknown>,
-  timeoutMs: number
+  timeoutMs: number,
+  requestId: string = crypto.randomUUID()
 ): Promise<OfficialCapabilityResponse> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -52,7 +53,7 @@ async function fetchOfficialCapability(
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${settings.apiKey}`,
-        'X-Request-Id': crypto.randomUUID()
+        'X-Request-Id': requestId
       },
       body: JSON.stringify(body),
       signal: controller.signal
@@ -69,6 +70,20 @@ async function fetchOfficialCapability(
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function createOfficialJobAnalysisRequestId(job: Job, profile: CandidateProfile): Promise<string> {
+  const snapshot = JSON.stringify({
+    capability: 'job-analysis',
+    jobId: job.id,
+    jobUpdatedAt: job.lastUpdatedAt,
+    profileId: profile.id,
+    profileUpdatedAt: profile.updatedAt,
+    promptVersion: ANALYSIS_PROMPT_VERSION
+  });
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(snapshot));
+  const hex = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `job-analysis-${hex}`;
 }
 
 async function fetchChatCompletions(
@@ -191,7 +206,14 @@ export async function analyzeJobWithProvider(
 
   let result: unknown;
   if (isOfficialProvider(settings)) {
-    result = (await fetchOfficialCapability(settings, 'job-analysis', { job, profile }, AI_REQUEST_TIMEOUT_MS)).result;
+    const requestId = await createOfficialJobAnalysisRequestId(job, profile);
+    result = (await fetchOfficialCapability(
+      settings,
+      'job-analysis',
+      { job, profile },
+      AI_REQUEST_TIMEOUT_MS,
+      requestId
+    )).result;
   } else {
     const response = await fetchChatCompletions(
       settings,

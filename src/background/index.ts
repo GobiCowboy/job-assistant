@@ -319,13 +319,13 @@ async function analyzeJobById(jobId: string): Promise<RuntimeResponse> {
     throw new Error(`Job not found: ${jobId}`);
   }
 
-  // 单条分析也加总超时，防止 fetch abort 失效时 SW 一直挂起
+  // 略长于模型层超时，确保模型层能先返回可读错误。
   const analysis = await Promise.race([
     analyzeJobWithProvider(job, profile, settings),
     new Promise<never>((_, reject) => {
       setTimeout(() => {
-        reject(new Error('分析超时（22 秒）。请检查 API 设置与网络后重试。'));
-      }, 22_000);
+        reject(new Error('分析超时（95 秒）。请检查 API 设置与网络后重试。'));
+      }, 95_000);
     })
   ]);
   await storage.saveJobAnalysis(analysis);

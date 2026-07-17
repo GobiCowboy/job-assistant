@@ -12,7 +12,7 @@ import { analysisScoreToPercent } from '../utils/score';
 /** 连续硬失败次数达到后熔断（超时/鉴权等一次就停，避免 60 条逐条空等） */
 const BATCH_HARD_FAIL_LIMIT = 1;
 /** 单条分析：UI ↔ background 消息硬超时（需略大于模型请求超时） */
-const ANALYZE_MESSAGE_TIMEOUT_MS = 25_000;
+const ANALYZE_MESSAGE_TIMEOUT_MS = 100_000;
 
 interface Props {
   data: WorkbenchData;

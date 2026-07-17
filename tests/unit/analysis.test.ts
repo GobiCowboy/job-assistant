@@ -77,6 +77,38 @@ describe('analyzeJobWithProvider', () => {
     expect(body).not.toHaveProperty('model');
     expect(body).not.toHaveProperty('messages');
   });
+
+  it('reuses the request id for the same job and profile snapshot', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(JSON.stringify({
+        result: {
+          scoreOverall: 4.2,
+          recommendation: 'apply',
+          roleType: 'AI 产品经理',
+          matchedSkills: [],
+          missingSkills: [],
+          hardStops: [],
+          softGaps: [],
+          strengths: [],
+          risks: [],
+          salaryFit: 'ok',
+          locationFit: 'match',
+          summary: '适合投递',
+          nextAction: '准备简历',
+          confidence: 'high'
+        }
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } })));
+    vi.stubGlobal('fetch', fetchMock);
+    const job = createJob('job-1', []);
+    const profile = createDefaultCandidateProfile();
+
+    await analyzeJobWithProvider(job, profile, createOfficialSettings());
+    await analyzeJobWithProvider(job, profile, createOfficialSettings());
+
+    const firstHeaders = fetchMock.mock.calls[0][1]?.headers as Record<string, string>;
+    const secondHeaders = fetchMock.mock.calls[1][1]?.headers as Record<string, string>;
+    expect(firstHeaders['X-Request-Id']).toMatch(/^job-analysis-[a-f0-9]{64}$/);
+    expect(secondHeaders['X-Request-Id']).toBe(firstHeaders['X-Request-Id']);
+  });
 });
 
 describe('extractJsonObject', () => {

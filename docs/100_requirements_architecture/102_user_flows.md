@@ -172,11 +172,11 @@ detailCaptured = true
 ↓
 创建订单并在支付宝完成支付
 ↓
+Billing 在付款前把 pending API Key 写入插件并等待保存确认
+↓
 Billing 异步回调发放 job.assistant.credit
 ↓
-支付页把 Base URL + API Key 写回插件
-↓
-API Key 保存到扩展本地
+插件内已保存的 API Key 自动激活，成功页仅自动补写兜底
 ↓
 插件直接调用 model-api.gobicowboy.cn
 ```
@@ -188,7 +188,9 @@ Billing 不参与后续职位分析或简历生成。
 - 单职位分析：发送 `job + profile` 到 `/v1/job-analysis`，不发送模型名，成功扣 1 次。
 - 简历生成：发送 `bucket + jobs + profile + template` 到 `/v1/resume-generation`，成功扣 1 次。
 - 画像润色：发送 `text + moduleId?` 到 `/v1/profile-enhancement`，成功扣 1 次。
-- 每次请求生成唯一 `X-Request-Id`；失败由 Model API 返还预扣额度。
+- 同一职位与画像快照生成稳定 `X-Request-Id`，超时重试不重复扣费；新快照使用新 ID。
+- 模型请求、Background 和 UI 分别使用 90 / 95 / 100 秒超时，保证内层先返回可读错误。
+- 上游失败由 Model API 返还预扣额度。
 
 ## 主流程八：模块化个人画像
 

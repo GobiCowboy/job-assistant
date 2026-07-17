@@ -75,8 +75,24 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
       void (async () => {
         try {
           await onSaved(next);
-          onNotify('已填入简历分析使用凭证');
+          if (event.source && typeof data.deliveryId === 'string') {
+            (event.source as WindowProxy).postMessage({
+              type: 'JOB_ASSISTANT_CREDENTIAL_APPLIED',
+              deliveryId: data.deliveryId,
+              ok: true
+            }, event.origin);
+          }
+          onNotify(data.credentialStatus === 'pending'
+            ? '使用凭证已保存，付款到账后自动生效'
+            : '使用凭证已保存，支付次数已到账');
         } catch (cause) {
+          if (event.source && typeof data.deliveryId === 'string') {
+            (event.source as WindowProxy).postMessage({
+              type: 'JOB_ASSISTANT_CREDENTIAL_APPLIED',
+              deliveryId: data.deliveryId,
+              ok: false
+            }, event.origin);
+          }
           onNotify(cause instanceof Error ? cause.message : '写入凭证失败', 'error');
         }
       })();
