@@ -75,6 +75,12 @@ v0.1 的质量目标不是功能多，而是采集链路稳定、数据不重复
 - 工作稿能转换回模板可消费的 ResumeDraft。
 - 自动保存和恢复 AI 初稿行为可验证。
 
+### Official Billing
+
+- 购买入口固定进入`/employee/`，不依赖Billing根商店台转发参数。
+- 扩展ID使用URL查询参数编码，缺少扩展ID时仍进入Employee商品页。
+- Billing来源校验继续使用纯origin，不把路径用于`postMessage`校验。
+
 ## MVP 验收清单
 
 - [ ] 智联列表页能捕获职位列表。

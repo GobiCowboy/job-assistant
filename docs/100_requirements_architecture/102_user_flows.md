@@ -168,7 +168,7 @@ detailCaptured = true
 ```text
 用户在设置页点击购买
 ↓
-打开 billing.gobicowboy.cn
+直接打开 billing.gobicowboy.cn/employee/ 并携带扩展ID
 ↓
 创建订单并在支付宝完成支付
 ↓
