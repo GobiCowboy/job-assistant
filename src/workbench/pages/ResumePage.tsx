@@ -898,6 +898,10 @@ async function openJobUrls(urls: string[]) {
         type: 'normal',
         focused: true
       });
+      if (created?.id === undefined) {
+        for (const url of unique) window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+      }
       targetWindowId = created.id;
       for (let index = 1; index < unique.length; index += 1) {
         await tabsApi.create({
@@ -1117,4 +1121,3 @@ function createDemoDraft(data: WorkbenchData, bucket: ResumeBucket, targetJobIds
     promptVersion: 'workbench-demo'
   };
 }
-

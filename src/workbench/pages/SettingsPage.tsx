@@ -14,6 +14,7 @@ import {
   OFFICIAL_MODEL_BASE_URL,
   updateAiProfile
 } from '../../shared/config/ai';
+import { buildEmployeeBillingUrl } from '../../shared/config/billing';
 import {
   CustomSettingsPanel,
   OfficialSettingsPanel,
@@ -116,7 +117,7 @@ export function SettingsPage({ settings, onSaved, onNotify }: Props) {
 
   const openOfficialPurchase = () => {
     const extId = typeof chrome !== 'undefined' && chrome.runtime?.id ? chrome.runtime.id : '';
-    const url = `${OFFICIAL_BILLING_ORIGIN}/?from=extension${extId ? `&extId=${encodeURIComponent(extId)}` : ''}`;
+    const url = buildEmployeeBillingUrl(OFFICIAL_BILLING_ORIGIN, extId);
     window.open(url, 'job-assistant-billing', 'width=920,height=720');
   };
 
