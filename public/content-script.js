@@ -5,8 +5,10 @@
   };
 
   const BRIDGE_SOURCE = 'job-collector-bridge';
-  const AUTO_HOVER_SELECTOR = '.jobinfo__name-row';
+  const ZHILIAN_AUTO_HOVER_SELECTOR = '.jobinfo__name-row';
+  const BOSS_AUTO_CLICK_SELECTOR = 'a[href*="/job_detail/"]';
   const AUTO_HOVER_INTERVAL_MS = 220;
+  const AUTO_CLICK_INTERVAL_MS = 900;
   const AUTO_HOVER_PAUSE_MS = 2500;
   const AUTO_HOVER_JOBS_CACHE_MS = 2500;
   const AUTO_HOVER_RETRY_MS = 45000;
@@ -106,7 +108,17 @@
   injectBridgeScript();
   listenBridgeMessages();
 
+  function getCurrentPlatform() {
+    const hostname = window.location.hostname;
+    if (hostname === 'zhipin.com' || hostname.endsWith('.zhipin.com')) return 'boss';
+    if (hostname === 'zhaopin.com' || hostname.endsWith('.zhaopin.com')) return 'zhilian';
+    return '';
+  }
+
   function isSearchResultPage() {
+    if (getCurrentPlatform() === 'boss') {
+      return getAllRows().length > 0;
+    }
     return window.location.pathname.indexOf('/sou/') !== -1;
   }
 
@@ -187,12 +199,24 @@
   }
 
   function parseJobIdFromHref(href) {
-    const match = String(href || '').match(/\/jobdetail\/([A-Z0-9]+)\.htm/i);
-    return match ? match[1].toUpperCase() : '';
+    const value = String(href || '');
+    const bossMatch = value.match(/\/job_detail\/([^/?#]+)\.html/i);
+    if (bossMatch) {
+      try {
+        return decodeURIComponent(bossMatch[1]).toUpperCase();
+      } catch {
+        return bossMatch[1].toUpperCase();
+      }
+    }
+    const zhilianMatch = value.match(/\/jobdetail\/([A-Z0-9]+)\.htm/i);
+    return zhilianMatch ? zhilianMatch[1].toUpperCase() : '';
   }
 
   function getRowLink(rowElement) {
-    return rowElement.querySelector('a[href*="/jobdetail/"]');
+    if (rowElement.matches && rowElement.matches('a[href*="/job_detail/"], a[href*="/jobdetail/"]')) {
+      return rowElement;
+    }
+    return rowElement.querySelector('a[href*="/job_detail/"], a[href*="/jobdetail/"]');
   }
 
   function getJobIdFromRow(rowElement) {
@@ -221,7 +245,25 @@
   }
 
   function getAllRows() {
-    return Array.prototype.slice.call(document.querySelectorAll(AUTO_HOVER_SELECTOR));
+    if (getCurrentPlatform() !== 'boss') {
+      return Array.prototype.slice.call(document.querySelectorAll(ZHILIAN_AUTO_HOVER_SELECTOR));
+    }
+
+    const seenJobIds = {};
+    return Array.prototype.slice
+      .call(document.querySelectorAll(BOSS_AUTO_CLICK_SELECTOR))
+      .filter(function (link) {
+        const jobId = parseJobIdFromHref(link.href);
+        const rect = link.getBoundingClientRect();
+        const belongsToLeftList = rect.right <= window.innerWidth * 0.55;
+        if (!jobId || !belongsToLeftList || seenJobIds[jobId]) return false;
+        seenJobIds[jobId] = true;
+        return true;
+      });
+  }
+
+  function getAutoCompleteSelectorLabel() {
+    return getCurrentPlatform() === 'boss' ? BOSS_AUTO_CLICK_SELECTOR : ZHILIAN_AUTO_HOVER_SELECTOR;
   }
 
   function buildListSignature(rows) {
@@ -283,7 +325,7 @@
     }
 
     log('info', 'auto_hover', 'bottom_reached', 'Reached the bottom of the current results page. Waiting for page changes.', {
-      selector: AUTO_HOVER_SELECTOR
+      selector: getAutoCompleteSelectorLabel()
     });
   }
 
@@ -524,6 +566,15 @@
     const link = getRowLink(rowElement);
     const target = link || rowElement;
 
+    if (getCurrentPlatform() === 'boss') {
+      autoHoverState.attemptedAtByJobId[jobId] = Date.now();
+      target.click();
+      log('info', 'auto_hover', 'job_clicked', 'Clicked one visible BOSS job card to reveal its detail panel.', {
+        jobId: jobId
+      });
+      return;
+    }
+
     dispatchHoverEvent(target, 'pointerover');
     dispatchHoverEvent(target, 'mouseover');
     dispatchHoverEvent(target, 'mouseenter');
@@ -565,9 +616,8 @@
     }
 
     try {
-      const rows = Array.prototype.slice
-        .call(document.querySelectorAll(AUTO_HOVER_SELECTOR))
-        .filter(isRowVisible);
+      const platform = getCurrentPlatform();
+      const rows = getAllRows().filter(isRowVisible);
 
       if (rows.length === 0) {
         scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
@@ -578,7 +628,7 @@
       const completedJobIds = {};
 
       jobs.forEach(function (job) {
-        if (job && job.platformJobId && job.detailCaptured) {
+        if (job && job.platform === platform && job.platformJobId && job.detailCaptured) {
           completedJobIds[String(job.platformJobId).toUpperCase()] = true;
         }
       });
@@ -599,7 +649,12 @@
 
       if (nextRow) {
         triggerAutoHover(nextRow, getJobIdFromRow(nextRow));
-        scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
+        scheduleAutoHover(platform === 'boss' ? AUTO_CLICK_INTERVAL_MS : AUTO_HOVER_INTERVAL_MS);
+        return;
+      }
+
+      if (platform === 'boss') {
+        scheduleAutoHover(AUTO_CLICK_INTERVAL_MS);
         return;
       }
 
@@ -635,7 +690,7 @@
     setPreviewSuppressActive(true);
 
     log('info', 'auto_hover', 'started', 'Auto detail completion started.', {
-      selector: AUTO_HOVER_SELECTOR
+      selector: getAutoCompleteSelectorLabel()
     });
 
     schedulePageWatch();

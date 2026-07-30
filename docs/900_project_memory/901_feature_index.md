@@ -8,7 +8,7 @@
 |------|------|------|------|----------|------|
 | 301 | Capture Layer | 已验收 | [301_capture_layer.md](../300_features/301_capture_layer.md) | `public/content-script.js`, `public/page-bridge.js`, `src/background/` | 观察式网络采集链路已稳定 |
 | 302 | Zhilian Parser | 已验收 | [302_zhilian_parser.md](../300_features/302_zhilian_parser.md) | `src/adapters/zhilian/`, `src/parser/` | 列表与详情解析已接入运行链路 |
-| 315 | BOSS Parser | 已验收 | [315_boss_parser.md](../300_features/315_boss_parser.md) | `src/adapters/boss/`, `public/boss-dom-capture.js`, `src/adapters/index.ts`, `src/parser/` | 观察式解析列表与详情；接口不可见时读取详情页可见 DOM；复用统一 Job、合并、存储和简历 URL 打开链路 |
+| 315 | BOSS Parser | 已验收 | [315_boss_parser.md](../300_features/315_boss_parser.md) | `src/adapters/boss/`, `public/boss-dom-capture.js`, `src/adapters/index.ts`, `src/parser/` | 观察式解析列表与详情；接口不可见时读取独立详情页或搜索页右侧详情面板；复用统一 Job、合并、存储和简历 URL 打开链路 |
 | 303 | Merge Layer | 已验收 | [303_merge_layer.md](../300_features/303_merge_layer.md) | `src/merge/` | `platform + platformJobId` 唯一合并 |
 | 304 | Storage Layer | 已验收 | [304_storage_layer.md](../300_features/304_storage_layer.md) | `src/storage/` | IndexedDB 本地持久化已完成 |
 | 305 | Auto Hover | 已验收 | [305_auto_hover.md](../300_features/305_auto_hover.md) | `public/content-script.js`, `src/popup/` | 当前页自动补全详情已完成 |
