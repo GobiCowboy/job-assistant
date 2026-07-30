@@ -168,7 +168,7 @@ detailCaptured = true
 ```text
 用户在设置页点击购买
 ↓
-直接打开 billing.gobicowboy.cn/employee/ 并携带扩展ID
+直接打开构建配置中的 Billing `/employee/` 入口并携带扩展 ID
 ↓
 创建订单并在支付宝完成支付
 ↓
@@ -178,7 +178,7 @@ Billing 异步回调发放 job.assistant.credit
 ↓
 插件内已保存的 API Key 自动激活，成功页仅自动补写兜底
 ↓
-插件直接调用 model-api.gobicowboy.cn
+插件直接调用构建配置中的 Model API
 ```
 
 Billing 不参与后续职位分析或简历生成。
@@ -186,7 +186,7 @@ Billing 不参与后续职位分析或简历生成。
 ## 官方业务接口流程
 
 - 单职位分析：发送 `job + profile` 到 `/v1/job-analysis`，不发送模型名，成功扣 1 次。
-- 简历生成：发送 `bucket + jobs + profile + template` 到 `/v1/resume-generation`，成功扣 1 次。
+- 简历生成：发送 `bucket + jobs + profile + template` 到 `/v1/resume-generation`，成功扣 3 次。
 - 画像润色：发送 `text + moduleId?` 到 `/v1/profile-enhancement`，成功扣 1 次。
 - 同一职位与画像快照生成稳定 `X-Request-Id`，超时重试不重复扣费；新快照使用新 ID。
 - 模型请求、Background 和 UI 分别使用 90 / 95 / 100 秒超时，保证内层先返回可读错误。

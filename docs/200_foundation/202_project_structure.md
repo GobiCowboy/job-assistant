@@ -13,8 +13,9 @@ Employee/
   tsconfig.json
   vite.config.ts
   popup.html
+  manifest.config.json
   public/
-    manifest.json
+    page-bridge.js
   docs/
     000_document_index.md
     PRD_Job_Collector_v0.1.md
@@ -24,6 +25,7 @@ Employee/
     900_project_memory/
   src/
     adapters/
+      boss/
       zhilian/
     background/
     capture/
@@ -71,8 +73,9 @@ Employee/
       models/
       types/
       utils/
+  manifest.config.json
   public/
-    manifest.json
+    page-bridge.js
   tests/
     unit/
   docs/
@@ -113,6 +116,7 @@ Employee/
 - 通用 Job Model 放在 `src/shared/models/`。
 - Parser 不写在 Content Script 里。
 - 页面原生 `fetch / XHR` 拦截逻辑放在 `src/content/page-bridge.ts`。
+- `manifest.config.json` 是源模板，官方服务端点在 Vite 构建时从环境变量注入到 `dist/manifest.json`；生产地址和凭证不提交到仓库。
 - IndexedDB 逻辑不写在 Popup 里。
 - React 页面不得直接调用 IndexedDB；统一通过 Runtime Client 和 Background。
 - 富文本转换放在 `src/resume/document.ts`，不得写在页面组件中。

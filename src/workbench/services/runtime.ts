@@ -1,5 +1,6 @@
 import type {
   AiSettings,
+  AiSettingsMode,
   CandidateProfile,
   CandidateProfileDraft,
   CandidateProfileModulePatch,
@@ -12,10 +13,11 @@ import { MESSAGE_TYPE, type RuntimeRequest, type RuntimeResponse } from '../../s
 import { createDefaultCandidateProfile } from '../../analysis';
 import type { WorkbenchData, WorkbenchRuntimeState } from '../types';
 import type { ProfileModuleId } from '../../shared/models/job';
-import { hasAiProviderConfig } from '../../shared/config/ai';
+import { activateAiProfile, hasAiProviderConfig } from '../../shared/config/ai';
 import { createMockWorkbenchData } from './mock';
 
 const hasChromeRuntime = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.sendMessage);
+const PROFILE_ENHANCEMENT_MESSAGE_TIMEOUT_MS = 190_000;
 const STORAGE_KEYS = {
   applied: 'appliedJobIds',
   drafts: 'resumeDraftsByBucket',
@@ -36,17 +38,37 @@ export async function loadWorkbenchData(): Promise<WorkbenchData> {
     getLocal<Record<string, ResumeDraft | undefined>>(STORAGE_KEYS.drafts, {}),
     getLocal<Record<string, ResumeDocument | undefined>>(STORAGE_KEYS.documents, {})
   ]);
+  const jobsState = jobsPayload as { jobs: Job[]; analyses: Record<string, JobAnalysis | undefined> };
+  const legacyFailureIds = jobsState.jobs
+    .filter((job) => isLegacyFailurePlaceholder(jobsState.analyses[job.id]))
+    .map((job) => job.id);
+  const analyses = { ...jobsState.analyses };
+  for (const jobId of legacyFailureIds) delete analyses[jobId];
+  if (hasChromeRuntime && legacyFailureIds.length) {
+    await send({ type: MESSAGE_TYPE.CLEAR_JOB_ANALYSES, jobIds: legacyFailureIds }).catch(() => undefined);
+  }
 
   return {
     state: state as WorkbenchRuntimeState,
-    jobs: (jobsPayload as { jobs: Job[] }).jobs,
-    analyses: (jobsPayload as { analyses: Record<string, JobAnalysis | undefined> }).analyses,
+    jobs: jobsState.jobs,
+    analyses,
     profile: (profileResponse as { profile: CandidateProfile | null }).profile ?? createDefaultCandidateProfile(),
     settings: (settingsResponse as { settings: AiSettings }).settings,
     appliedJobIds,
     resumeDrafts,
     resumeDocuments
   };
+}
+
+function isLegacyFailurePlaceholder(analysis?: JobAnalysis): boolean {
+  return Boolean(
+    analysis
+    && (
+      analysis.provider === 'demo'
+      || analysis.model === 'demo'
+      || analysis.promptVersion.includes('demo-failed')
+    )
+  );
 }
 
 export async function saveCandidateProfile(profile: CandidateProfileDraft): Promise<CandidateProfile> {
@@ -65,19 +87,41 @@ export async function saveAiSettings(settings: AiSettings): Promise<AiSettings> 
   return (response as { settings: AiSettings }).settings;
 }
 
-export async function testAiConnection(settings: AiSettings): Promise<AiSettings> {
-  if (!hasAiProviderConfig(settings)) {
+export async function testAiConnection(
+  settings: AiSettings,
+  mode: AiSettingsMode,
+  options?: { signal?: AbortSignal }
+): Promise<AiSettings> {
+  const candidate = activateAiProfile(settings, mode);
+  if (!hasAiProviderConfig(candidate)) {
     throw new Error('请先补全供应商、Base URL、模型名称和 API Key。');
   }
   if (!hasChromeRuntime) {
     await new Promise((resolve) => window.setTimeout(resolve, 450));
     return settings;
   }
-  const response = await send({ type: MESSAGE_TYPE.TEST_AI_CONNECTION, settings });
+  const response = await send({ type: MESSAGE_TYPE.TEST_AI_CONNECTION, settings, mode }, 30_000, options?.signal);
   return (response as { settings: AiSettings }).settings;
 }
 
-export async function enhanceProfileModule(moduleId: ProfileModuleId, text: string): Promise<CandidateProfileModulePatch> {
+export async function refreshOfficialWallet(settings: AiSettings): Promise<AiSettings> {
+  const candidate = activateAiProfile(settings, 'official');
+  if (!hasAiProviderConfig(candidate)) {
+    throw new Error('请先购买或填入求职助手使用凭证。');
+  }
+  if (!hasChromeRuntime) {
+    await new Promise((resolve) => window.setTimeout(resolve, 450));
+    return settings;
+  }
+  const response = await send({ type: MESSAGE_TYPE.REFRESH_OFFICIAL_WALLET, settings });
+  return (response as { settings: AiSettings }).settings;
+}
+
+export async function enhanceProfileModule(
+  moduleId: ProfileModuleId,
+  text: string,
+  options?: { signal?: AbortSignal }
+): Promise<CandidateProfileModulePatch> {
   if (!hasChromeRuntime) {
     const polished = text.split('\n').map((line) => line.trimEnd()).join('\n');
     if (moduleId === 'work') return { workExperiences: [polished] };
@@ -87,7 +131,11 @@ export async function enhanceProfileModule(moduleId: ProfileModuleId, text: stri
     if (moduleId === 'summary') return { resumeSummary: polished };
     return {};
   }
-  const response = await send({ type: MESSAGE_TYPE.ENHANCE_PROFILE_MODULE, moduleId, text });
+  const response = await send(
+    { type: MESSAGE_TYPE.ENHANCE_PROFILE_MODULE, moduleId, text },
+    PROFILE_ENHANCEMENT_MESSAGE_TIMEOUT_MS,
+    options?.signal
+  );
   return (response as { patch: CandidateProfileModulePatch }).patch;
 }
 
@@ -99,6 +147,18 @@ export async function saveDocument(document: ResumeDocument): Promise<void> {
 
 export async function saveDrafts(drafts: Record<string, ResumeDraft | undefined>): Promise<void> {
   await setLocal(STORAGE_KEYS.drafts, drafts);
+}
+
+export async function saveDraft(draft: ResumeDraft): Promise<void> {
+  const drafts = await getLocal<Record<string, ResumeDraft | undefined>>(STORAGE_KEYS.drafts, {});
+  await setLocal(STORAGE_KEYS.drafts, upsertResumeDraftRecord(drafts, draft));
+}
+
+export function upsertResumeDraftRecord(
+  drafts: Record<string, ResumeDraft | undefined>,
+  draft: ResumeDraft
+): Record<string, ResumeDraft | undefined> {
+  return { ...drafts, [draft.bucketId]: draft };
 }
 
 export async function setAppliedJobIds(ids: string[]): Promise<void> {
@@ -150,9 +210,9 @@ export async function clearAllData(): Promise<void> {
 
 export async function runMessage(
   message: RuntimeRequest,
-  options?: { timeoutMs?: number }
+  options?: { timeoutMs?: number; signal?: AbortSignal }
 ): Promise<RuntimeResponse> {
-  return send(message, options?.timeoutMs);
+  return send(message, options?.timeoutMs, options?.signal);
 }
 
 export async function setWorkbenchWindowMode(mode: 'half' | 'maximized'): Promise<void> {
@@ -181,20 +241,41 @@ export async function setWorkbenchWindowMode(mode: 'half' | 'maximized'): Promis
   });
 }
 
-async function send(message: RuntimeRequest, timeoutMs = 30_000): Promise<RuntimeResponse> {
+async function send(
+  message: RuntimeRequest,
+  timeoutMs = 30_000,
+  signal?: AbortSignal
+): Promise<RuntimeResponse> {
   return new Promise((resolve, reject) => {
     let settled = false;
+    const cleanup = () => {
+      window.clearTimeout(timer);
+      signal?.removeEventListener('abort', abort);
+    };
+    const abort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(createAbortError());
+    };
 
     const timer = window.setTimeout(() => {
       if (settled) return;
       settled = true;
+      cleanup();
       reject(new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒）。请检查 API 设置、网络，或重新加载扩展。`));
     }, timeoutMs);
+
+    if (signal?.aborted) {
+      abort();
+      return;
+    }
+    signal?.addEventListener('abort', abort, { once: true });
 
     chrome.runtime.sendMessage(message, (response: RuntimeResponse | undefined) => {
       if (settled) return;
       settled = true;
-      window.clearTimeout(timer);
+      cleanup();
 
       const runtimeError = chrome.runtime.lastError;
       if (runtimeError) {
@@ -212,6 +293,16 @@ async function send(message: RuntimeRequest, timeoutMs = 30_000): Promise<Runtim
       resolve(response);
     });
   });
+}
+
+function createAbortError(): Error {
+  const error = new Error('用户已停止等待。');
+  error.name = 'AbortError';
+  return error;
+}
+
+export function isAbortError(cause: unknown): boolean {
+  return cause instanceof Error && cause.name === 'AbortError';
 }
 
 async function getLocal<T>(key: string, fallback: T): Promise<T> {

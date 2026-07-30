@@ -39,19 +39,21 @@ npm test
 
 ```text
 providerId = official
-baseUrl = https://model-api.gobicowboy.cn/v1
-apiKey = 支付后获得的 sk_live_...
+baseUrl = 构建时注入的官方 Model API 地址
+apiKey = 支付后获得的本地凭证
 model = 空；由服务器托管
 ```
 
 自定义模式仍需要 `baseUrl + apiKey + model`。
 
-Manifest 必须保留以下 host permissions：
+构建时需要提供以下环境变量（可参考仓库根目录 `.env.example`）：
 
 ```text
-https://billing.gobicowboy.cn/*
-https://model-api.gobicowboy.cn/*
+VITE_OFFICIAL_MODEL_BASE_URL=https://<your-model-api>/v1
+VITE_OFFICIAL_BILLING_ORIGIN=https://<your-billing-site>
 ```
+
+Vite 会根据这两个变量生成 `dist/manifest.json`。生产地址只存在于本地构建配置和构建产物，不写入源码；API Key 只保存在扩展本地。
 
 API Key 只能保存在扩展本地，不写代码、日志、导出文件或截图。
 

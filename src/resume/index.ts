@@ -14,6 +14,10 @@ import type {
 } from '../shared/models/job';
 import { requestOfficialCapability, type OfficialWalletReporter } from '../shared/services/official-api';
 import {
+  buildResumeGenerationContractPrompt,
+  JOB_ASSISTANT_PROMPT_CONTRACT_VERSION
+} from '../shared/ai/job-assistant-ai-contract.generated';
+import {
   buildResumeHtmlDocumentFromSheet,
   getDefaultResumeTemplateId,
   getResumeTemplateContentBudget,
@@ -79,7 +83,7 @@ interface BucketDraft {
   keywords: Map<string, number>;
 }
 
-export const RESUME_DRAFT_PROMPT_VERSION = 'v0.3.1-resume-packaging-2';
+export const RESUME_DRAFT_PROMPT_VERSION = JOB_ASSISTANT_PROMPT_CONTRACT_VERSION;
 export const RESUME_ONE_PAGE_LIMITS = {
   summaryMaxChars: 150,
   sectionsMax: 6,
@@ -101,6 +105,8 @@ export interface ResumeRenderOptions {
   templateId?: ResumeTemplateId;
   /** preview：紧凑 A4 供工作台缩放；print：导出/打印 */
   documentMode?: 'preview' | 'print';
+  /** 用户编辑预览时保留原文；AI 生成和图片导出仍使用单页内容预算。 */
+  preserveDraftContent?: boolean;
 }
 
 export interface ResumeDraftGenerateOptions {
@@ -215,26 +221,28 @@ export async function generateResumeDraftWithProvider(
   const templateId = options.templateId ?? getDefaultResumeTemplateId();
   const contentGuide = getResumeTemplateContentGuide(templateId);
   const bucketJobs = jobs.filter((job) => bucket.jobIds.includes(job.id)).slice(0, 8);
+  const promptInput = {
+    bucket,
+    jobs: bucketJobs,
+    profile,
+    template: {
+      id: templateId,
+      templateName: contentGuide.templateName,
+      writingStyle: contentGuide.writingStyle,
+      contentBudget: contentGuide.contentBudget,
+      sectionPlan: contentGuide.sectionPlan,
+      exampleDraft: contentGuide.exampleDraft
+    }
+  };
   let result: unknown;
 
   if (isOfficialProvider(settings)) {
-    result = await requestOfficialCapability(settings, 'resume-generation', {
-        bucket,
-        jobs: bucketJobs,
-        profile,
-        template: {
-          id: templateId,
-          templateName: contentGuide.templateName,
-          writingStyle: contentGuide.writingStyle,
-          contentBudget: contentGuide.contentBudget,
-          sectionPlan: contentGuide.sectionPlan,
-          exampleDraft: contentGuide.exampleDraft
-        }
-      }, {
-        timeoutMs: 120_000,
+    result = await requestOfficialCapability(settings, 'resume-generation', promptInput, {
+        timeoutMs: 180_000,
         onWalletUpdate: options.onWalletUpdate
       });
   } else {
+    const prompt = buildResumeGenerationContractPrompt(promptInput);
     const endpoint = `${settings.baseUrl.replace(/\/$/, '')}/chat/completions`;
     const response = await fetch(endpoint, {
       method: 'POST',
@@ -244,11 +252,12 @@ export async function generateResumeDraftWithProvider(
       },
       body: JSON.stringify({
         model: settings.model,
-        temperature: 0.45,
+        temperature: prompt.temperature,
+        ...buildResumeThinkingOptions(settings, prompt.thinkingBudget),
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: buildResumeDraftSystemPrompt() },
-          { role: 'user', content: buildResumeDraftUserPrompt(bucket, bucketJobs, profile, contentGuide) }
+          { role: 'system', content: prompt.system },
+          { role: 'user', content: prompt.user }
         ]
       })
     });
@@ -278,6 +287,22 @@ export async function generateResumeDraftWithProvider(
 
   assertResumeDraftReady(draft, bucket.id);
   return draft;
+}
+
+function buildResumeThinkingOptions(
+  settings: AiSettings,
+  thinkingBudget?: number
+): Record<string, unknown> {
+  if (settings.providerId === 'deepseek' || settings.baseUrl.includes('api.deepseek.com')) {
+    return { thinking: { type: 'enabled' } };
+  }
+  if (settings.providerId === 'bailian' || settings.baseUrl.includes('dashscope.aliyuncs.com')) {
+    return {
+      enable_thinking: true,
+      ...(thinkingBudget ? { thinking_budget: thinkingBudget } : {})
+    };
+  }
+  return {};
 }
 
 export function isResumeDraftReady(draft: ResumeDraft | undefined, bucketId?: string): draft is ResumeDraft {
@@ -326,206 +351,6 @@ export function createResumeFilename(bucket: ResumeBucket, format: ResumeImageFo
 
 export function createResumeHtmlFilename(bucket: ResumeBucket): string {
   return `${sanitizeFilename(bucket.name)}-resume.html`;
-}
-
-function buildResumeDraftSystemPrompt(): string {
-  return [
-    '你是资深中文简历策略顾问 + 包装写手，服务跳槽与跨行业转型候选人。',
-    '你写的不是流水账复述，而是：用目标岗位的语言，把用户真实经历“翻译”成 HR 6 秒能看懂、愿意往下看的一页简历。',
-    '输入包括：简历模板栏目规划、用户画像事实、简历桶策略、目标职位 JD。',
-    '除姓名、照片、电话、邮箱、城市等基础信息由系统直接渲染外，title 与 sections 正文全部由你输出。',
-    '',
-    '【包装原则——必须做到】',
-    '1. 以目标岗位为中心重排叙事：先写对目标最有说服力的经历/项目，检测、实验室等背景要翻译成可迁移能力（如流程、质量、跨部门协作、数据记录、交付闭环），不要只剩“做测试”。',
-    '2. 职业简介要像“投递主张”：身份定位 + 转型/优势故事 + 3 个能力支柱 + 能交付什么；避免“具备…背景，熟悉…工具”的空泛套话。',
-    '3. 每条 bullet 用强动词开头，结构尽量是：动作 + 场景/对象 + 方法/工具 + 结果/价值；没有精确数字时，可用“保障按期交付”“支撑版本上线”“提升协作效率”等不造假的结果表述，禁止编造百分比、营收、用户量。',
-    '4. 经历标题要具体且面向目标岗，例如「AI 应用产品从 0 到 1 全流程交付」「第三方检测场景下的多方协同与交付管理」，禁止「能力亮点」「工作内容」。',
-    '5. 技能区必须精选：只保留与目标岗位高度相关、且用户画像能支撑的 8-12 个词；砍掉堆砌感强、与目标岗弱相关的技术名词（除非目标岗明确需要开发深度）。',
-    '6. 允许“职能转译包装”：把开发/检测事实写成产品、需求、交付、用户、协作语言，但底层事实必须来自画像。',
-    '',
-    '【事实红线——绝对禁止】',
-    '禁止编造公司、学校、学历、证书、项目名称、任职时间、团队规模、量化业绩、未做过的职责。',
-    '画像没写清的，用“参与/协助/负责其中一环/独立完成某模块”等诚实措辞，不要升级成“主导公司战略/带团队 N 人”。',
-    '',
-    '【结构与输出】',
-    '只输出 JSON，不要 Markdown、不要解释。',
-    '优先输出 sections；栏目标题、顺序、kind 必须遵循模板 sectionPlan。',
-    'sections[].kind 只能是 paragraph | list | experience | tags。',
-    'paragraph 用 content；list 用 bullets；experience 用 items（title/subtitle/text/bullets/tags）；tags 用 tags。',
-    'title 是页眉求职意向/岗位定位，要贴合目标岗簇，例如「AI 产品经理」「AI 应用产品经理」。',
-    '不要在正文列出目标公司名单、薪资期望、求职城市列表。',
-    'experience 每项 2-3 条 bullet；tags 8-12 个且短；教育只写画像明确事实，没有就省略或空数组。',
-    '必须遵守模板 contentBudget 单页预算，信息过多时删弱相关内容，而不是平均稀释。'
-  ].join('\n');
-}
-
-function buildResumeDraftUserPrompt(
-  bucket: ResumeBucket,
-  bucketJobs: Job[],
-  profile: CandidateProfile,
-  contentGuide: ReturnType<typeof getResumeTemplateContentGuide>
-): string {
-  const safeProfile = {
-    name: profile.name || '',
-    age: profile.age || '',
-    phone: profile.phone || '',
-    email: profile.email || '',
-    currentCity: profile.currentCity || '',
-    targetRoles: profile.targetRoles,
-    targetCities: profile.targetCities,
-    remotePreference: profile.remotePreference,
-    salaryExpectation: profile.salaryExpectation || '',
-    skills: profile.skills,
-    strengths: profile.strengths,
-    workExperiences: profile.workExperiences,
-    projectExperiences: profile.projectExperiences,
-    educationExperiences: profile.educationExperiences,
-    avoidKeywords: profile.avoidKeywords,
-    resumeSummary: profile.resumeSummary
-  };
-  const safeBucket = {
-    name: bucket.name,
-    roleFamily: bucket.roleFamily,
-    functionArea: bucket.functionArea,
-    sharedKeywords: bucket.sharedKeywords,
-    resumeAngle: bucket.resumeAngle,
-    evidenceSummary: bucket.evidenceSummary
-  };
-  const safeJobs = bucketJobs.map((job) => ({
-    title: job.title,
-    company: job.company,
-    salary: job.salary,
-    city: job.city,
-    education: job.education,
-    experience: job.experience,
-    skills: job.skills,
-    description: job.description.slice(0, 1600),
-    url: job.url
-  }));
-  const targetKeywordPool = collectTargetKeywordPool(bucketJobs, bucket);
-  const packagingBrief = buildPackagingBrief(profile, bucket, bucketJobs);
-
-  return [
-    '请为当前目标岗位簇生成一份“包装到位、但事实诚实”的中文一页简历草稿。',
-    'HR 只会快速扫：标题是否对口、简介是否有故事、经历是否像目标岗、技能是否干净。',
-    '',
-    '【本次包装任务】',
-    packagingBrief,
-    '',
-    '【目标关键词池】（优先自然融入简介/经历/技能；不要整表粘贴；技能区只保留最相关的 8-12 个）',
-    targetKeywordPool.join('、') || '（从目标 JD 中自行提炼）',
-    '',
-    '【写作要求补充】',
-    '- 技能区：做减法。用户技能很多时，按目标岗相关性排序并删弱项；可把开发栈收敛为 3-5 个代表性技术 + 产品/AI 方法词。',
-    '- 经历区：检测背景不要删，但要“转译”为质量意识、标准流程、多方协同、按时交付等可迁移能力，并服务转型叙事。',
-    '- 项目区：突出 0-1、上架/交付、用户反馈迭代、大模型能力落地，语言尽量贴近产品经理/AI 应用岗位。',
-    '- 简介：禁止空泛形容词堆砌；要让人一眼看出“从哪来、到哪去、凭什么能胜任”。',
-    '- 严格按模板栏目结构输出，内容必须重写，禁止照抄示例 JSON 的前端/通用句子。',
-    '',
-    `模板内容规划: ${JSON.stringify(
-      {
-        templateName: contentGuide.templateName,
-        writingStyle: contentGuide.writingStyle,
-        contentBudget: contentGuide.contentBudget,
-        sectionPlan: contentGuide.sectionPlan
-      },
-      null,
-      2
-    )}`,
-    '',
-    `示例 JSON（仅学结构）: ${JSON.stringify(contentGuide.exampleDraft, null, 2)}`,
-    '',
-    `用户画像（事实源，不可编造）: ${JSON.stringify(safeProfile, null, 2)}`,
-    '',
-    `简历桶策略: ${JSON.stringify(safeBucket, null, 2)}`,
-    '',
-    `目标职位样本: ${JSON.stringify(safeJobs, null, 2)}`,
-    '',
-    'JSON 字段必须严格包含：',
-    JSON.stringify(
-      {
-        title: '面向目标岗位的定位标题，如 AI 产品经理',
-        sections: [
-          {
-            title: '职业简介',
-            kind: 'paragraph',
-            content: '有主张、有转型逻辑、有能力支柱的简介'
-          },
-          {
-            title: '核心经历',
-            kind: 'experience',
-            items: [
-              {
-                title: '面向目标岗命名的经历标题',
-                subtitle: '2024-至今',
-                bullets: ['动作+场景+方法+结果（不编造数字）']
-              }
-            ]
-          },
-          {
-            title: '项目成果',
-            kind: 'experience',
-            items: [{ title: '项目名', bullets: ['可验证贡献'] }]
-          },
-          {
-            title: '技能栈',
-            kind: 'tags',
-            tags: ['精选关键词，不要堆砌']
-          }
-        ],
-        summary: '可与职业简介一致，兼容旧版本',
-        skillGroups: [],
-        workExperiences: [],
-        projectExperiences: [],
-        educationExperiences: ['只写明确学校/学历/专业/证书'],
-        keywords: ['ATS 关键词，最多 12 个，已筛选']
-      },
-      null,
-      2
-    )
-  ].join('\n');
-}
-
-function collectTargetKeywordPool(jobs: Job[], bucket: ResumeBucket): string[] {
-  const counter = new Map<string, number>();
-  const bump = (raw: string) => {
-    const key = raw.trim();
-    if (!key || key.length > 24) return;
-    counter.set(key, (counter.get(key) ?? 0) + 1);
-  };
-
-  for (const keyword of bucket.sharedKeywords) bump(keyword);
-  for (const job of jobs) {
-    for (const skill of job.skills) bump(skill);
-    for (const token of extractLooseKeywords(`${job.title} ${job.description.slice(0, 800)}`)) {
-      bump(token);
-    }
-  }
-
-  return [...counter.entries()]
-    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], 'zh-CN'))
-    .slice(0, 24)
-    .map(([keyword]) => keyword);
-}
-
-function extractLooseKeywords(text: string): string[] {
-  const seeds = [
-    '产品经理', 'AI', '大模型', 'Prompt', 'Agent', 'RAG', '需求分析', '原型', 'PRD',
-    '用户研究', '数据分析', '跨部门', '项目管理', '0-1', 'B端', 'C端', '上架', '迭代'
-  ];
-  return seeds.filter((seed) => text.includes(seed));
-}
-
-function buildPackagingBrief(profile: CandidateProfile, bucket: ResumeBucket, jobs: Job[]): string {
-  const roleHint = profile.targetRoles[0] || bucket.roleFamily || jobs[0]?.title || '目标岗位';
-  const topJobTitles = [...new Set(jobs.map((job) => job.title))].slice(0, 5).join('、');
-  return [
-    `- 目标定位优先：${roleHint}（桶：${bucket.name} / ${bucket.resumeAngle || '无角度说明'}）`,
-    `- 代表性目标岗：${topJobTitles || '未提供'}`,
-    '- 叙事主线建议：用“原行业可迁移能力 + AI/产品化实践 + 可交付结果”组织简介与经历顺序。',
-    '- 对用户技能清单做筛选：只保留服务目标定位的词；开发细节让位于产品/AI 应用表达，除非目标岗明显偏工程。',
-    '- 输出要明显强于“流水账翻译”，但必须让知情者认得出这是同一个人的真实经历。'
-  ].join('\n');
 }
 
 function normalizeResumeDraftPayload(payload: unknown, bucket: ResumeBucket, budget: ResumeTemplateContentBudget): Omit<
@@ -784,54 +609,60 @@ export function createResumeViewModel(
 ): ResumeViewModel {
   const templateId = options.templateId ?? getDefaultResumeTemplateId();
   const templateBudget = getResumeTemplateContentBudget(templateId);
+  const preserveDraftContent = options.preserveDraftContent === true;
 
   return {
     candidateName: profile.name || '候选人',
     candidatePhotoDataUrl: profile.profilePhotoDataUrl,
-    title: normalizeResumeTitle(draft?.title || ''),
+    title: preserveDraftContent ? draft?.title || '' : normalizeResumeTitle(draft?.title || ''),
     personalInfo: createResumePersonalInfo(profile),
-    sections: draft ? createResumeSections(draft, templateBudget) : [],
-    summary: clipText(draft?.summary || '', Math.min(RESUME_ONE_PAGE_LIMITS.summaryMaxChars, templateBudget.paragraphMaxChars)),
+    sections: draft ? createResumeSections(draft, templateBudget, preserveDraftContent) : [],
+    summary: preserveDraftContent
+      ? draft?.summary || ''
+      : clipText(draft?.summary || '', Math.min(RESUME_ONE_PAGE_LIMITS.summaryMaxChars, templateBudget.paragraphMaxChars)),
     skillGroups: draft?.skillGroups.length
-      ? draft.skillGroups.slice(0, RESUME_ONE_PAGE_LIMITS.skillGroupsMax).map((group) => ({
+      ? preserveDraftContent
+        ? draft.skillGroups.map((group) => ({ ...group, items: [...group.items] }))
+        : draft.skillGroups.slice(0, RESUME_ONE_PAGE_LIMITS.skillGroupsMax).map((group) => ({
           category: group.category,
           items: group.items.slice(0, RESUME_ONE_PAGE_LIMITS.skillsPerGroupMax).map((item) => clipText(item, 24))
         }))
       : [],
     workExperiences: draft?.workExperiences.length
-      ? limitExperienceList(draft.workExperiences, RESUME_ONE_PAGE_LIMITS.workExperienceMax)
+      ? preserveDraftContent ? cloneExperienceList(draft.workExperiences) : limitExperienceList(draft.workExperiences, RESUME_ONE_PAGE_LIMITS.workExperienceMax)
       : [],
     projectExperiences: draft?.projectExperiences.length
-      ? limitExperienceList(draft.projectExperiences, RESUME_ONE_PAGE_LIMITS.projectExperienceMax)
+      ? preserveDraftContent ? cloneExperienceList(draft.projectExperiences) : limitExperienceList(draft.projectExperiences, RESUME_ONE_PAGE_LIMITS.projectExperienceMax)
       : [],
     educationExperiences: draft?.educationExperiences.length
-      ? normalizeEducationList(draft.educationExperiences)
-      : normalizeEducationList(profile.educationExperiences),
+      ? preserveDraftContent ? [...draft.educationExperiences] : normalizeEducationList(draft.educationExperiences)
+      : preserveDraftContent ? [...profile.educationExperiences] : normalizeEducationList(profile.educationExperiences),
     keywords: draft?.keywords.length
-      ? draft.keywords.slice(0, Math.min(RESUME_ONE_PAGE_LIMITS.keywordsMax, templateBudget.tagsMax))
+      ? preserveDraftContent ? [...draft.keywords] : draft.keywords.slice(0, Math.min(RESUME_ONE_PAGE_LIMITS.keywordsMax, templateBudget.tagsMax))
       : []
   };
 }
 
-function createResumeSections(draft: ResumeDraft, budget: ResumeTemplateContentBudget): ResumeDraftSection[] {
-  const sections = normalizeSectionList(draft.sections, budget);
+function createResumeSections(draft: ResumeDraft, budget: ResumeTemplateContentBudget, preserveDraftContent = false): ResumeDraftSection[] {
+  const sections = preserveDraftContent ? cloneSectionList(draft.sections ?? []) : normalizeSectionList(draft.sections, budget);
 
   if (sections.length > 0) {
     return sections;
   }
 
-  return createLegacySections(draft, budget);
+  return createLegacySections(draft, budget, preserveDraftContent);
 }
 
-function createLegacySections(draft: ResumeDraft, budget: ResumeTemplateContentBudget): ResumeDraftSection[] {
+function createLegacySections(draft: ResumeDraft, budget: ResumeTemplateContentBudget, preserveDraftContent = false): ResumeDraftSection[] {
   const sections: ResumeDraftSection[] = [];
-  const summary = clipText(draft.summary || '', Math.min(RESUME_ONE_PAGE_LIMITS.summaryMaxChars, budget.paragraphMaxChars));
-  const workItems = limitExperienceList(draft.workExperiences, RESUME_ONE_PAGE_LIMITS.workExperienceMax);
-  const projectItems = limitExperienceList(draft.projectExperiences, RESUME_ONE_PAGE_LIMITS.projectExperienceMax);
-  const tags = [...draft.keywords, ...draft.skillGroups.flatMap((group) => group.items)]
-    .slice(0, Math.min(RESUME_ONE_PAGE_LIMITS.sectionTagsMax, budget.tagsMax))
-    .map((tag) => clipText(tag, Math.min(24, budget.tagMaxChars)));
-  const education = normalizeEducationList(draft.educationExperiences);
+  const summary = preserveDraftContent ? draft.summary || '' : clipText(draft.summary || '', Math.min(RESUME_ONE_PAGE_LIMITS.summaryMaxChars, budget.paragraphMaxChars));
+  const workItems = preserveDraftContent ? cloneExperienceList(draft.workExperiences) : limitExperienceList(draft.workExperiences, RESUME_ONE_PAGE_LIMITS.workExperienceMax);
+  const projectItems = preserveDraftContent ? cloneExperienceList(draft.projectExperiences) : limitExperienceList(draft.projectExperiences, RESUME_ONE_PAGE_LIMITS.projectExperienceMax);
+  const tags = (preserveDraftContent
+    ? [...draft.keywords, ...draft.skillGroups.flatMap((group) => group.items)]
+    : [...draft.keywords, ...draft.skillGroups.flatMap((group) => group.items)].slice(0, Math.min(RESUME_ONE_PAGE_LIMITS.sectionTagsMax, budget.tagsMax)))
+    .map((tag) => preserveDraftContent ? tag : clipText(tag, Math.min(24, budget.tagMaxChars)));
+  const education = preserveDraftContent ? [...draft.educationExperiences] : normalizeEducationList(draft.educationExperiences);
 
   if (summary) {
     sections.push({
@@ -873,7 +704,7 @@ function createLegacySections(draft: ResumeDraft, budget: ResumeTemplateContentB
     });
   }
 
-  return sections.slice(0, Math.min(RESUME_ONE_PAGE_LIMITS.sectionsMax, budget.sectionsMax));
+  return preserveDraftContent ? sections : sections.slice(0, Math.min(RESUME_ONE_PAGE_LIMITS.sectionsMax, budget.sectionsMax));
 }
 
 function createResumePersonalInfo(profile: CandidateProfile): string[] {
@@ -957,7 +788,7 @@ function createStrategy(
   );
   const bucketConfidence = bucket ? calculateBucketConfidence(job, analysis, bucket) : 0;
   const strategy =
-    analysis.recommendation === 'skip' || riskPenalty >= 0.55
+    analysis.recommendation === 'skip'
       ? 'skip'
       : customPriority >= 0.75 && matchScore >= 0.65 && riskPenalty < 0.35
         ? 'custom'
@@ -1110,6 +941,28 @@ function limitExperienceList(items: ResumeDraftExperience[], maxItems: number): 
     bullets: item.bullets
       .slice(0, RESUME_ONE_PAGE_LIMITS.bulletsPerExperienceMax)
       .map((bullet) => clipText(bullet, RESUME_ONE_PAGE_LIMITS.bulletMaxChars))
+  }));
+}
+
+function cloneExperienceList(items: ResumeDraftExperience[]): ResumeDraftExperience[] {
+  return items.map((item) => ({
+    ...item,
+    bullets: [...item.bullets]
+  }));
+}
+
+function cloneSectionList(sections: ResumeDraftSection[]): ResumeDraftSection[] {
+  return sections.map((section) => ({
+    ...section,
+    ...(section.items ? {
+      items: section.items.map((item) => ({
+        ...item,
+        ...(item.bullets ? { bullets: [...item.bullets] } : {}),
+        ...(item.tags ? { tags: [...item.tags] } : {})
+      }))
+    } : {}),
+    ...(section.bullets ? { bullets: [...section.bullets] } : {}),
+    ...(section.tags ? { tags: [...section.tags] } : {})
   }));
 }
 

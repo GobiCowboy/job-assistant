@@ -62,16 +62,16 @@ const TEMPLATE_CONFIGS: TemplateConfig[] = [
     source: 'cv-guojin-shanxi-hongfeng-2026-06-24.html',
     hasPhoto: true,
     layout: 'local-hongfeng',
-    accent: '#7b2cbf',
+    accent: '#D24726',
     contentGuide: createLocalHongfengGuide()
   },
   {
     id: 'orbit-color-4',
-    name: 'Orbit · 紧凑双栏（内容多）',
+    name: 'Orbit 橙 · 紧凑双栏（内容多）',
     source: 'xriley/Orbit-Theme orbit-4',
     hasPhoto: true,
     layout: 'orbit',
-    accent: '#A15277',
+    accent: '#D24726',
     contentGuide: createOrbitGuide('Orbit · 紧凑双栏')
   },
   {
@@ -719,6 +719,7 @@ function resumeTemplateCss(): string {
       font-size:12px;
       line-height:1.55;
       color:rgba(255,255,255,.94);
+      white-space:pre-wrap;
     }
     /* 技能进侧栏：竖向标签，把左侧撑起来 */
     .orbit-side-tags{
@@ -771,6 +772,7 @@ function resumeTemplateCss(): string {
       line-height:1.78;
       color:#3d4654;
       text-align:justify;
+      white-space:pre-wrap;
     }
     .orbit-experience{display:flex;flex-direction:column;gap:18px;}
     .orbit-item{break-inside:avoid;}
@@ -807,6 +809,7 @@ function resumeTemplateCss(): string {
       color:#3d4654;
       font-size:12.5px;
       line-height:1.72;
+      white-space:pre-wrap;
     }
     .orbit-item ul{
       margin:6px 0 0;
@@ -885,7 +888,7 @@ function resumeTemplateCss(): string {
     .local-gradient{
       height:5px;
       border-radius:999px;
-      background:linear-gradient(90deg,#7b2cbf,#c77dff,#ff8fab);
+      background:linear-gradient(90deg,#D24726 0 84%,#4472C4 84% 100%);
       margin-top:2px;
     }
     .local-photo{
@@ -896,11 +899,11 @@ function resumeTemplateCss(): string {
       box-shadow:0 0 0 1px #d9d9d9;
       border-radius:2px;
       flex:0 0 auto;
-      background:#f3f0f8;
+      background:#FBE9E3;
     }
     .local-photo.photo-placeholder{
       font-size:28px;
-      color:#7b2cbf;
+      color:#D24726;
     }
     .local-section{
       margin:0 0 18px;
@@ -910,8 +913,8 @@ function resumeTemplateCss(): string {
     .local-section h2{
       font-size:15.5px;
       font-weight:800;
-      color:#7b2cbf;
-      border-bottom:1px solid #e4d4f5;
+      color:#D24726;
+      border-bottom:1px solid #EBCFC5;
       padding-bottom:6px;
       margin:0 0 10px;
       letter-spacing:.03em;
@@ -921,6 +924,7 @@ function resumeTemplateCss(): string {
       line-height:1.72;
       color:#333;
       text-align:justify;
+      white-space:pre-wrap;
     }
     .local-list{
       margin:0;
@@ -945,7 +949,7 @@ function resumeTemplateCss(): string {
     .local-item-head h3{
       font-size:14.5px;
       font-weight:700;
-      color:#5b21b6;
+      color:#2F5597;
       line-height:1.35;
     }
     .local-item-head p{
@@ -960,6 +964,7 @@ function resumeTemplateCss(): string {
       font-size:14.5px;
       color:#333;
       line-height:1.68;
+      white-space:pre-wrap;
     }
     .local-item ul{
       margin:3px 0 0;
@@ -975,8 +980,8 @@ function resumeTemplateCss(): string {
       font-size:13px;
       line-height:1.3;
       font-weight:600;
-      background:#f3e8ff;
-      color:#5b21b6;
+      background:#FBE9E3;
+      color:#A93B22;
       border-radius:5px;
       padding:6px 12px;
     }

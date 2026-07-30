@@ -55,7 +55,6 @@ export interface RuntimeStorage {
   saveAiSettings(settings: AiSettings): Promise<void>;
   saveCandidateProfile(profile: CandidateProfile): Promise<void>;
   getCandidateProfile(): Promise<CandidateProfile | null>;
-  clearAnalysisForProfile(profileId: string): Promise<void>;
   clearJobAnalyses(profileId: string, jobIds: string[]): Promise<void>;
   saveJobAnalysis(analysis: JobAnalysis): Promise<void>;
   getJobAnalyses(profileId: string): Promise<JobAnalysis[]>;
@@ -200,19 +199,6 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
     return profile ?? null;
   }
 
-  async clearAnalysisForProfile(profileId: string): Promise<void> {
-    const db = await this.getDb();
-    const transaction = db.transaction(
-      [JOB_ANALYSIS_STORE, SKILL_INSIGHT_STORE, ANALYSIS_RUN_STORE],
-      'readwrite'
-    );
-
-    await clearStoreByIndex<JobAnalysis>(transaction.objectStore(JOB_ANALYSIS_STORE), 'profileId', profileId);
-    await clearStoreByIndex<SkillInsight>(transaction.objectStore(SKILL_INSIGHT_STORE), 'profileId', profileId);
-    await clearStoreByIndex<AnalysisRun>(transaction.objectStore(ANALYSIS_RUN_STORE), 'profileId', profileId);
-    await promisifyTransaction(transaction);
-  }
-
   async clearJobAnalyses(profileId: string, jobIds: string[]): Promise<void> {
     if (jobIds.length === 0) {
       return;
@@ -244,7 +230,7 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
     const transaction = db.transaction(JOB_ANALYSIS_STORE, 'readonly');
     const index = transaction.objectStore(JOB_ANALYSIS_STORE).index('profileId');
     const analyses = await promisifyRequest<JobAnalysis[]>(index.getAll(profileId));
-    return analyses.sort((left, right) => right.analyzedAt.localeCompare(left.analyzedAt));
+    return selectLatestJobAnalyses(analyses);
   }
 
   async getJobAnalysisMap(profileId: string): Promise<Record<string, JobAnalysis | undefined>> {
@@ -392,6 +378,31 @@ class IndexedDbRuntimeStorage implements RuntimeStorage {
     transaction.objectStore(JOB_STORE).put(job);
     await promisifyTransaction(transaction);
   }
+}
+
+/**
+ * 历史上同一职位可能同时留下失败占位和真实模型结果。
+ * 所有读取入口必须按 jobId 去重并保留最新一条，不能让旧记录覆盖新结果。
+ */
+export function selectLatestJobAnalyses(analyses: JobAnalysis[]): JobAnalysis[] {
+  const latestByJobId = new Map<string, JobAnalysis>();
+
+  for (const analysis of analyses) {
+    const current = latestByJobId.get(analysis.jobId);
+    if (!current || isNewerAnalysis(analysis, current)) {
+      latestByJobId.set(analysis.jobId, analysis);
+    }
+  }
+
+  return [...latestByJobId.values()]
+    .sort((left, right) => right.analyzedAt.localeCompare(left.analyzedAt));
+}
+
+function isNewerAnalysis(candidate: JobAnalysis, current: JobAnalysis): boolean {
+  const timeComparison = candidate.analyzedAt.localeCompare(current.analyzedAt);
+  if (timeComparison !== 0) return timeComparison > 0;
+  // 极少数同毫秒写入时，真实模型结果优先于本地失败占位。
+  return current.provider === 'demo' && candidate.provider !== 'demo';
 }
 
 export function createRuntimeStorage(): RuntimeStorage {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildResumeHtml,
+  buildResumeHtmlDocument,
   buildResumePlan,
   createResumeViewModel,
   createResumeHtmlFilename,
@@ -11,6 +12,19 @@ import {
   type ResumeBucket
 } from '../../src/resume';
 import type { CandidateProfile, Job, JobAnalysis, ResumeDraft } from '../../src/shared/models/job';
+import { getResumeSelectionState } from '../../src/workbench/pages/ResumePage';
+
+describe('resume global selection state', () => {
+  it('reports none, partial, and all states', () => {
+    expect(getResumeSelectionState(0, 10)).toBe('none');
+    expect(getResumeSelectionState(4, 10)).toBe('partial');
+    expect(getResumeSelectionState(10, 10)).toBe('all');
+  });
+
+  it('does not report all when the resume list is empty', () => {
+    expect(getResumeSelectionState(0, 0)).toBe('none');
+  });
+});
 
 describe('buildResumePlan', () => {
   it('groups analyzed jobs into resume buckets and marks custom priorities', () => {
@@ -55,6 +69,32 @@ describe('buildResumePlan', () => {
     expect(plan.customStrategies).toHaveLength(1);
     expect(plan.customStrategies[0]?.jobId).toBe('job-1');
     expect(plan.strategies.find((strategy) => strategy.jobId === 'job-3')?.strategy).toBe('skip');
+  });
+
+  it('keeps every apply or consider job available for resume generation', () => {
+    const profile = createProfile();
+    const jobs = [
+      createJob('job-1', '化工实验仪器技术工程师', ['仪器']),
+      createJob('job-2', 'CMA技术负责人', ['CMA']),
+      createJob('job-3', '实验室技术负责人', ['实验室']),
+      createJob('job-4', '实验室认证销售工程师', ['认证'])
+    ];
+    const analyses = Object.fromEntries(jobs.map((job, index) => [
+      job.id,
+      createAnalysis(job.id, {
+        roleType: job.title,
+        recommendation: 'consider',
+        scoreOverall: 3.5,
+        hardStops: index < 2 ? ['存在需要人工确认的门槛', '另一项风险'] : [],
+        risks: index < 2 ? ['风险一', '风险二'] : []
+      })
+    ]));
+
+    const plan = buildResumePlan(jobs, analyses, profile);
+
+    expect(plan.strategies).toHaveLength(4);
+    expect(plan.strategies.every((strategy) => strategy.strategy !== 'skip')).toBe(true);
+    expect(plan.buckets.flatMap((bucket) => bucket.jobIds)).toHaveLength(4);
   });
 });
 
@@ -133,6 +173,16 @@ describe('buildResumeHtml', () => {
     expect(html).toContain('AI 改写后的职业摘要。');
     expect(html).toContain('企业级前端开发经历');
     expect(html).toContain('候选人管理系统');
+    const documentHtml = buildResumeHtmlDocument(
+      bucket,
+      [createJob('job-1', 'React 前端工程师', ['React'])],
+      profile,
+      draft
+    );
+    expect(documentHtml).toContain('#D24726');
+    expect(documentHtml).toContain('#4472C4');
+    expect(documentHtml).not.toContain('#7b2cbf');
+    expect(documentHtml).not.toContain('#5b21b6');
   });
 
   it('renders template-driven AI sections instead of fixed resume headings', () => {
@@ -288,6 +338,21 @@ describe('buildResumeHtml', () => {
     expect(view.sections.find((section) => section.kind === 'experience')?.items?.length ?? 0).toBeLessThanOrEqual(3);
     expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.length ?? 0).toBeLessThanOrEqual(4);
     expect(view.sections.find((section) => section.kind === 'experience')?.items?.[0]?.bullets?.[0]?.length ?? 0).toBeLessThanOrEqual(68);
+  });
+
+  it('preserves manually edited draft content for the workbench preview', () => {
+    const profile = createProfile();
+    const bucket = createBucket();
+    const manualText = '这是用户手动补充的完整经历内容，不能在预览前被省略号截断。'.repeat(8);
+    const draft = createDraft(profile.id, bucket.id, {
+      sections: [{ title: '职业简介', kind: 'paragraph', content: manualText }]
+    });
+
+    const view = createResumeViewModel(bucket, [createJob('job-1', 'React 前端工程师', ['React'])], profile, draft, {
+      preserveDraftContent: true
+    });
+
+    expect(view.sections[0]?.content).toBe(manualText);
   });
 
   it('filters placeholder education instead of rendering fake school or major text', () => {

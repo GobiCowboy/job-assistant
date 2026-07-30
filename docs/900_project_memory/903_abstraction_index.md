@@ -8,6 +8,7 @@
 |------|------|----------|------|------|------|
 | ABS-001 | 官方能力请求在分析和简历模块分别实现 | `src/analysis/`, `src/resume/` | 待评估 | 第三个相同客户端出现时抽象 | 统一超时、错误映射、Request ID 和响应解析 |
 | ABS-002 | 自定义 Provider Chat 请求在分析和简历模块重复 | `src/analysis/`, `src/resume/` | 待评估 | 与官方 Client 分开抽象 | 不要把业务接口重新抽象成万能 Chat 请求 |
+| ABS-003 | 多平台采集需要统一入口 | `src/parser/`, `src/background/`, `src/adapters/` | 已抽象 | 使用 `PlatformAdapter` 注册表 | BOSS 接入验证了核心流程无需为平台增加分支 |
 
 ## 触发规则
 

@@ -9,6 +9,7 @@ import { ResumePage } from './pages/ResumePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { Toast, type ToastMessage, type ToastTone } from './components/Toast';
 import type { JobAnalysis } from '../shared/models/job';
+import { AiOperationOverlayProvider } from './components/AiOperationOverlay';
 
 const AUTO_REFRESH_MS = 2500;
 
@@ -116,11 +117,13 @@ export function App() {
   if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); return saved; }} onNotify={notify} />;
 
   return (
-    <AppShell page={page} windowMode={windowMode} onNavigate={setPage} onWindowToggle={() => void toggleWindow()} onRefresh={() => void refresh()}>
-      {error && <div className="error-banner">{error}</div>}
-      {content}
-      {toast && <Toast key={toast.id} message={toast} onClose={() => setToast(null)} />}
-    </AppShell>
+    <AiOperationOverlayProvider>
+      <AppShell page={page} windowMode={windowMode} onNavigate={setPage} onWindowToggle={() => void toggleWindow()} onRefresh={() => void refresh()}>
+        {error && <div className="error-banner">{error}</div>}
+        {content}
+        {toast && <Toast key={toast.id} message={toast} onClose={() => setToast(null)} />}
+      </AppShell>
+    </AiOperationOverlayProvider>
   );
 }
 

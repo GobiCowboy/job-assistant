@@ -2,6 +2,7 @@ import type {
   AnalysisRun,
   AnalysisRuntimeStats,
   AiSettings,
+  AiSettingsMode,
   CandidateProfile,
   CandidateProfileDraft,
   CandidateProfileModulePatch,
@@ -23,6 +24,7 @@ export const MESSAGE_TYPE = {
   SAVE_CANDIDATE_PROFILE: 'save_candidate_profile',
   SAVE_AI_SETTINGS: 'save_ai_settings',
   TEST_AI_CONNECTION: 'test_ai_connection',
+  REFRESH_OFFICIAL_WALLET: 'refresh_official_wallet',
   ENHANCE_CANDIDATE_PROFILE: 'enhance_candidate_profile',
   ENHANCE_PROFILE_MODULE: 'enhance_profile_module',
   ANALYZE_JOB: 'analyze_job',
@@ -67,6 +69,12 @@ export interface SaveAiSettingsRequest {
 
 export interface TestAiConnectionRequest {
   type: typeof MESSAGE_TYPE.TEST_AI_CONNECTION;
+  settings: AiSettings;
+  mode: AiSettingsMode;
+}
+
+export interface RefreshOfficialWalletRequest {
+  type: typeof MESSAGE_TYPE.REFRESH_OFFICIAL_WALLET;
   settings: AiSettings;
 }
 
@@ -129,6 +137,7 @@ export type RuntimeRequest =
   | SaveCandidateProfileRequest
   | SaveAiSettingsRequest
   | TestAiConnectionRequest
+  | RefreshOfficialWalletRequest
   | EnhanceCandidateProfileRequest
   | EnhanceProfileModuleRequest
   | AnalyzeJobRequest

@@ -2,15 +2,18 @@ import {
   CaretDown,
   CaretRight,
   CheckCircle,
+  CheckSquare,
   Circle,
   DownloadSimple,
   MagicWand,
   Minus,
+  MinusSquare,
   PaperPlaneTilt,
   Plus,
+  Square,
   WarningCircle
 } from '@phosphor-icons/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { Job, JobAnalysis, ResumeDraft, ResumeDraftSection } from '../../shared/models/job';
 import { MESSAGE_TYPE } from '../../shared/types/messages';
 import { createResumeDocumentFromDraft } from '../../resume/document';
@@ -27,9 +30,10 @@ import {
   type ResumeStrategy,
   type ResumeTemplateId
 } from '../../resume';
+import { useAiOperationOverlay } from '../components/AiOperationOverlay';
 import { PageLayout } from '../components/PageLayout';
 import type { Notify } from '../components/Toast';
-import { runMessage, saveDocument, saveDrafts } from '../services/runtime';
+import { isAbortError, runMessage, saveDocument, saveDraft, upsertResumeDraftRecord } from '../services/runtime';
 import type { WorkbenchData } from '../types';
 import { analysisScoreToPercent } from '../utils/score';
 
@@ -118,6 +122,24 @@ function ResumeWorkspace({
   const [generateProgress, setGenerateProgress] = useState<{ done: number; total: number; name: string } | null>(null);
   const [templateId, setTemplateId] = useState<ResumeTemplateId>(getDefaultResumeTemplateId());
   const [leftTab, setLeftTab] = useState<'edit' | 'jd'>('edit');
+  const resumeDraftsRef = useRef(data.resumeDrafts);
+  const resumeDocumentsRef = useRef(data.resumeDocuments);
+  const draftSaveQueueRef = useRef(Promise.resolve());
+  const generationAbortControllerRef = useRef<AbortController | null>(null);
+  const stopGeneration = useCallback(() => generationAbortControllerRef.current?.abort(), []);
+  useAiOperationOverlay({
+    active: busy && Boolean(generateProgress),
+    kind: 'resume',
+    title: generateProgress?.total === 1
+      ? '正在生成当前简历'
+      : `正在生成第 ${Math.min((generateProgress?.done ?? 0) + 1, generateProgress?.total ?? 1)} / ${generateProgress?.total ?? 1} 份简历`,
+    progress: {
+      total: generateProgress?.total ?? 1,
+      done: generateProgress?.done ?? 0,
+      currentLabel: generateProgress?.name ?? ''
+    },
+    onCancel: stopGeneration
+  });
 
   const activeTube = tubes.find((tube) => tube.id === activeTubeId) ?? tubes[0];
   const activeBucket = activeTube?.bucket;
@@ -132,7 +154,12 @@ function ResumeWorkspace({
       return;
     }
     setDraft(data.resumeDrafts[activeBucket.id]);
-  }, [activeBucket?.id, data.resumeDrafts]);
+  }, [activeBucket?.id]);
+
+  useEffect(() => {
+    resumeDraftsRef.current = data.resumeDrafts;
+    resumeDocumentsRef.current = data.resumeDocuments;
+  }, [data.resumeDrafts, data.resumeDocuments]);
 
   const focusTarget = targets.find((item) => item.job.id === focusJobId) ?? targets[0];
   const selectedTubes = tubes.filter((tube) => tube.items.some((item) => selectedIds.has(item.job.id)));
@@ -164,7 +191,8 @@ function ResumeWorkspace({
     if (!activeBucket || !draft) return '';
     return buildResumeHtmlDocument(activeBucket, data.jobs, data.profile, draft, {
       templateId,
-      documentMode: 'preview'
+      documentMode: 'preview',
+      preserveDraftContent: true
     });
   }, [activeBucket, data.jobs, data.profile, draft, templateId]);
 
@@ -172,21 +200,29 @@ function ResumeWorkspace({
     if (!activeBucket || !draft) return '';
     return buildResumeHtmlDocument(activeBucket, data.jobs, data.profile, draft, {
       templateId,
-      documentMode: 'print'
+      documentMode: 'print',
+      preserveDraftContent: true
     });
   }, [activeBucket, data.jobs, data.profile, draft, templateId]);
 
   const persistDraft = async (bucket: ResumeBucket, next: ResumeDraft) => {
     const nextDocument = createResumeDocumentFromDraft(next, templateId);
+    const nextDrafts = upsertResumeDraftRecord(resumeDraftsRef.current, next);
+    const nextDocuments = { ...resumeDocumentsRef.current, [bucket.id]: nextDocument };
+    resumeDraftsRef.current = nextDrafts;
+    resumeDocumentsRef.current = nextDocuments;
     if (bucket.id === activeBucket?.id) {
       setDraft(next);
     }
     onUpdate({
-      resumeDrafts: { ...data.resumeDrafts, [bucket.id]: next },
-      resumeDocuments: { ...data.resumeDocuments, [bucket.id]: nextDocument }
+      resumeDrafts: nextDrafts,
+      resumeDocuments: nextDocuments
     });
-    await saveDrafts({ ...data.resumeDrafts, [bucket.id]: next });
-    await saveDocument(nextDocument);
+    draftSaveQueueRef.current = draftSaveQueueRef.current.then(async () => {
+      await saveDraft(next);
+      await saveDocument(nextDocument);
+    });
+    await draftSaveQueueRef.current;
   };
 
   const updateSection = (index: number, patch: Partial<ResumeDraftSection>) => {
@@ -219,6 +255,10 @@ function ResumeWorkspace({
       }
       return next;
     });
+  };
+
+  const selectAllJobs = (checked: boolean) => {
+    setSelectedIds(checked ? new Set(targets.map((item) => item.job.id)) : new Set());
   };
 
   const toggleCollapsed = (tubeId: string) => {
@@ -256,23 +296,20 @@ function ResumeWorkspace({
     }
   };
 
-  const generateOne = async (tube: ResumeTube, jobIds: string[]) => {
-    let nextDraft: ResumeDraft;
-    try {
-      const response = await runMessage(
-        {
-          type: MESSAGE_TYPE.GENERATE_RESUME_DRAFT,
-          bucketId: tube.apiBucketId,
-          templateId
-        },
-        { timeoutMs: 45_000 }
-      );
-      nextDraft = 'draft' in response ? response.draft : createDemoDraft(data, tube.bucket, jobIds);
-    } catch {
-      nextDraft = createDemoDraft(data, tube.bucket, jobIds);
+  const generateOne = async (tube: ResumeTube, jobIds: string[], signal?: AbortSignal) => {
+    const response = await runMessage(
+      {
+        type: MESSAGE_TYPE.GENERATE_RESUME_DRAFT,
+        bucketId: tube.apiBucketId,
+        templateId
+      },
+      { timeoutMs: 190_000, signal }
+    );
+    if (!('draft' in response) || !response.draft) {
+      throw new Error('AI 服务没有返回简历草稿。');
     }
-    nextDraft = {
-      ...nextDraft,
+    const nextDraft: ResumeDraft = {
+      ...response.draft,
       // 定制筒落到独立 storage key，避免和共用筒草稿互相覆盖
       bucketId: tube.bucket.id,
       targetJobs: jobIds,
@@ -290,6 +327,8 @@ function ResumeWorkspace({
       return;
     }
 
+    const abortController = new AbortController();
+    generationAbortControllerRef.current = abortController;
     setBusy(true);
     setGenerateProgress({ done: 0, total: selectedTubes.length, name: selectedTubes[0]?.title ?? '' });
     try {
@@ -300,7 +339,7 @@ function ResumeWorkspace({
           .map((item) => item.job.id);
         if (!jobIds.length) continue;
         setGenerateProgress({ done: index, total: selectedTubes.length, name: tube.title });
-        await generateOne(tube, jobIds);
+        await generateOne(tube, jobIds, abortController.signal);
         setGenerateProgress({ done: index + 1, total: selectedTubes.length, name: tube.title });
       }
       const first = selectedTubes[0];
@@ -308,7 +347,18 @@ function ResumeWorkspace({
         setActiveTubeId(first.id);
         setLeftTab('edit');
       }
+      onNotify?.(`AI 已生成 ${selectedTubes.length} 份简历草稿`, 'success');
+    } catch (cause) {
+      if (isAbortError(cause)) {
+        onNotify?.('已停止等待，未开始的简历不会继续生成。', 'warning');
+        return;
+      }
+      const message = cause instanceof Error ? cause.message : 'AI 简历生成失败';
+      onNotify?.(`AI 简历生成失败：${message}`, 'error');
     } finally {
+      if (generationAbortControllerRef.current === abortController) {
+        generationAbortControllerRef.current = null;
+      }
       setBusy(false);
       setGenerateProgress(null);
     }
@@ -377,6 +427,7 @@ function ResumeWorkspace({
           drafts={data.resumeDrafts}
           onToggleCollapse={toggleCollapsed}
           onSelectAll={selectAllInTube}
+          onSelectAllJobs={selectAllJobs}
           onToggleJob={toggleJob}
           onSendTube={(tube) => void sendTubeJobs(tube)}
           onFocusJob={(jobId, tubeId) => {
@@ -416,6 +467,7 @@ function ResumeWorkspace({
             {leftTab === 'edit' ? (
               draft ? (
                 <ContentEditor
+                  key={`${activeBucket?.id}:${draft.generatedAt}`}
                   draft={draft}
                   onTitleChange={updateTitle}
                   onSectionChange={updateSection}
@@ -431,6 +483,7 @@ function ResumeWorkspace({
                   >
                     按选择生成（{selectedTubes.length} 筒）
                   </button>
+                  <small className="muted small">每生成一份简历扣 3 次额度，失败会返还。</small>
                 </div>
               )
             ) : (
@@ -449,6 +502,14 @@ function ResumeWorkspace({
               <span>
                 本筒 {activeTubeSelectedCount}/{activeTubeJobCount}
               </span>
+              {draft && (
+                <>
+                  <span className="resume-preview-sep">·</span>
+                  <span title={`${draft.provider} / ${draft.model}`}>
+                    {formatDraftSource(draft)} · {formatDraftTime(draft.generatedAt)}
+                  </span>
+                </>
+              )}
               <span className="resume-preview-zoom" role="group" aria-label="预览缩放">
                 <button
                   type="button"
@@ -587,22 +648,21 @@ function ContentEditor({
       <div className="resume-content-fields">
         <label className="resume-field">
           <span>页眉标题</span>
-          <input value={draft.title} onChange={(event) => onTitleChange(event.target.value)} />
+          <input defaultValue={draft.title} onChange={(event) => onTitleChange(event.target.value)} />
         </label>
         {sections.map((section, index) => (
-          <div className="resume-section-edit" key={`${section.title}-${index}`}>
+          <div className="resume-section-edit" key={index}>
             <label className="resume-field">
               <span>章节标题</span>
               <input
-                value={section.title}
+                defaultValue={section.title}
                 onChange={(event) => onSectionChange(index, { title: event.target.value })}
               />
             </label>
             {section.kind === 'paragraph' && (
               <label className="resume-field">
                 <span>正文</span>
-                <textarea
-                  rows={4}
+                <AutoResizeTextarea
                   value={section.content ?? ''}
                   onChange={(event) => onSectionChange(index, { content: event.target.value })}
                 />
@@ -611,8 +671,7 @@ function ContentEditor({
             {(section.kind === 'list' || section.kind === 'tags') && (
               <label className="resume-field">
                 <span>{section.kind === 'tags' ? '标签（每行一个）' : '要点（每行一条）'}</span>
-                <textarea
-                  rows={5}
+                <AutoResizeTextarea
                   value={(section.kind === 'tags' ? section.tags : section.bullets)?.join('\n') ?? ''}
                   onChange={(event) => {
                     const lines = event.target.value.split('\n');
@@ -625,8 +684,7 @@ function ContentEditor({
             {section.kind === 'experience' && (
               <label className="resume-field">
                 <span>经历（块之间空一行；首行可用「标题 | 时间」）</span>
-                <textarea
-                  rows={6}
+                <AutoResizeTextarea
                   value={experienceToText(section)}
                   onChange={(event) => onSectionChange(index, experienceFromText(event.target.value))}
                 />
@@ -640,6 +698,21 @@ function ContentEditor({
   );
 }
 
+function AutoResizeTextarea({ value, onChange }: { value: string; onChange: (event: ChangeEvent<HTMLTextAreaElement>) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  const resize = () => {
+    const textarea = ref.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${textarea.scrollHeight}px`;
+  };
+
+  useEffect(resize, []);
+
+  return <textarea ref={ref} defaultValue={value} onInput={resize} onChange={onChange} />;
+}
+
 function BucketPanel({
   tubes,
   selectedIds,
@@ -649,6 +722,7 @@ function BucketPanel({
   drafts,
   onToggleCollapse,
   onSelectAll,
+  onSelectAllJobs,
   onToggleJob,
   onSendTube,
   onFocusJob,
@@ -662,19 +736,54 @@ function BucketPanel({
   drafts: Record<string, ResumeDraft | undefined>;
   onToggleCollapse: (tubeId: string) => void;
   onSelectAll: (tube: ResumeTube, checked: boolean) => void;
+  onSelectAllJobs: (checked: boolean) => void;
   onToggleJob: (jobId: string) => void;
   onSendTube: (tube: ResumeTube) => void;
   onFocusJob: (jobId: string, tubeId: string) => void;
   onFocusTube: (tubeId: string) => void;
 }) {
-  const totalJobs = tubes.reduce((sum, tube) => sum + tube.items.length, 0);
-  const selectedJobs = [...selectedIds].length;
+  const allJobIds = tubes.flatMap((tube) => tube.items.map((item) => item.job.id));
+  const totalJobs = allJobIds.length;
+  const selectedJobs = allJobIds.filter((jobId) => selectedIds.has(jobId)).length;
+  const selectionState = getResumeSelectionState(selectedJobs, totalJobs);
+  const globalSelectionLabel = selectionState === 'all'
+    ? '全不选'
+    : selectionState === 'partial'
+      ? '部分选择'
+      : '全选';
 
   return (
     <aside className="surface resume-targets resume-tubes">
       <div className="surface-title">
         <h2>简历筒</h2>
-        <small className="muted">{selectedJobs}/{totalJobs}</small>
+        <div className="resume-tube-summary">
+          <small className="muted">{selectedJobs}/{totalJobs}</small>
+          <button
+            type="button"
+            className={`resume-global-select is-${selectionState}`}
+            aria-pressed={selectionState === 'partial' ? 'mixed' : selectionState === 'all'}
+            aria-label={
+              selectionState === 'all'
+                ? '全不选所有简历岗位'
+                : selectionState === 'partial'
+                  ? '当前部分选择，点击全选所有简历岗位'
+                  : '全选所有简历岗位'
+            }
+            title={
+              selectionState === 'all'
+                ? '取消选择全部岗位'
+                : '选择全部岗位'
+            }
+            onClick={() => onSelectAllJobs(selectionState !== 'all')}
+          >
+            {selectionState === 'all'
+              ? <CheckSquare size={13} weight="fill" />
+              : selectionState === 'partial'
+                ? <MinusSquare size={13} weight="fill" />
+                : <Square size={13} />}
+            <span>{globalSelectionLabel}</span>
+          </button>
+        </div>
       </div>
       <div className="resume-tube-list">
         {tubes.map((tube) => {
@@ -764,6 +873,14 @@ function BucketPanel({
       </div>
     </aside>
   );
+}
+
+export type ResumeSelectionState = 'none' | 'partial' | 'all';
+
+export function getResumeSelectionState(selectedCount: number, totalCount: number): ResumeSelectionState {
+  if (totalCount > 0 && selectedCount >= totalCount) return 'all';
+  if (selectedCount > 0) return 'partial';
+  return 'none';
 }
 
 function ComparePanel({ target, embedded = false }: { target?: TargetJob; embedded?: boolean }) {
@@ -987,7 +1104,7 @@ function experienceFromText(value: string): Partial<ResumeDraftSection> {
     return {
       title: title || head,
       subtitle: subtitle || undefined,
-      text: textLines.join(' ') || undefined,
+      text: textLines.join('\n') || undefined,
       bullets: bullets.length ? bullets : undefined
     };
   });
@@ -1075,49 +1192,18 @@ function formatDescription(description?: string) {
     .trim();
 }
 
-function createDemoDraft(data: WorkbenchData, bucket: ResumeBucket, targetJobIds: string[]): ResumeDraft {
-  const profile = data.profile;
-  const sections: ResumeDraftSection[] = [];
-  if (profile.resumeSummary) {
-    sections.push({ title: '职业简介', kind: 'paragraph', content: profile.resumeSummary });
-  }
-  if (profile.workExperiences.length) {
-    sections.push({
-      title: '核心经历',
-      kind: 'experience',
-      items: profile.workExperiences.map((title) => ({ title, bullets: ['参与相关业务推进与跨团队协作'] }))
-    });
-  }
-  if (profile.projectExperiences.length) {
-    sections.push({
-      title: '项目成果',
-      kind: 'experience',
-      items: profile.projectExperiences.map((title) => ({ title, bullets: ['完成方案设计与落地交付'] }))
-    });
-  }
-  if (profile.skills.length) {
-    sections.push({ title: '技能关键词', kind: 'tags', tags: profile.skills });
-  }
-  if (profile.educationExperiences.length) {
-    sections.push({ title: '教育背景', kind: 'list', bullets: profile.educationExperiences });
-  }
+function formatDraftSource(draft: ResumeDraft): string {
+  if (draft.provider === 'official') return '官方 AI';
+  return `${draft.provider || '自定义 AI'} / ${draft.model || '未知模型'}`;
+}
 
-  return {
-    id: `draft:${bucket.id}`,
-    profileId: profile.id,
-    bucketId: bucket.id,
-    title: profile.targetRoles[0] || bucket.roleFamily || '求职者',
-    sections,
-    summary: profile.resumeSummary,
-    skillGroups: [{ category: '核心技能', items: profile.skills }],
-    workExperiences: profile.workExperiences.map((title) => ({ title, bullets: [] })),
-    projectExperiences: profile.projectExperiences.map((title) => ({ title, bullets: [] })),
-    educationExperiences: profile.educationExperiences,
-    targetJobs: targetJobIds.length ? targetJobIds : bucket.jobIds,
-    keywords: bucket.sharedKeywords,
-    generatedAt: new Date().toISOString(),
-    provider: 'demo',
-    model: 'demo',
-    promptVersion: 'workbench-demo'
-  };
+function formatDraftTime(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '时间未知';
+  return new Intl.DateTimeFormat('zh-CN', {
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(date);
 }

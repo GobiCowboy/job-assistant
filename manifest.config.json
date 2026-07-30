@@ -12,25 +12,26 @@
   "permissions": ["storage", "tabs"],
   "host_permissions": [
     "https://*.zhaopin.com/*",
+    "https://*.zhipin.com/*",
     "https://api.deepseek.com/*",
     "https://api.siliconflow.cn/*",
     "https://dashscope.aliyuncs.com/*",
     "http://127.0.0.1:8787/*",
     "http://localhost:8787/*",
-    "https://billing.gobicowboy.cn/*",
-    "https://model-api.gobicowboy.cn/*"
+    "__OFFICIAL_BILLING_ORIGIN__/*",
+    "__OFFICIAL_MODEL_ORIGIN__/*"
   ],
   "externally_connectable": {
     "matches": [
       "http://127.0.0.1:8787/*",
       "http://localhost:8787/*",
-      "https://billing.gobicowboy.cn/*"
+      "__OFFICIAL_BILLING_ORIGIN__/*"
     ]
   },
   "web_accessible_resources": [
     {
       "resources": ["page-bridge.js"],
-      "matches": ["https://*.zhaopin.com/*"]
+      "matches": ["https://*.zhaopin.com/*", "https://*.zhipin.com/*"]
     }
   ],
   "background": {
@@ -48,7 +49,7 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://*.zhaopin.com/*"],
+      "matches": ["https://*.zhaopin.com/*", "https://*.zhipin.com/*"],
       "js": ["content-script.js"],
       "run_at": "document_start"
     }

@@ -15,6 +15,19 @@ export const PROFILE_MODULES: ProfileModuleDefinition[] = [
   { id: 'summary', label: '个人摘要', helper: '可用 AI 润色', aiPolishable: true }
 ];
 
+export const PROFILE_ENTRY_SEPARATOR = '\n\n---\n\n';
+
+/** 为仍需保留独立条目的模块（如教育经历）保留内部换行和显式边界。 */
+export function serializeProfileEntries(entries: string[] | undefined): string {
+  return (entries ?? []).filter((entry) => entry.trim()).join(PROFILE_ENTRY_SEPARATOR);
+}
+
+/** 只按用户明确输入的分隔线拆分，不依赖语义猜测边界。 */
+export function parseProfileEntries(text: string): string[] {
+  if (!text.trim()) return [];
+  return text.split(/\n\s*---\s*\n/u).filter((entry) => entry.trim());
+}
+
 const MODULE_FIELDS: Record<ProfileModuleId, Array<keyof CandidateProfileDraft>> = {
   personal: [
     'name',

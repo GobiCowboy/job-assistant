@@ -4,6 +4,7 @@ import type {
   AnalysisRun,
   AiProviderProfile,
   AiSettings,
+  AiSettingsMode,
   CandidateProfile,
   CandidateProfileDraft,
   JobAnalysis,
@@ -20,8 +21,7 @@ import { getSafeErrorMessage } from '../shared/utils/runtime';
 import { createRuntimeStorage } from '../storage';
 import { parseRawCapture } from '../parser';
 import { createPlatformRawCapture } from '../capture';
-import { PLATFORM } from '../shared/utils/jobs';
-import { matchesZhilianUrl } from '../adapters/zhilian';
+import { findPlatformAdapter } from '../adapters';
 import type { CaptureDebugState } from '../shared/models/job';
 import {
   ANALYSIS_PROMPT_VERSION,
@@ -53,6 +53,7 @@ const POPUP_WINDOW_WIDTH = 1120;
 const POPUP_WINDOW_HEIGHT = 820;
 const POPUP_WINDOW_MIN_WIDTH = 960;
 const POPUP_WINDOW_MARGIN = 24;
+const activeJobAnalyses = new Map<string, Promise<RuntimeResponse>>();
 
 function getPopupUrl(): string {
   return chrome.runtime.getURL('popup.html');
@@ -244,12 +245,11 @@ async function saveCandidateProfileState(profileDraft: CandidateProfileDraft): P
   };
 
   await storage.saveCandidateProfile(nextProfile);
-  await storage.clearAnalysisForProfile(nextProfile.id);
 
   logger.info({
     module: 'analysis',
     action: 'candidate_profile_saved',
-    message: 'Saved candidate profile for AI analysis and cleared stale analysis results.',
+    message: 'Saved candidate profile and retained existing analysis history.',
     meta: {
       profileId: nextProfile.id
     }
@@ -283,12 +283,12 @@ async function saveAiSettingsState(settings: AiSettings): Promise<RuntimeRespons
   };
 }
 
-async function testAiConnectionState(settings: AiSettings): Promise<RuntimeResponse> {
+async function testAiConnectionState(settings: AiSettings, mode: AiSettingsMode): Promise<RuntimeResponse> {
   const normalized = normalizeAiSettings(settings);
-  const mode = normalized.activeMode ?? 'official';
+  const candidate = activateAiProfile(normalized, mode);
   const testedAt = new Date().toISOString();
   try {
-    const wallet = await testAiProviderConnection(normalized);
+    const wallet = await testAiProviderConnection(candidate);
     let next = updateAiProfile(normalized, mode, {
       connectionStatus: 'success',
       lastTestedAt: testedAt,
@@ -297,23 +297,40 @@ async function testAiConnectionState(settings: AiSettings): Promise<RuntimeRespo
     if (mode === 'official' && wallet) {
       next = mergeOfficialWallet(next, wallet);
     }
-    next = activateAiProfile(next, mode);
     await storage.saveAiSettings(next);
     return {
       ok: true,
-      providerLabel: next.providerLabel || next.providerId,
-      model: next.model,
+      providerLabel: candidate.providerLabel || candidate.providerId,
+      model: candidate.model,
       settings: next
     };
   } catch (error) {
-    const failed = activateAiProfile(updateAiProfile(normalized, mode, {
+    const failed = updateAiProfile(normalized, mode, {
       connectionStatus: 'failed',
       lastTestedAt: testedAt,
       lastTestError: getSafeErrorMessage(error)
-    }), mode);
+    });
     await storage.saveAiSettings(failed);
     throw error;
   }
+}
+
+async function refreshOfficialWalletState(settings: AiSettings): Promise<RuntimeResponse> {
+  const normalized = normalizeAiSettings(settings);
+  const official = activateAiProfile(normalized, 'official');
+  const wallet = await testAiProviderConnection(official);
+  if (!wallet) {
+    throw new Error('官方服务未返回钱包信息。');
+  }
+
+  const next = mergeOfficialWallet(normalized, wallet);
+  await storage.saveAiSettings(next);
+  return {
+    ok: true,
+    providerLabel: official.providerLabel || official.providerId,
+    model: official.model,
+    settings: next
+  };
 }
 
 function cleanProviderProfile(profile: AiProviderProfile): AiProviderProfile {
@@ -344,9 +361,13 @@ async function persistOfficialWallet(wallet: OfficialWalletSnapshot): Promise<vo
 
 async function clearAllData(): Promise<RuntimeResponse> {
   await storage.clearAll();
-  await chrome.storage.local.set({
-    captureDebugState: DEFAULT_DEBUG_STATE
-  });
+  await chrome.storage.local.remove([
+    'appliedJobIds',
+    'resumePlanGenerated',
+    'resumeDraftsByBucket',
+    'resumeDocumentsByBucket'
+  ]);
+  await chrome.storage.local.set({ captureDebugState: DEFAULT_DEBUG_STATE });
 
   logger.info({
     module: 'storage',
@@ -369,15 +390,9 @@ async function analyzeJobById(jobId: string): Promise<RuntimeResponse> {
     throw new Error(`Job not found: ${jobId}`);
   }
 
-  // 略长于模型层超时，确保模型层能先返回可读错误。
-  const analysis = await Promise.race([
-    analyzeJobWithProvider(job, profile, settings, persistOfficialWallet),
-    new Promise<never>((_, reject) => {
-      setTimeout(() => {
-        reject(new Error('分析超时（95 秒）。请检查 API 设置与网络后重试。'));
-      }, 95_000);
-    })
-  ]);
+  // 由模型调用层统一负责超时。这里不能提前结束，否则服务端已经完成的结果
+  // 会因为本地落盘逻辑被跳过，造成重开工作台后“结果消失”。
+  const analysis = await analyzeJobWithProvider(job, profile, settings, persistOfficialWallet);
   await storage.saveJobAnalysis(analysis);
   // 批量场景下技能洞察可延后；这里仍更新，但不再让它拖垮主路径
   try {
@@ -398,6 +413,19 @@ async function analyzeJobById(jobId: string): Promise<RuntimeResponse> {
     ok: true,
     analysis
   };
+}
+
+function analyzeJobByIdOnce(jobId: string): Promise<RuntimeResponse> {
+  const active = activeJobAnalyses.get(jobId);
+  if (active) return active;
+
+  const request = analyzeJobById(jobId).finally(() => {
+    if (activeJobAnalyses.get(jobId) === request) {
+      activeJobAnalyses.delete(jobId);
+    }
+  });
+  activeJobAnalyses.set(jobId, request);
+  return request;
 }
 
 async function saveJobAnalysisState(analysis: JobAnalysis): Promise<RuntimeResponse> {
@@ -594,12 +622,11 @@ async function enhanceCandidateProfileState(text: string): Promise<RuntimeRespon
   };
 
   await storage.saveCandidateProfile(nextProfile);
-  await storage.clearAnalysisForProfile(nextProfile.id);
 
   logger.info({
     module: 'analysis',
     action: 'candidate_profile_enhanced',
-    message: 'Enhanced candidate profile from free-form text.',
+    message: 'Enhanced candidate profile from free-form text and retained existing analysis history.',
     meta: {
       profileId: nextProfile.id
     }
@@ -665,11 +692,12 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
     recentObservedUrls: nextRecentObservedUrls
   });
 
-  if (!matchesZhilianUrl(message.payload.url, message.payload.responseBody)) {
+  const adapter = findPlatformAdapter(message.payload.url, message.payload.responseBody);
+  if (!adapter) {
     logger.debug({
       module: 'capture',
       action: 'unmatched_capture_url',
-      message: 'Observed a Zhilian API response outside current capture candidates.',
+      message: 'Observed a recruitment API response outside current capture candidates.',
       meta: {
         url: message.payload.url,
         source: message.payload.source
@@ -678,7 +706,7 @@ async function processObservedCapture(message: Extract<RuntimeRequest, { type: t
     return false;
   }
 
-  const rawCapture = createPlatformRawCapture(PLATFORM.ZHILIAN, message.payload);
+  const rawCapture = createPlatformRawCapture(adapter.platform, message.payload);
   await storage.saveRawCapture(rawCapture);
 
   logger.debug({
@@ -795,7 +823,12 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
       }
 
       if (message.type === MESSAGE_TYPE.TEST_AI_CONNECTION) {
-        sendResponse(await testAiConnectionState(message.settings));
+        sendResponse(await testAiConnectionState(message.settings, message.mode));
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPE.REFRESH_OFFICIAL_WALLET) {
+        sendResponse(await refreshOfficialWalletState(message.settings));
         return;
       }
 
@@ -810,7 +843,7 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
       }
 
       if (message.type === MESSAGE_TYPE.ANALYZE_JOB) {
-        sendResponse(await analyzeJobById(message.jobId));
+        sendResponse(await analyzeJobByIdOnce(message.jobId));
         return;
       }
 
@@ -899,11 +932,11 @@ chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) =>
         sendResponse({ ok: false, error: 'INVALID_SETTINGS' });
         return;
       }
-      const next = activateAiProfile(updateAiProfile(current, 'official', officialProfile), 'official');
+      const next = updateAiProfile(current, 'official', officialProfile);
       await storage.saveAiSettings(next);
       if (message.credentialStatus === 'paid') {
         try {
-          const wallet = await testAiProviderConnection(next);
+          const wallet = await testAiProviderConnection(activateAiProfile(next, 'official'));
           if (wallet) await storage.saveAiSettings(mergeOfficialWallet(next, wallet));
         } catch {
           // 支付回填先确认凭证落盘，到账查询失败可在设置页再次刷新。

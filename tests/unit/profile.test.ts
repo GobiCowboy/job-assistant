@@ -3,7 +3,9 @@ import {
   getProfileCompletion,
   getProfileModulePatch,
   getProfileModuleProgress,
-  mergeProfileModulePatch
+  mergeProfileModulePatch,
+  parseProfileEntries,
+  serializeProfileEntries
 } from '../../src/profile';
 import type { CandidateProfileDraft } from '../../src/shared/models/job';
 
@@ -60,6 +62,23 @@ describe('modular candidate profile', () => {
     expect(merged.name).toBe('林晓云');
     expect(merged.skills).toEqual(['Figma', '用户研究']);
     expect(merged.strengths).toEqual(['结构化表达']);
+  });
+
+  it('keeps the profile photo in the personal module patch', () => {
+    const profile = createProfileDraft({ profilePhotoDataUrl: 'data:image/png;base64,photo' });
+
+    expect(getProfileModulePatch(profile, 'personal').profilePhotoDataUrl).toBe('data:image/png;base64,photo');
+  });
+
+  it('preserves multiple multi-line projects with an explicit separator', () => {
+    const projects = [
+      '实验室排单系统｜2025.05—2025.10｜产品负责人\n梳理需求并设计状态机',
+      '独立软件项目集｜2025—至今｜独立开发者\n完成需求、开发和交付'
+    ];
+    const serialized = serializeProfileEntries(projects);
+
+    expect(serialized).toContain('\n\n---\n\n');
+    expect(parseProfileEntries(serialized)).toEqual(projects);
   });
 });
 

@@ -51,6 +51,7 @@
 - [312 Modular Candidate Profile](300_features/312_modular_candidate_profile.md)
 - [313 Resume Editor](300_features/313_resume_editor.md)
 - [314 Official Managed Service](300_features/314_official_managed_service.md)
+- [315 BOSS Parser](300_features/315_boss_parser.md)
 
 后续按 `301_功能名.md` 递增创建。
 

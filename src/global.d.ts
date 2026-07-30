@@ -14,3 +14,12 @@ declare const __JOB_COLLECTOR_AI_CONFIG__: {
     connectionStatus?: 'untested' | 'success' | 'failed';
   };
 };
+
+interface ImportMetaEnv {
+  readonly VITE_OFFICIAL_MODEL_BASE_URL?: string;
+  readonly VITE_OFFICIAL_BILLING_ORIGIN?: string;
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv;
+}

@@ -41,20 +41,24 @@ export function OfficialSettingsPanel({
   profile,
   showKey,
   testing,
+  refreshing,
   onShowKey,
   onKeyChange,
   onPurchase,
   onSave,
-  onRefresh
+  onRefresh,
+  onTest
 }: {
   profile: OfficialAiProfile;
   showKey: boolean;
   testing: boolean;
+  refreshing: boolean;
   onShowKey: () => void;
   onKeyChange: (value: string) => void;
   onPurchase: () => void;
   onSave: () => void;
   onRefresh: () => void;
+  onTest: () => void;
 }) {
   const exhausted = profile.remainingCredits === 0;
   const lowBalance = typeof profile.remainingCredits === 'number' && profile.remainingCredits > 0 && profile.remainingCredits <= 5;
@@ -67,6 +71,14 @@ export function OfficialSettingsPanel({
           <p>{exhausted ? '次数已用完，购买后原凭证会自动续充。' : '每次业务调用完成后自动更新，再次购买会续充当前钱包。'}</p>
         </div>
         <Wallet size={42} weight="duotone" />
+        <button
+          className="button credit-refresh-button"
+          type="button"
+          disabled={refreshing || testing || !profile.apiKey}
+          onClick={onRefresh}
+        >
+          <ArrowClockwise size={15} />{refreshing ? '刷新中…' : '刷新次数'}
+        </button>
       </section>
 
       {exhausted && (
@@ -91,9 +103,9 @@ export function OfficialSettingsPanel({
       </label>
 
       <div className="settings-actions official-actions">
-        <button className="button button-primary" type="button" onClick={onPurchase}><ShoppingCart size={17} />{exhausted ? '立即购买次数' : '购买更多次数'}</button>
-        <button className="button" type="button" disabled={testing || !profile.apiKey} onClick={onRefresh}><ArrowClockwise size={17} />{testing ? '正在刷新…' : '刷新余额'}</button>
-        <button className="button" type="button" onClick={onSave}><FloppyDisk size={17} />保存凭证</button>
+        <button className="button button-primary" type="button" onClick={onSave}><FloppyDisk size={17} />保存并启用</button>
+        <button className="button button-primary" type="button" onClick={onPurchase}><ShoppingCart size={17} />购买</button>
+        <button className="button" type="button" disabled={testing || refreshing || !profile.apiKey} onClick={onTest}><PlugsConnected size={17} />{testing ? '正在测试…' : '测试连接'}</button>
       </div>
     </div>
   );
@@ -142,14 +154,31 @@ export function CustomSettingsPanel({ profile, showKey, testing, onShowKey, onCh
   );
 }
 
-export function SettingsConnectionHeader({ profile, state, mode }: { profile: AiProviderProfile; state: SettingsTestState; mode: AiSettingsMode }) {
+export function SettingsConnectionHeader({
+  profile,
+  state,
+  mode,
+  activeMode,
+  activeLabel
+}: {
+  profile: AiProviderProfile;
+  state: SettingsTestState;
+  mode: AiSettingsMode;
+  activeMode: AiSettingsMode;
+  activeLabel: string;
+}) {
+  const panelLabel = mode === 'official' ? '求职助手官方服务' : `自定义模型-${profile.providerLabel || '未命名模型'}`;
+  const inactive = mode !== activeMode;
   return (
     <div className="settings-status">
       <div className="status-icon">{mode === 'official' ? <Wallet size={22} /> : <PlugsConnected size={22} />}</div>
       <div>
-        <span>当前面板</span>
-        <strong>{mode === 'official' ? '求职助手官方服务' : profile.providerLabel || '自定义 API'}</strong>
+        <span>{inactive ? '当前面板（未启用）' : '当前面板（生效中）'}</span>
+        <strong>{panelLabel}</strong>
         <small>{profile.lastTestedAt ? `上次测试 ${formatTime(profile.lastTestedAt)}` : '尚未测试连接'}</small>
+        <small className="mode-hint">
+          {inactive ? `当前生效：${activeLabel}` : '当前分析、润色和简历生成都会使用这组配置'}
+        </small>
       </div>
       <ConnectionState state={state} configured={Boolean(profile.apiKey)} />
     </div>

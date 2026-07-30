@@ -1,21 +1,21 @@
 :root {
   color-scheme: light;
-  --canvas: #f4f5f7;
-  --surface: #ffffff;
-  --surface-subtle: #f7f7f8;
-  --surface-strong: #f0f1f3;
-  --line: #e5e7eb;
-  --line-strong: #d4d7dd;
-  --text: #202124;
-  --muted: #667085;
-  --primary: #6c4cf1;
-  --primary-hover: #5a3fd1;
-  --primary-soft: #f1eeff;
-  --success: #218a5b;
-  --success-soft: #eaf7f0;
-  --warning: #a96312;
-  --warning-soft: #fff4dc;
-  --danger: #c24141;
+  --canvas: #f7f3ee;
+  --surface: #fffcf8;
+  --surface-subtle: #faf5ef;
+  --surface-strong: #f0e8df;
+  --line: #e4d6ca;
+  --line-strong: #d4c1b2;
+  --text: #20211f;
+  --muted: #746b60;
+  --primary: #d24726;
+  --primary-hover: #b83b20;
+  --primary-soft: #fbe9e3;
+  --success: #4472c4;
+  --success-soft: #eaf0fa;
+  --warning: #9a651d;
+  --warning-soft: #fbf0dc;
+  --danger: #b23b30;
   --radius-sm: 4px;
   --radius-md: 8px;
   --shadow-paper: 0 10px 30px rgba(32, 33, 36, 0.12);
@@ -214,9 +214,9 @@ tbody tr.is-selected { background: var(--primary-soft); box-shadow: inset 3px 0 
 }
 .toast-close:hover { opacity: .9; background: rgba(0, 0, 0, .06); }
 .toast-success {
-  color: #176f49;
-  background: #eaf7f0;
-  border-color: #cfe9da;
+  color: #2f5597;
+  background: #edf3fc;
+  border-color: #cddbf1;
 }
 .toast-success .toast-icon { color: var(--success); }
 .toast-warning {
@@ -232,11 +232,11 @@ tbody tr.is-selected { background: var(--primary-soft); box-shadow: inset 3px 0 
 }
 .toast-error .toast-icon { color: var(--danger); }
 .toast-info {
-  color: #4b36b5;
-  background: #f1eeff;
-  border-color: #d9d2ff;
+  color: #2f5597;
+  background: #edf3fc;
+  border-color: #cddbf1;
 }
-.toast-info .toast-icon { color: var(--primary); }
+.toast-info .toast-icon { color: var(--success); }
 @keyframes toast-in {
   from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(.98); }
   to { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }

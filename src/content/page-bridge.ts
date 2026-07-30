@@ -14,15 +14,16 @@ const logger = createLogger();
 function shouldCaptureUrl(url: string): boolean {
   try {
     const parsedUrl = new URL(url, window.location.origin);
-    const isZhilianApiHost =
-      parsedUrl.hostname === 'fe-api.zhaopin.com' ||
-      parsedUrl.hostname.endsWith('.zhaopin.com');
+      const isSupportedRecruitmentHost =
+        parsedUrl.hostname === 'fe-api.zhaopin.com' ||
+        parsedUrl.hostname.endsWith('.zhaopin.com');
+      const isBossApiHost = parsedUrl.hostname === 'www.zhipin.com' || parsedUrl.hostname.endsWith('.zhipin.com');
 
-    if (!isZhilianApiHost) {
-      return false;
-    }
+      if (!isSupportedRecruitmentHost && !isBossApiHost) {
+        return false;
+      }
 
-    return parsedUrl.pathname.startsWith('/c/i/');
+      return parsedUrl.pathname.startsWith('/c/i/') || parsedUrl.pathname.startsWith('/wapi/zpgeek/');
   } catch {
     return false;
   }

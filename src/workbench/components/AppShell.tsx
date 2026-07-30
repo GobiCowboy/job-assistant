@@ -33,7 +33,7 @@ export function AppShell(props: AppShellProps) {
     <div className="app-shell">
       <aside className="sidebar">
         <button className="brand" onClick={() => props.onNavigate('capture')} aria-label="返回数据采集">
-          <img src="/icons/job-assistant-mark.jpg" alt="" />
+          <img src="/icons/icon-128.png" alt="" />
           <span>智聘工作站</span>
         </button>
         <nav className="primary-nav" aria-label="主导航">

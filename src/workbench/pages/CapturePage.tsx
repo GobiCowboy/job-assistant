@@ -35,7 +35,7 @@ export function CapturePage({ data, onUpdate, onCaptureToggle, onCleared, onNoti
       onNotify?.('当前没有可清空的职位数据', 'info');
       return;
     }
-    const confirmed = window.confirm('清空后，职位、采集记录和 AI 分析都会删除。画像和 API 设置会保留。确定继续吗？');
+    const confirmed = window.confirm('清空后，职位、采集记录、AI 分析和简历产物都会删除。画像和 API 设置会保留。确定继续吗？');
     if (!confirmed) return;
 
     setClearing(true);

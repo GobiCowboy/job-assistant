@@ -1,6 +1,6 @@
 # 901 功能索引
 
-最后更新：2026-07-17
+最后更新：2026-07-30
 
 ## v0.1 P0 功能
 
@@ -8,6 +8,7 @@
 |------|------|------|------|----------|------|
 | 301 | Capture Layer | 已验收 | [301_capture_layer.md](../300_features/301_capture_layer.md) | `public/content-script.js`, `public/page-bridge.js`, `src/background/` | 观察式网络采集链路已稳定 |
 | 302 | Zhilian Parser | 已验收 | [302_zhilian_parser.md](../300_features/302_zhilian_parser.md) | `src/adapters/zhilian/`, `src/parser/` | 列表与详情解析已接入运行链路 |
+| 315 | BOSS Parser | 已验收 | [315_boss_parser.md](../300_features/315_boss_parser.md) | `src/adapters/boss/`, `src/adapters/index.ts`, `src/parser/` | 观察式解析列表与详情；复用统一 Job、合并、存储和简历 URL 打开链路 |
 | 303 | Merge Layer | 已验收 | [303_merge_layer.md](../300_features/303_merge_layer.md) | `src/merge/` | `platform + platformJobId` 唯一合并 |
 | 304 | Storage Layer | 已验收 | [304_storage_layer.md](../300_features/304_storage_layer.md) | `src/storage/` | IndexedDB 本地持久化已完成 |
 | 305 | Auto Hover | 已验收 | [305_auto_hover.md](../300_features/305_auto_hover.md) | `public/content-script.js`, `src/popup/` | 当前页自动补全详情已完成 |
@@ -19,22 +20,22 @@
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 309 | AI Analysis | 已验收 | [309_ai_analysis.md](../300_features/309_ai_analysis.md) | `src/analysis/`, `src/background/`, `src/storage/`, `src/popup/`, `src/workbench/`, `src/export/` | 官方服务调用 `job-analysis`，每个职位扣 1 次；模型和 Prompt 由服务端管理 |
+| 309 | AI Analysis | 已验收 | [309_ai_analysis.md](../300_features/309_ai_analysis.md) | `src/analysis/`, `src/background/`, `src/storage/`, `src/popup/`, `src/workbench/`, `src/export/` | 官方服务调用 `job-analysis`，每个职位扣 1 次；180 秒完整等待并先落盘，重开工作台恢复结果 |
 
 ## v0.3 P0 功能
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 310 | Resume Strategy | 已验收 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | `src/resume/`, `src/popup/` | 官方服务调用 `resume-generation`，每份简历扣 1 次；模板层独立并支持中文单页 HTML/PDF |
+| 310 | Resume Strategy | 已验收 | [310_resume_strategy.md](../300_features/310_resume_strategy.md) | `src/resume/`, `src/popup/` | 官方服务调用 `resume-generation`，每份简历扣 3 次；模板层独立并支持中文单页 HTML/PDF |
 
 ## v0.4 P0 功能
 
 | 编号 | 功能 | 状态 | 文档 | 代码路径 | 备注 |
 |------|------|------|------|----------|------|
-| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化；五页共用 `PageLayout`；采集 Switch；全局 Toast |
-| 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块自动状态；左右可编辑；右侧润色确认后替换；保留空格与换行 |
-| 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | 简历筒 + 门面/JD + A4 预览；筒标题纸飞机打开已选岗位 URL |
-| 314 | Official Managed Service | 已验收 | [314_official_managed_service.md](../300_features/314_official_managed_service.md) | `src/analysis/`, `src/resume/`, `src/shared/services/official-api.ts`, `src/shared/config/billing.ts`, `src/workbench/pages/SettingsPage.tsx` | 官方/自定义双 Profile、余额回传与持久化、Employee独立购买入口、求职助手额度计费 |
+| 311 | Workbench Shell | 待验收 | [311_workbench_shell.md](../300_features/311_workbench_shell.md) | `src/workbench/`, `src/background/` | 半屏 / 最大化；五页共用 `PageLayout`；采集 Switch；全局 Toast；App 顶层统一 AI 操作遮罩并支持停止等待 / Esc |
+| 312 | Modular Candidate Profile | 待验收 | [312_modular_candidate_profile.md](../300_features/312_modular_candidate_profile.md) | `src/profile/`, `src/workbench/pages/ProfilePage.tsx` | 六模块自动状态；工作 / 项目各使用一个完整自由文本框；左右可编辑；右侧润色确认后替换；保留空格与换行；190 秒长请求可退出；托管空结果保留原文 |
+| 313 | Resume Editor | 待验收 | [313_resume_editor.md](../300_features/313_resume_editor.md) | `src/resume/`, `src/workbench/pages/ResumePage.tsx` | 简历筒全局三态选择 + 单筒全选；门面/JD + A4 预览；真实 AI 生成、整窗进度、来源标识和本地持久化 |
+| 314 | Official Managed Service | 已验收 | [314_official_managed_service.md](../300_features/314_official_managed_service.md) | `src/analysis/`, `src/resume/`, `src/shared/ai/`, `src/shared/services/official-api.ts`, `src/shared/config/billing.ts`, `src/workbench/pages/SettingsPage.tsx` | 官方/自定义双 Profile、版本化统一 Prompt Contract、余额回传与持久化、Employee独立购买入口、求职助手额度计费 |
 
 ## v0.1 非功能要求
 

@@ -1,18 +1,19 @@
-import { CheckCircle, Circle, Lightning, WarningCircle, X } from '@phosphor-icons/react';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { CheckCircle, Circle, Lightning, WarningCircle } from '@phosphor-icons/react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Job, JobAnalysis } from '../../shared/models/job';
 import { hasAiProviderConfig } from '../../shared/config/ai';
 import { MESSAGE_TYPE } from '../../shared/types/messages';
 import { PageLayout, ToolbarPanel } from '../components/PageLayout';
+import { useAiOperationOverlay } from '../components/AiOperationOverlay';
 import type { Notify } from '../components/Toast';
-import { runMessage } from '../services/runtime';
+import { isAbortError, runMessage } from '../services/runtime';
 import type { WorkbenchData } from '../types';
 import { analysisScoreToPercent } from '../utils/score';
 
 /** 连续硬失败次数达到后熔断（超时/鉴权等一次就停，避免 60 条逐条空等） */
 const BATCH_HARD_FAIL_LIMIT = 1;
 /** 单条分析：UI ↔ background 消息硬超时（需略大于模型请求超时） */
-const ANALYZE_MESSAGE_TIMEOUT_MS = 100_000;
+const ANALYZE_MESSAGE_TIMEOUT_MS = 190_000;
 
 interface Props {
   data: WorkbenchData;
@@ -26,7 +27,7 @@ type Filter = 'all' | 'pending' | 'apply' | 'consider' | 'skip';
 
 const FILTERS: Filter[] = ['all', 'pending', 'apply', 'consider', 'skip'];
 
-interface BatchProgress {
+export interface BatchProgress {
   total: number;
   done: number;
   failed: number;
@@ -39,18 +40,30 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
   const [busyIds, setBusyIds] = useState<Set<string>>(new Set());
   const [batchProgress, setBatchProgress] = useState<BatchProgress | null>(null);
-  const cancelBatchRef = useRef(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const stopAnalysis = useCallback(() => abortControllerRef.current?.abort(), []);
   const counts = useMemo(() => getCounts(data), [data]);
   const items = useMemo(() => filterJobs(data, filter), [data, filter]);
   const selected = data.jobs.find((job) => job.id === selectedId) ?? items[0];
-  const analysis = selected ? data.analyses[selected.id] : undefined;
+  const analysis = selected ? usableAnalysis(data.analyses[selected.id]) : undefined;
   const allVisibleChecked = items.length > 0 && items.every((job) => checkedIds.has(job.id));
   const selectedVisible = data.jobs.filter((job) => checkedIds.has(job.id));
   const isBatchRunning = batchProgress !== null;
-  const progressPercent = batchProgress
-    ? Math.round((batchProgress.done / Math.max(1, batchProgress.total)) * 100)
-    : 0;
   const apiReady = hasAiProviderConfig(data.settings);
+  useAiOperationOverlay({
+    active: Boolean(batchProgress),
+    kind: 'analysis',
+    title: batchProgress?.total === 1
+      ? '正在分析当前职位'
+      : `正在分析第 ${Math.min((batchProgress?.done ?? 0) + 1, batchProgress?.total ?? 1)} / ${batchProgress?.total ?? 1} 个职位`,
+    progress: {
+      total: batchProgress?.total ?? 1,
+      done: batchProgress?.done ?? 0,
+      failed: batchProgress?.failed,
+      currentLabel: batchProgress?.currentTitle ?? ''
+    },
+    onCancel: stopAnalysis
+  });
 
   const toggleAll = () => setCheckedIds((current) => {
     const next = new Set(current);
@@ -74,8 +87,9 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
       return;
     }
 
-    cancelBatchRef.current = false;
     setBusyIds(new Set(jobs.map((job) => job.id)));
+    const abortController = new AbortController();
+    abortControllerRef.current = abortController;
     onAnalyzingChange?.(true);
     setBatchProgress({ total: jobs.length, done: 0, failed: 0, currentTitle: jobs[0]?.title ?? '' });
 
@@ -83,23 +97,11 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
     let failed = 0;
     let consecutiveHardFails = 0;
     let lastError = '';
-    let abortedByUser = false;
     let circuitBroken = false;
+    let cancelled = false;
 
     try {
       for (let index = 0; index < jobs.length; index += 1) {
-        if (cancelBatchRef.current) {
-          abortedByUser = true;
-          const skipReason = '用户取消了批量分析';
-          for (let rest = index; rest < jobs.length; rest += 1) {
-            const skipped = createFailedAnalysisPlaceholder(jobs[rest], data.profile.id, skipReason);
-            nextAnalyses[jobs[rest].id] = skipped;
-            failed += 1;
-          }
-          onUpdate({ analyses: { ...nextAnalyses } });
-          break;
-        }
-
         const job = jobs[index];
         setBatchProgress({
           total: jobs.length,
@@ -111,7 +113,7 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
         try {
           const response = await runMessage(
             { type: MESSAGE_TYPE.ANALYZE_JOB, jobId: job.id },
-            { timeoutMs: ANALYZE_MESSAGE_TIMEOUT_MS }
+            { timeoutMs: ANALYZE_MESSAGE_TIMEOUT_MS, signal: abortController.signal }
           );
           if ('analysis' in response && response.analysis) {
             nextAnalyses[job.id] = response.analysis as JobAnalysis;
@@ -120,14 +122,11 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
             throw new Error('Background 未返回分析结果');
           }
         } catch (cause) {
-          lastError = cause instanceof Error ? cause.message : '分析失败';
-          const demo = createFailedAnalysisPlaceholder(job, data.profile.id, lastError);
-          nextAnalyses[job.id] = demo;
-          try {
-            await runMessage({ type: MESSAGE_TYPE.SAVE_JOB_ANALYSIS, analysis: demo });
-          } catch {
-            // 持久化失败仍保留内存态
+          if (isAbortError(cause)) {
+            cancelled = true;
+            break;
           }
+          lastError = cause instanceof Error ? cause.message : '分析失败';
           failed += 1;
 
           if (isHardApiFailure(lastError)) {
@@ -136,24 +135,13 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
             consecutiveHardFails = 0;
           }
 
-          // API 地址错误/鉴权失败/超时等：连续失败后熔断，剩余岗位直接标记失败
+          // API 地址错误/鉴权失败/超时等：立即停止，剩余岗位继续保持“未分析”
           if (consecutiveHardFails >= BATCH_HARD_FAIL_LIMIT && index + 1 < jobs.length) {
             circuitBroken = true;
-            const restReason = `批量分析已熔断（连续 ${consecutiveHardFails} 次 API 失败）。${lastError}`;
-            for (let rest = index + 1; rest < jobs.length; rest += 1) {
-              const skipped = createFailedAnalysisPlaceholder(jobs[rest], data.profile.id, restReason);
-              nextAnalyses[jobs[rest].id] = skipped;
-              failed += 1;
-              try {
-                await runMessage({ type: MESSAGE_TYPE.SAVE_JOB_ANALYSIS, analysis: skipped });
-              } catch {
-                // ignore
-              }
-            }
             onUpdate({ analyses: { ...nextAnalyses } });
             setBatchProgress({
               total: jobs.length,
-              done: jobs.length,
+              done: index + 1,
               failed,
               currentTitle: job.title
             });
@@ -170,8 +158,8 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
         });
       }
 
-      if (abortedByUser) {
-        onNotify(`已取消批量分析。已处理 ${jobs.length - (failed)} 条，其余已标记为取消。`, 'warning');
+      if (cancelled) {
+        onNotify('已停止等待，未开始的职位不会继续分析。', 'warning');
       } else if (circuitBroken) {
         onNotify(
           `API 连续失败，已停止批量分析。${lastError ? `原因：${lastError}` : '请检查 API 设置。'}`,
@@ -181,114 +169,73 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
         onNotify(`已完成 ${jobs.length} 个职位分析`, 'success');
       } else if (failed === jobs.length) {
         onNotify(
-          `分析未成功调用模型，已写入失败占位。${lastError ? `原因：${lastError}` : '请到 API 设置检查配置。'}`,
+          `分析未成功，职位仍保持“未分析”。${lastError ? `原因：${lastError}` : '请到 API 设置检查配置。'}`,
           'warning'
         );
       } else {
         onNotify(
-          `已完成 ${jobs.length} 个，其中 ${failed} 个失败占位。${lastError ? `原因：${lastError}` : ''}`,
+          `已完成 ${jobs.length - failed} 个，${failed} 个仍保持“未分析”。${lastError ? `原因：${lastError}` : ''}`,
           'warning'
         );
       }
 
-      setCheckedIds((current) => {
-        const next = new Set(current);
-        for (const job of jobs) next.delete(job.id);
-        return next;
-      });
+      if (!cancelled) {
+        setCheckedIds((current) => {
+          const next = new Set(current);
+          for (const job of jobs) next.delete(job.id);
+          return next;
+        });
+      }
     } finally {
-      cancelBatchRef.current = false;
+      if (abortControllerRef.current === abortController) abortControllerRef.current = null;
       setBusyIds(new Set());
       setBatchProgress(null);
       onAnalyzingChange?.(false);
     }
   };
 
-  const cancelBatch = () => {
-    if (!isBatchRunning) return;
-    cancelBatchRef.current = true;
-    onNotify('正在取消批量分析…', 'info');
-  };
-
   return (
-    <PageLayout
-      title="职位分析"
-      className="analysis-page"
-      actions={(
-        isBatchRunning ? (
-          <button className="button" onClick={cancelBatch}>
-            <X size={16} />取消分析
-          </button>
-        ) : (
+    <>
+      <PageLayout
+        title="职位分析"
+        className="analysis-page"
+        actions={(
           <button
             className="button button-primary"
-            disabled={!selectedVisible.length}
+            disabled={!selectedVisible.length || isBatchRunning}
             title={!apiReady ? '请先配置 API' : undefined}
             onClick={() => void analyzeJobs(selectedVisible)}
           >
             <Lightning size={16} />
             {`批量分析${selectedVisible.length ? `（${selectedVisible.length}）` : ''}`}
           </button>
-        )
-      )}
-      toolbar={(
-        <ToolbarPanel
-          ariaLabel={isBatchRunning ? '批量分析进度' : '职位分析筛选'}
-          className={`analysis-filter-bar ${isBatchRunning ? 'is-progress' : ''}`}
-        >
-          {isBatchRunning && batchProgress ? (
-            <div className="analysis-progress" role="status" aria-live="polite">
-              <div className="analysis-progress-meta">
-                <strong>正在批量分析</strong>
-                <span>
-                  {batchProgress.done}/{batchProgress.total}
-                  {batchProgress.failed > 0 ? ` · 失败 ${batchProgress.failed}` : ''}
-                  {' · '}
-                  {progressPercent}%
-                </span>
-              </div>
-              <div className="analysis-progress-track" aria-hidden="true">
-                <span style={{ width: `${progressPercent}%` }} />
-              </div>
-              <div className="analysis-progress-footer">
-                <p className="analysis-progress-current muted small">
-                  {batchProgress.done < batchProgress.total
-                    ? `当前：${batchProgress.currentTitle}`
-                    : '即将完成…'}
-                </p>
-                <button type="button" className="button button-quiet analysis-cancel-inline" onClick={cancelBatch}>
-                  <X size={14} />取消
+        )}
+        toolbar={(
+          <ToolbarPanel ariaLabel="职位分析筛选" className="analysis-filter-bar">
+            <nav className="analysis-tabs">
+              {FILTERS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={filter === value ? 'is-active' : ''}
+                  onClick={() => setFilter(value)}
+                  disabled={isBatchRunning}
+                >
+                  {filterLabel(value)}
+                  <span>{counts[value]}</span>
                 </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <nav className="analysis-tabs">
-                {FILTERS.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className={filter === value ? 'is-active' : ''}
-                    onClick={() => setFilter(value)}
-                    disabled={isBatchRunning}
-                  >
-                    {filterLabel(value)}
-                    <span>{counts[value]}</span>
-                  </button>
-                ))}
-              </nav>
-              <p className="analysis-selection muted small">
-                已选择 {checkedIds.size} 条 · 当前列表 {items.length} 条
-              </p>
-            </>
-          )}
-        </ToolbarPanel>
-      )}
-    >
-      <div className="analysis-layout">
-        <section className="surface data-panel page-table-panel analysis-list-panel">
-          <div className="table-scroll">
-            <table>
+              ))}
+            </nav>
+            <p className="analysis-selection muted small">
+              已选择 {checkedIds.size} 条 · 当前列表 {items.length} 条
+            </p>
+          </ToolbarPanel>
+        )}
+      >
+        <div className="analysis-layout">
+          <section className="surface data-panel page-table-panel analysis-list-panel">
+            <div className="table-scroll">
+              <table>
               <thead>
                 <tr>
                   <th className="checkbox-cell">
@@ -308,7 +255,7 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
               </thead>
               <tbody>
                 {items.map((job) => {
-                  const itemAnalysis = data.analyses[job.id];
+                  const itemAnalysis = usableAnalysis(data.analyses[job.id]);
                   return (
                     <tr
                       key={job.id}
@@ -347,18 +294,20 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
                   );
                 })}
               </tbody>
-            </table>
-          </div>
-        </section>
+              </table>
+            </div>
+          </section>
 
-        <Inspector
-          job={selected}
-          analysis={analysis}
-          busy={selected ? busyIds.has(selected.id) : false}
-          onAnalyze={() => selected && void analyzeJobs([selected])}
-        />
-      </div>
-    </PageLayout>
+          <Inspector
+            job={selected}
+            analysis={analysis}
+            busy={selected ? busyIds.has(selected.id) : false}
+            onAnalyze={() => selected && void analyzeJobs([selected])}
+          />
+        </div>
+      </PageLayout>
+
+    </>
   );
 }
 
@@ -488,6 +437,10 @@ function isDemoAnalysis(analysis: JobAnalysis) {
   return analysis.provider === 'demo' || analysis.model === 'demo' || analysis.promptVersion.includes('demo');
 }
 
+function usableAnalysis(analysis?: JobAnalysis): JobAnalysis | undefined {
+  return analysis && !isDemoAnalysis(analysis) ? analysis : undefined;
+}
+
 /** 配置错误 / 超时 / 鉴权失败等，继续重试基本没意义 */
 function isHardApiFailure(message: string): boolean {
   const text = message.toLowerCase();
@@ -507,6 +460,8 @@ function isHardApiFailure(message: string): boolean {
     || text.includes('连接失败')
     || text.includes('api 请求失败')
     || text.includes('ai 请求失败')
+    || text.includes('upstream_request_failed')
+    || text.includes('官方服务请求失败')
     || text.includes('background 响应超时')
     || text.includes('请求超时')
   );
@@ -562,18 +517,23 @@ function filterJobs(data: WorkbenchData, filter: Filter) {
   return [...data.jobs]
     .filter((job) => (
       filter === 'all'
-      || (filter === 'pending' ? !data.analyses[job.id] : data.analyses[job.id]?.recommendation === filter)
+      || (filter === 'pending'
+        ? !usableAnalysis(data.analyses[job.id])
+        : usableAnalysis(data.analyses[job.id])?.recommendation === filter)
     ))
-    .sort((left, right) => (data.analyses[right.id]?.scoreOverall ?? -1) - (data.analyses[left.id]?.scoreOverall ?? -1));
+    .sort((left, right) => (
+      (usableAnalysis(data.analyses[right.id])?.scoreOverall ?? -1)
+      - (usableAnalysis(data.analyses[left.id])?.scoreOverall ?? -1)
+    ));
 }
 
 function getCounts(data: WorkbenchData): Record<Filter, number> {
   return {
     all: data.jobs.length,
-    pending: data.jobs.filter((job) => !data.analyses[job.id]).length,
-    apply: data.jobs.filter((job) => data.analyses[job.id]?.recommendation === 'apply').length,
-    consider: data.jobs.filter((job) => data.analyses[job.id]?.recommendation === 'consider').length,
-    skip: data.jobs.filter((job) => data.analyses[job.id]?.recommendation === 'skip').length
+    pending: data.jobs.filter((job) => !usableAnalysis(data.analyses[job.id])).length,
+    apply: data.jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'apply').length,
+    consider: data.jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'consider').length,
+    skip: data.jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'skip').length
   };
 }
 
@@ -585,34 +545,4 @@ function filterLabel(filter: Filter) {
     consider: '可以考虑',
     skip: '暂不匹配'
   })[filter];
-}
-
-/**
- * 模型调用失败时的占位结果。
- * 故意不伪造匹配分，避免「保险岗 vs 检测/AI 画像」这类错配还显示 78 分。
- */
-function createFailedAnalysisPlaceholder(job: Job, profileId: string, reason: string): JobAnalysis {
-  return {
-    id: `${job.id}-analysis`,
-    jobId: job.id,
-    profileId,
-    scoreOverall: 0,
-    recommendation: 'skip',
-    roleType: job.title,
-    matchedSkills: [],
-    missingSkills: job.skills.slice(0, 8),
-    hardStops: ['模型分析未成功，当前结果不可作为投递依据'],
-    softGaps: [],
-    strengths: [],
-    risks: [reason || '未知错误'],
-    salaryFit: 'unknown',
-    locationFit: 'unknown',
-    summary: `【本地占位·非真实匹配】未能调用 AI 完成分析。原因：${reason || '未知'}。界面不会展示虚假匹配分，请配置 API 后重新分析。`,
-    nextAction: '打开 API 设置，补全供应商 / Base URL / 模型 / API Key，测试连接成功后再点「重新分析」。',
-    confidence: 'low',
-    provider: 'demo',
-    model: 'demo',
-    promptVersion: 'workbench-demo-failed',
-    analyzedAt: new Date().toISOString()
-  };
 }

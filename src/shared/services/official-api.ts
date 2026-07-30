@@ -50,36 +50,46 @@ export async function requestOfficialCapability(
   } = {}
 ): Promise<unknown> {
   const timeoutMs = options.timeoutMs ?? 90_000;
+  const requestId = options.requestId ?? crypto.randomUUID();
+  const endpoint = `${settings.baseUrl.replace(/\/$/, '')}/${capability}`;
+  const deadline = Date.now() + timeoutMs;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(`${settings.baseUrl.replace(/\/$/, '')}/${capability}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${settings.apiKey}`,
-        'X-Request-Id': options.requestId ?? crypto.randomUUID()
-      },
-      body: JSON.stringify(body),
-      signal: controller.signal
-    });
-    const payload = await response.json().catch(() => ({})) as OfficialPayload;
-    const headerBalance = parseBalance(response.headers.get('X-Credits-Remaining'));
-    const remainingCredits = headerBalance
-      ?? payload.wallet?.balance
-      ?? payload.usage?.remaining
-      ?? payload.balance;
-    if (remainingCredits !== undefined) {
-      await reportWalletSafely(options.onWalletUpdate, {
-        accountId: payload.wallet?.accountId,
-        keyPrefix: payload.wallet?.keyPrefix,
-        remainingCredits,
-        updatedAt: new Date().toISOString()
+    while (true) {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${settings.apiKey}`,
+          'X-Request-Id': requestId
+        },
+        body: JSON.stringify(body),
+        signal: controller.signal
       });
+      const payload = await response.json().catch(() => ({})) as OfficialPayload;
+      const headerBalance = parseBalance(response.headers.get('X-Credits-Remaining'));
+      const remainingCredits = headerBalance
+        ?? payload.wallet?.balance
+        ?? payload.usage?.remaining
+        ?? payload.balance;
+      if (remainingCredits !== undefined) {
+        await reportWalletSafely(options.onWalletUpdate, {
+          accountId: payload.wallet?.accountId,
+          keyPrefix: payload.wallet?.keyPrefix,
+          remainingCredits,
+          updatedAt: new Date().toISOString()
+        });
+      }
+
+      if (response.status === 409 && payload.error === 'REQUEST_IN_PROGRESS' && Date.now() + 750 < deadline) {
+        await waitForRetry(750, controller.signal);
+        continue;
+      }
+      if (!response.ok) throw createOfficialError(response.status, payload.error);
+      if (!payload.result) throw new Error('官方服务没有返回业务结果。');
+      return payload.result;
     }
-    if (!response.ok) throw createOfficialError(response.status, payload.error);
-    if (!payload.result) throw new Error('官方服务没有返回业务结果。');
-    return payload.result;
   } catch (cause) {
     if (cause instanceof Error && (cause.name === 'AbortError' || /aborted/i.test(cause.message))) {
       throw new Error(`请求超时（${Math.round(timeoutMs / 1000)} 秒）。请稍后重试。`);
@@ -88,6 +98,16 @@ export async function requestOfficialCapability(
   } finally {
     clearTimeout(timer);
   }
+}
+
+function waitForRetry(delayMs: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, delayMs);
+    signal.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(new DOMException('Aborted', 'AbortError'));
+    }, { once: true });
+  });
 }
 
 function createOfficialError(status: number, detail?: string): Error {

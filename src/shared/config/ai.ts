@@ -4,9 +4,9 @@ import type {
   AiSettingsMode,
   OfficialAiProfile
 } from '../models/job';
+import { OFFICIAL_MODEL_BASE_URL, OFFICIAL_MODEL_ORIGIN } from './endpoints';
 
 export const AI_PROVIDER_CONFIG: AiSettings = __JOB_COLLECTOR_AI_CONFIG__;
-export const OFFICIAL_MODEL_BASE_URL = 'https://model-api.gobicowboy.cn/v1';
 
 const OFFICIAL_PROFILE_DEFAULT: OfficialAiProfile = {
   providerId: 'official',
@@ -27,7 +27,7 @@ const CUSTOM_PROFILE_DEFAULT: AiProviderProfile = {
 };
 
 export function isOfficialProvider(config: AiSettings): boolean {
-  return config.providerId === 'official' || config.baseUrl.startsWith('https://model-api.gobicowboy.cn');
+  return config.providerId === 'official' || config.baseUrl.startsWith(OFFICIAL_MODEL_ORIGIN);
 }
 
 export function hasAiProviderConfig(config: AiSettings): boolean {
@@ -37,6 +37,19 @@ export function hasAiProviderConfig(config: AiSettings): boolean {
     config.apiKey &&
     (isOfficialProvider(config) || config.model)
   );
+}
+
+export function getActiveAiMode(settings: AiSettings): AiSettingsMode {
+  return normalizeAiSettings(settings).activeMode ?? 'official';
+}
+
+export function getAiModeDisplayLabel(settings: AiSettings, mode: AiSettingsMode = getActiveAiMode(settings)): string {
+  if (mode === 'official') {
+    return '求职助手官方服务';
+  }
+
+  const profile = getAiProfile(settings, 'custom') as AiProviderProfile;
+  return `自定义模型-${profile.providerLabel || '未命名模型'}`;
 }
 
 export function normalizeAiSettings(config: AiSettings): AiSettings {

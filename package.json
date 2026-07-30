@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "prompt:sync": "node tools/sync-job-assistant-ai-contract.mjs",
+    "prompt:check": "node tools/sync-job-assistant-ai-contract.mjs --check",
+    "pretypecheck": "npm run prompt:check",
     "dev": "vite",
     "dev:extension": "vite build --watch",
     "build": "vite build",

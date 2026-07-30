@@ -1,7 +1,8 @@
 import type { CaptureKind, JobDetail, JobSummary, ObservedCapture, RawCapture } from '../models/job';
 
 export const PLATFORM = {
-  ZHILIAN: 'zhilian'
+  ZHILIAN: 'zhilian',
+  BOSS: 'boss'
 } as const;
 
 export function createJobId(platform: string, platformJobId: string): string {

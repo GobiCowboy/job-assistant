@@ -304,7 +304,7 @@ interface ResumeDraft {
 
 - `ResumeDraft` 暂存于 `chrome.storage.local.resumeDraftsByBucket`。
 - key 为 `bucketId`。
-- 重新生成简历策略时清空旧草稿，避免新职位复用旧内容。
+- 保存画像不会删除旧草稿；只有明确的“清除数据”操作才允许删除职位、分析和简历持久化结果。
 
 ## AiSettings
 

@@ -108,6 +108,7 @@ JSON / CSV
 - 判断 RawCapture 是否属于支持平台。
 - 判断响应类型：列表或详情。
 - 将平台字段转换为 JobSummary / JobDetail。
+- 通过 `PlatformAdapter` 注册表选择平台，不让 Background 和核心 Parser 依赖某一个招聘网站。
 
 边界：
 
@@ -273,9 +274,11 @@ adapters/
   liepin/
 ```
 
+当前已接入 `zhilian` 和 `boss`。新增平台只需实现 `matches(url, responseBody)` 与 `parse(capture)`，并注册到 `src/adapters/index.ts`；唯一键仍统一使用 `platform + platformJobId`。
+
 ## 风险边界
 
 - 页面 DOM 改版会影响自动 Hover。
 - 平台响应字段变化会影响 Parser，但当前已从固定路径识别升级为“候选接口 + 响应体识别”。
 - Capture 监听能力受浏览器扩展机制限制。
-- v0.1 必须先验证智联主路径，不提前扩展多平台。
+- v0.1 已验证智联主路径并接入 BOSS；后续平台仍必须通过 Adapter 注册，不得把平台分支散落到核心链路。

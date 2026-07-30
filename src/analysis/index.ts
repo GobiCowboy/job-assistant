@@ -17,6 +17,12 @@ import type {
 import type { ProfileModuleId } from '../shared/models/job';
 import { getProfileModulePatch } from '../profile';
 import {
+  buildJobAnalysisContractPrompt,
+  buildProfileEnhancementContractPrompt,
+  buildProfileEnhancementRepairContractPrompt,
+  JOB_ASSISTANT_PROMPT_CONTRACT_VERSION
+} from '../shared/ai/job-assistant-ai-contract.generated';
+import {
   fetchOfficialWallet,
   requestOfficialCapability,
   type OfficialWalletReporter,
@@ -26,15 +32,17 @@ import {
 const logger = createLogger();
 
 export const DEFAULT_PROFILE_ID = 'default-profile';
-export const ANALYSIS_PROMPT_VERSION = 'v0.2.0-deepseek-json-1';
-/** 真实托管模型通常需要几十秒，仍保留上限避免异常请求永久挂起。 */
-export const AI_REQUEST_TIMEOUT_MS = 90_000;
+export const ANALYSIS_PROMPT_VERSION = JOB_ASSISTANT_PROMPT_CONTRACT_VERSION;
+/** 托管模型高峰期可能超过 90 秒；需覆盖服务端完成并回写本地的时间。 */
+export const AI_REQUEST_TIMEOUT_MS = 180_000;
 export const AI_TEST_TIMEOUT_MS = 12_000;
 
 interface DeepSeekChatResponse {
   choices?: Array<{
+    finish_reason?: string;
     message?: {
-      content?: string;
+      content?: string | null;
+      reasoning_content?: string | null;
     };
   }>;
 }
@@ -66,12 +74,11 @@ async function fetchChatCompletions(
 
   // Abort + Promise.race 双保险：部分环境下 fetch 对 abort 响应慢/不响应时仍能超时
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (settings.apiKey) headers.Authorization = `Bearer ${settings.apiKey}`;
   const fetchPromise = fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${settings.apiKey}`
-    },
+    headers,
     body: JSON.stringify(body),
     signal: controller.signal
   });
@@ -118,7 +125,8 @@ export async function testAiProviderConnection(settings: AiSettings): Promise<Of
     {
       model: settings.model,
       temperature: 0,
-      max_tokens: 8,
+      max_tokens: 32,
+      ...getNonThinkingOptions(settings),
       messages: [{ role: 'user', content: '请只回复 OK。' }]
     },
     AI_TEST_TIMEOUT_MS
@@ -130,8 +138,8 @@ export async function testAiProviderConnection(settings: AiSettings): Promise<Of
   }
 
   const payload = (await response.json()) as DeepSeekChatResponse;
-  if (!payload.choices?.[0]?.message?.content) {
-    throw new Error('连接成功，但模型没有返回内容。');
+  if (!payload.choices?.[0]?.message) {
+    throw new Error('连接成功，但接口没有返回有效的模型消息。');
   }
 
   logger.info({
@@ -179,15 +187,17 @@ export async function analyzeJobWithProvider(
       { timeoutMs: AI_REQUEST_TIMEOUT_MS, requestId, onWalletUpdate }
     );
   } else {
+    const prompt = buildJobAnalysisContractPrompt({ job, profile });
     const response = await fetchChatCompletions(
       settings,
       {
         model: settings.model,
-        temperature: 0.2,
+        temperature: prompt.temperature,
+        ...getNonThinkingOptions(settings),
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: buildSystemPrompt() },
-          { role: 'user', content: buildUserPrompt(job, profile) }
+          { role: 'system', content: prompt.system },
+          { role: 'user', content: prompt.user }
         ]
       },
       AI_REQUEST_TIMEOUT_MS
@@ -247,54 +257,38 @@ export async function enhanceCandidateProfileText(
     return normalizeProfileDraft(result);
   }
 
-  const response = await fetchChatCompletions(
-    settings,
-    {
-      model: settings.model,
-      temperature: 0.2,
-      response_format: {
-        type: 'json_object'
+  const requestProfile = async (repair = false) => {
+    const basePrompt = buildProfileEnhancementContractPrompt({ text, ...(moduleId ? { moduleId } : {}) });
+    const prompt = repair ? buildProfileEnhancementRepairContractPrompt(basePrompt) : basePrompt;
+    const response = await fetchChatCompletions(
+      settings,
+      {
+        model: settings.model,
+        temperature: prompt.temperature,
+        ...getNonThinkingOptions(settings),
+        response_format: { type: 'json_object' },
+        messages: [
+          { role: 'system', content: prompt.system },
+          { role: 'user', content: prompt.user }
+        ]
       },
-      messages: [
-        {
-          role: 'system',
-          content: [
-            '你是一个求职画像拆解助手。',
-            '你会把用户的一大段自我描述，拆成结构化的求职画像 JSON。',
-            '不能编造经历。',
-            '不确定的信息保持空字符串或空数组。',
-            'remotePreference 只能是 remote、hybrid、onsite、any。',
-            '输出字段必须严格包含：name,profilePhotoDataUrl,age,phone,email,currentCity,targetRoles,targetCities,remotePreference,salaryExpectation,skills,strengths,workExperiences,projectExperiences,educationExperiences,avoidKeywords,resumeSummary。'
-          ].join('\n')
-        },
-        {
-          role: 'user',
-          content: [
-            '请把下面这段自我描述拆成求职画像，直接返回 JSON：',
-            text,
-            '',
-            '示例格式：',
-            '{"name":"","profilePhotoDataUrl":"","age":"","phone":"","email":"","currentCity":"","targetRoles":[],"targetCities":[],"remotePreference":"any","salaryExpectation":"","skills":[],"strengths":[],"workExperiences":[],"projectExperiences":[],"educationExperiences":[],"avoidKeywords":[],"resumeSummary":""}'
-          ].join('\n')
-        }
-      ]
-    },
-    AI_REQUEST_TIMEOUT_MS
-  );
+      AI_REQUEST_TIMEOUT_MS
+    );
+    if (!response.ok) {
+      const message = (await response.text()).slice(0, 240);
+      throw new Error(`AI 请求失败（${response.status}）${message ? `：${message}` : ''}`);
+    }
+    const payload = (await response.json()) as DeepSeekChatResponse;
+    const content = payload.choices?.[0]?.message?.content;
+    if (!content) throw new Error('AI provider returned an empty completion.');
+    return normalizeProfileDraft(extractJsonObject(content));
+  };
 
-  if (!response.ok) {
-    const message = (await response.text()).slice(0, 240);
-    throw new Error(`AI 请求失败（${response.status}）${message ? `：${message}` : ''}`);
+  let draft = await requestProfile();
+  if (moduleId && !hasUsableProfileModule(draft, moduleId)) {
+    draft = await requestProfile(true);
   }
-
-  const payload = (await response.json()) as DeepSeekChatResponse;
-  const content = payload.choices?.[0]?.message?.content;
-
-  if (!content) {
-    throw new Error('AI provider returned an empty completion.');
-  }
-
-  return normalizeProfileDraft(extractJsonObject(content));
+  return draft;
 }
 
 export async function enhanceCandidateProfileModule(
@@ -304,7 +298,7 @@ export async function enhanceCandidateProfileModule(
   onWalletUpdate?: OfficialWalletReporter
 ): Promise<CandidateProfileModulePatch> {
   const draft = await enhanceCandidateProfileText(
-    `请只处理画像模块 ${moduleId}。以下是用户提供的事实，请在不编造任何事实的前提下进行结构化和语言润色：\n${text}`,
+    text,
     settings,
     moduleId,
     onWalletUpdate
@@ -386,63 +380,23 @@ export function extractJsonObject(content: string): unknown {
   return JSON.parse(source.slice(start, end + 1));
 }
 
-function buildSystemPrompt(): string {
-  return [
-    '你是一个职位分析助手。',
-    '你的任务是根据用户画像和职位数据，输出一个严格可解析的 JSON 对象。',
-    '你绝对不能编造用户经历，也不能返回代码块之外的解释。',
-    '如果职位信息不足，要降低 confidence，并把风险写入 risks。',
-    'scoreOverall 范围必须是 0 到 5，可带一位小数。',
-    'recommendation 只能是 apply、consider、skip。',
-    'salaryFit 只能是 low、ok、good、unknown。',
-    'locationFit 只能是 match、acceptable、mismatch、unknown。',
-    'confidence 只能是 low、medium、high。',
-    'matchedSkills、missingSkills、hardStops、softGaps、strengths、risks 必须是字符串数组。'
-  ].join('\n');
+function getNonThinkingOptions(settings: AiSettings): Record<string, unknown> {
+  if (settings.providerId === 'deepseek' || settings.baseUrl.includes('api.deepseek.com')) {
+    return { thinking: { type: 'disabled' } };
+  }
+  if (settings.providerId === 'bailian' || settings.baseUrl.includes('dashscope.aliyuncs.com')) {
+    return { enable_thinking: false };
+  }
+  return {};
 }
 
-function buildUserPrompt(job: Job, profile: CandidateProfile): string {
-  const safeJob = {
-    title: job.title,
-    company: job.company,
-    salary: job.salary,
-    city: job.city,
-    district: job.district,
-    education: job.education,
-    experience: job.experience,
-    employmentType: job.employmentType || '',
-    jobType: job.jobType || '',
-    skills: job.skills,
-    welfare: job.welfare,
-    description: job.description,
-    industry: job.industry || '',
-    companySize: job.companySize || '',
-    detailCaptured: job.detailCaptured
-  };
-
-  const safeProfile = {
-    targetRoles: profile.targetRoles,
-    targetCities: profile.targetCities,
-    remotePreference: profile.remotePreference,
-    salaryExpectation: profile.salaryExpectation || '',
-    skills: profile.skills,
-    strengths: profile.strengths,
-    avoidKeywords: profile.avoidKeywords,
-    resumeSummary: profile.resumeSummary
-  };
-
-  return [
-    '请基于下面的职位和用户画像进行判断。',
-    '重点回答：值不值得投、为什么、缺什么、下一步怎么准备。',
-    '只返回 JSON 对象，不要返回任何解释文字。',
-    '',
-    `用户画像: ${JSON.stringify(safeProfile, null, 2)}`,
-    '',
-    `职位数据: ${JSON.stringify(safeJob, null, 2)}`,
-    '',
-    'JSON 字段必须严格包含：',
-    '{"scoreOverall":4.2,"recommendation":"apply","roleType":"AI 产品经理","matchedSkills":[],"missingSkills":[],"hardStops":[],"softGaps":[],"strengths":[],"risks":[],"salaryFit":"ok","locationFit":"acceptable","summary":"...","nextAction":"...","confidence":"medium"}'
-  ].join('\n');
+function hasUsableProfileModule(draft: CandidateProfileDraft, moduleId: ProfileModuleId): boolean {
+  const patch = getProfileModulePatch(draft, moduleId);
+  return Object.values(patch).some((value) => (
+    Array.isArray(value)
+      ? value.some((item) => typeof item === 'string' && item.trim())
+      : typeof value === 'string' && value.trim()
+  ));
 }
 
 function normalizeAnalysisPayload(payload: unknown): NormalizedAnalysisPayload {
@@ -567,12 +521,31 @@ function normalizeProfileDraft(payload: unknown): CandidateProfileDraft {
     salaryExpectation: normalizeOptionalText(source.salaryExpectation),
     skills: normalizeSkillList(source.skills),
     strengths: normalizeSkillList(source.strengths),
-    workExperiences: normalizeSkillList(source.workExperiences),
-    projectExperiences: normalizeSkillList(source.projectExperiences),
-    educationExperiences: normalizeSkillList(source.educationExperiences),
+    workExperiences: normalizeProfileExperienceList(source.workExperiences, true),
+    projectExperiences: normalizeProfileExperienceList(source.projectExperiences, true),
+    educationExperiences: normalizeProfileExperienceList(source.educationExperiences, false),
     avoidKeywords: normalizeSkillList(source.avoidKeywords),
     resumeSummary: normalizeText(source.resumeSummary, '')
   };
+}
+
+function normalizeProfileExperienceList(value: unknown, combineEntries: boolean): string[] {
+  if (!Array.isArray(value)) return [];
+  const entries = value.flatMap((item) => {
+    if (typeof item === 'string' && item.trim()) return [item.trim()];
+    if (
+      item
+      && typeof item === 'object'
+      && !Array.isArray(item)
+      && typeof (item as Record<string, unknown>).content === 'string'
+    ) {
+      const content = ((item as Record<string, unknown>).content as string).trim();
+      return content ? [content] : [];
+    }
+    return [];
+  });
+  if (!combineEntries || entries.length === 0) return entries;
+  return [entries.join('\n\n')];
 }
 
 function normalizeProfileRemotePreference(value: unknown): CandidateProfile['remotePreference'] {
