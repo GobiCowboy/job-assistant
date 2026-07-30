@@ -50,7 +50,7 @@
   "content_scripts": [
     {
       "matches": ["https://*.zhaopin.com/*", "https://*.zhipin.com/*"],
-      "js": ["content-script.js"],
+      "js": ["content-script.js", "boss-dom-capture.js"],
       "run_at": "document_start"
     }
   ]

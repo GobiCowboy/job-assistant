@@ -37,7 +37,7 @@ export interface RawCapture {
   responseType: string;
   responseBody: unknown;
   capturedAt: string;
-  source: 'fetch' | 'xhr';
+  source: 'fetch' | 'xhr' | 'dom';
 }
 
 export type ParsedRecordType = 'job_summary' | 'job_detail';
@@ -49,7 +49,7 @@ export interface ObservedCapture {
   method: string;
   responseType: string;
   responseBody: unknown;
-  source: 'fetch' | 'xhr';
+  source: 'fetch' | 'xhr' | 'dom';
 }
 
 export interface JobSummary {
@@ -350,7 +350,7 @@ export interface CaptureDebugState {
   observedCaptureCount: number;
   parsedRecordCount: number;
   lastObservedUrl: string;
-  lastObservedSource: 'fetch' | 'xhr' | '';
+  lastObservedSource: 'fetch' | 'xhr' | 'dom' | '';
   lastError: string;
   recentObservedUrls: string[];
 }

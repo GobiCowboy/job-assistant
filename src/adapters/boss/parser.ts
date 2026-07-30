@@ -6,6 +6,7 @@ const BOSS_HOST_SUFFIX = 'zhipin.com';
 const BOSS_API_PREFIX = '/wapi/zpgeek/';
 const LIST_PATH = /\/wapi\/zpgeek\/(?:search\/|history\/)?joblist\.json$/i;
 const DETAIL_PATH = /\/wapi\/zpgeek\/job\/(?:card|detail)\.json$/i;
+const DETAIL_PAGE_PATH = /\/job_detail\/([^/?#]+)\.html$/i;
 
 export const BOSS_PLATFORM = PLATFORM.BOSS;
 
@@ -34,11 +35,15 @@ function getNumber(record: Record<string, unknown>, keys: string[]): number | un
 }
 
 function getJobId(record: Record<string, unknown>): string {
-  return getString(record, ['encryptJobId', 'jobId', 'jobid']);
+  return getString(record, ['encryptJobId', 'jobId', 'jobid', 'platformJobId']);
 }
 
 function hasJobIdentity(record: Record<string, unknown>): boolean {
   return Boolean(getJobId(record) && getString(record, ['jobName', 'positionName', 'name']));
+}
+
+function hasJobTitle(record: Record<string, unknown>): boolean {
+  return Boolean(getString(record, ['jobName', 'positionName', 'name', 'title']));
 }
 
 function findJobList(data: unknown): Record<string, unknown>[] {
@@ -65,9 +70,10 @@ function findJobDetail(data: unknown): Record<string, unknown> | null {
     isPlainObject(data.data) ? data.data.jobCard : undefined,
     isPlainObject(data.data) ? data.data.jobInfo : undefined,
     data.jobCard,
-    data.jobInfo
+    data.jobInfo,
+    data.job
   ];
-  return candidates.find((item): item is Record<string, unknown> => isPlainObject(item) && hasJobIdentity(item)) ?? null;
+  return candidates.find((item): item is Record<string, unknown> => isPlainObject(item) && hasJobTitle(item)) ?? null;
 }
 
 function isBossApiUrl(url: string): boolean {
@@ -81,17 +87,40 @@ function isBossApiUrl(url: string): boolean {
   }
 }
 
+function isBossDetailPageUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.hostname === BOSS_HOST_SUFFIX || parsed.hostname.endsWith(`.${BOSS_HOST_SUFFIX}`)
+      ? DETAIL_PAGE_PATH.test(parsed.pathname)
+      : false;
+  } catch {
+    return false;
+  }
+}
+
+function getBossDetailPageId(url: string): string {
+  try {
+    const match = new URL(url).pathname.match(DETAIL_PAGE_PATH);
+    return match?.[1] ? decodeURIComponent(match[1]) : '';
+  } catch {
+    return '';
+  }
+}
+
 export function detectBossCaptureKind(url: string, responseBody?: unknown): CaptureKind | null {
-  if (!isBossApiUrl(url)) return null;
-  const path = new URL(url).pathname;
-  if (LIST_PATH.test(path)) return 'job_list';
-  if (DETAIL_PATH.test(path)) return 'job_detail';
+  if (!isBossApiUrl(url) && !isBossDetailPageUrl(url)) return null;
+  if (isBossApiUrl(url)) {
+    const path = new URL(url).pathname;
+    if (LIST_PATH.test(path)) return 'job_list';
+    if (DETAIL_PATH.test(path)) return 'job_detail';
+  }
   const body = parseJsonBody(responseBody);
   if (findJobDetail(body)) return 'job_detail';
   return findJobList(body).length ? 'job_list' : null;
 }
 
 export function matchesBossUrl(url: string, responseBody?: unknown): boolean {
+  if (isBossDetailPageUrl(url)) return true;
   if (!isBossApiUrl(url)) return false;
   const path = new URL(url).pathname;
   return LIST_PATH.test(path) || DETAIL_PATH.test(path) || detectBossCaptureKind(url, responseBody) !== null;
@@ -173,7 +202,10 @@ export function parseBossCapture(capture: RawCapture): ParsedRecord[] {
 
   const item = findJobDetail(body);
   if (!item) return [];
-  const payload = toJobDetail(item);
+  const pageJobId = getBossDetailPageId(capture.url);
+  const detailItem = getJobId(item) ? item : pageJobId ? { ...item, encryptJobId: pageJobId } : null;
+  if (!detailItem) return [];
+  const payload = toJobDetail(detailItem);
   return [{
     id: createParsedRecordId(capture.id, 'job_detail', payload.platformJobId),
     platform: BOSS_PLATFORM,

@@ -1,6 +1,6 @@
 # 301 Capture Layer
 
-最后更新：2026-07-03
+最后更新：2026-07-30
 
 ## 功能目标
 
@@ -16,6 +16,7 @@
 - `Page Bridge` 运行在页面上下文，拦截招聘网站页面自己的 `fetch / XHR`。
 - 命中智联 `/c/i/` 候选接口后，将响应体通过 `window.postMessage` 发回扩展。
 - `Content Script` 将观察结果转发给 Background。
+- BOSS 职位详情页另外由 `boss-dom-capture.js` 读取页面已经显示的职位内容，直接转为 `dom` 类型的 `RawCapture`；这条路径不依赖招聘网站接口。
 
 ## 为什么要用 Page Bridge
 
@@ -52,8 +53,9 @@ background
 
 - [content-script.js](/Users/jago/Documents/docker/project/Employee/public/content-script.js)
 - [page-bridge.js](/Users/jago/Documents/docker/project/Employee/public/page-bridge.js)
+- [boss-dom-capture.js](/Users/jago/Documents/docker/project/Employee/public/boss-dom-capture.js)
 - [background index.ts](/Users/jago/Documents/docker/project/Employee/src/background/index.ts)
-- [manifest.json](/Users/jago/Documents/docker/project/Employee/public/manifest.json)
+- [manifest.config.json](/Users/jago/Documents/docker/project/Employee/manifest.config.json)
 
 ## 边界
 

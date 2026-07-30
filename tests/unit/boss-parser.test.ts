@@ -4,11 +4,13 @@ import type { RawCapture } from '../../src/shared/models/job';
 
 const listUrl = 'https://www.zhipin.com/wapi/zpgeek/search/joblist.json?query=product';
 const detailUrl = 'https://www.zhipin.com/wapi/zpgeek/job/card.json?securityId=test';
+const detailPageUrl = 'https://www.zhipin.com/job_detail/dom-7.html?lid=test';
 
 describe('BOSS 直聘 adapter', () => {
   it('识别 BOSS 列表和详情接口', () => {
     expect(detectBossCaptureKind(listUrl)).toBe('job_list');
     expect(detectBossCaptureKind(detailUrl)).toBe('job_detail');
+    expect(detectBossCaptureKind(detailPageUrl, { kind: 'job_detail', job: { jobName: '页面职位' } })).toBe('job_detail');
     expect(matchesBossUrl('https://www.zhipin.com/wapi/zpgeek/common/config.json')).toBe(false);
   });
 
@@ -77,6 +79,42 @@ describe('BOSS 直聘 adapter', () => {
       description: '负责产品规划\n推动项目交付',
       skills: ['产品规划'],
       welfare: ['弹性工作']
+    });
+  });
+
+  it('解析职位详情页可见内容，不依赖招聘网站接口', () => {
+    const records = parseBossCapture({
+      ...createCapture('boss-dom-detail', detailPageUrl, {
+        kind: 'job_detail',
+        job: {
+          jobName: '页面展示职位',
+          brandName: '页面公司',
+          salaryDesc: '15-25K',
+          cityName: '上海',
+          areaDistrict: '徐汇区',
+          jobDegree: '本科',
+          jobExperience: '3-5年',
+          postDescription: '负责产品规划\n推动项目交付',
+          jobLabels: ['产品'],
+          welfareList: ['五险一金'],
+          url: detailPageUrl
+        }
+      }),
+      responseType: 'dom',
+      source: 'dom'
+    });
+
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      platformJobId: 'dom-7',
+      type: 'job_detail',
+      payload: {
+        title: '页面展示职位',
+        company: '页面公司',
+        salary: '15-25K',
+        description: '负责产品规划\n推动项目交付',
+        url: detailPageUrl
+      }
     });
   });
 });
