@@ -101,13 +101,8 @@ function ResumeWorkspace({
   const templates = useMemo(() => listResumeTemplates(), []);
   const tubes = useMemo(() => buildResumeTubes(plan, targets), [plan, targets]);
 
-  // 默认：所有可投岗位全选（无脑投扫一眼再减）
-  const defaultSelected = useMemo(
-    () => new Set(targets.map((item) => item.job.id)),
-    [targets]
-  );
-
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(defaultSelected);
+  // 默认不替用户做投递范围决定；只有主动勾选后才进入生成队列。
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [focusJobId, setFocusJobId] = useState(targets[0]?.job.id ?? '');
   const [activeTubeId, setActiveTubeId] = useState(tubes[0]?.id ?? '');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
@@ -475,7 +470,7 @@ function ResumeWorkspace({
               ) : (
                 <div className="resume-empty resume-empty-compact">
                   <MagicWand size={24} />
-                  <p>左侧勾选简历筒后，点「按选择生成」。默认已全选，扫一眼去掉不想投的即可。</p>
+                  <p>先在左侧勾选需要制作简历的职位，再点「按选择生成」。当前默认未选择任何职位。</p>
                   <button
                     className="button button-primary"
                     disabled={busy || !selectedTubes.length}

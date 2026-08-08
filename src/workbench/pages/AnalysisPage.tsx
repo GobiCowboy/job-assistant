@@ -199,17 +199,6 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
       <PageLayout
         title="职位分析"
         className="analysis-page"
-        actions={(
-          <button
-            className="button button-primary"
-            disabled={!selectedVisible.length || isBatchRunning}
-            title={!apiReady ? '请先配置 API' : undefined}
-            onClick={() => void analyzeJobs(selectedVisible)}
-          >
-            <Lightning size={16} />
-            {`批量分析${selectedVisible.length ? `（${selectedVisible.length}）` : ''}`}
-          </button>
-        )}
         toolbar={(
           <ToolbarPanel ariaLabel="职位分析筛选" className="analysis-filter-bar">
             <nav className="analysis-tabs">
@@ -226,9 +215,20 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
                 </button>
               ))}
             </nav>
-            <p className="analysis-selection muted small">
-              已选择 {checkedIds.size} 条 · 当前列表 {items.length} 条
-            </p>
+            <div className="analysis-toolbar-actions">
+              <p className="analysis-selection muted small">
+                已选择 {checkedIds.size} 条 · 当前列表 {items.length} 条
+              </p>
+              <button
+                className="button button-primary"
+                disabled={!selectedVisible.length || isBatchRunning}
+                title={!apiReady ? '请先配置 API' : selectedVisible.length ? undefined : '请先选择职位'}
+                onClick={() => void analyzeJobs(selectedVisible)}
+              >
+                <Lightning size={16} />
+                {`分析已选职位（${selectedVisible.length}）`}
+              </button>
+            </div>
           </ToolbarPanel>
         )}
       >
@@ -339,9 +339,9 @@ function Inspector({
         <section className="inspector-section analysis-result">
           <div className="section-heading">
             <h3>分析结果</h3>
-            <button className="button button-primary" disabled={busy} onClick={onAnalyze}>
+            <button className="button" disabled={busy} onClick={onAnalyze}>
               <Lightning size={15} />
-              {busy ? '分析中…' : analysis ? '重新分析' : '分析当前职位'}
+              {busy ? '分析中…' : analysis ? '重新分析此职位' : '分析此职位'}
             </button>
           </div>
           {analysis ? (

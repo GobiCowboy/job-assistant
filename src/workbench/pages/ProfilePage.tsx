@@ -1,5 +1,5 @@
 import { CheckCircle, Circle, ImageSquare, MagicWand, PencilSimple, Trash } from '@phosphor-icons/react';
-import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import type { CandidateProfile, CandidateProfileDraft, CandidateProfileModulePatch, ProfileModuleId } from '../../shared/models/job';
 import {
   getProfileCompletion,
@@ -18,10 +18,12 @@ interface Props {
   profile: CandidateProfile;
   onSaved: (profile: CandidateProfile) => void;
   onNotify: Notify;
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
-export function ProfilePage({ profile, onSaved, onNotify }: Props) {
+export function ProfilePage({ profile, onSaved, onNotify, onDirtyChange }: Props) {
   const [local, setLocal] = useState(profile);
+  const [savedProfile, setSavedProfile] = useState(profile);
   const [selected, setSelected] = useState<ProfileModuleId>('projects');
   const [rightText, setRightText] = useState(() => moduleText(profile, 'projects'));
   const [hasPolished, setHasPolished] = useState(false);
@@ -32,6 +34,14 @@ export function ProfilePage({ profile, onSaved, onNotify }: Props) {
   const completion = getProfileCompletion(local);
   const module = PROFILE_MODULES.find((item) => item.id === selected)!;
   const sourceText = moduleText(local, selected);
+  const isDirty = useMemo(
+    () => JSON.stringify(toDraft(local)) !== JSON.stringify(toDraft(savedProfile)),
+    [local, savedProfile]
+  );
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
   useAiOperationOverlay({
     active: busy,
     kind: 'profile',
@@ -48,6 +58,7 @@ export function ProfilePage({ profile, onSaved, onNotify }: Props) {
     try {
       const saved = await saveCandidateProfile(toDraft(local));
       setLocal(saved);
+      setSavedProfile(saved);
       onSaved(saved);
       onNotify('个人画像已保存');
     } catch (cause) {
@@ -93,6 +104,8 @@ export function ProfilePage({ profile, onSaved, onNotify }: Props) {
   };
 
   const selectModule = (moduleId: ProfileModuleId) => {
+    if (moduleId === selected) return;
+    if (hasPolished && !window.confirm('当前有尚未采用的润色结果，切换模块后会丢弃它。确定继续吗？')) return;
     setSelected(moduleId);
     setRightText(moduleText(local, moduleId));
     setHasPolished(false);
@@ -105,7 +118,9 @@ export function ProfilePage({ profile, onSaved, onNotify }: Props) {
         actions={(
           <>
             <span className="completion-chip">{completion.completed}/{completion.total} 已完成</span>
-            <button className="button button-primary" disabled={busy} onClick={() => void save()}><CheckCircle size={16} />保存画像</button>
+            <span className={`profile-save-status ${isDirty ? 'is-dirty' : 'is-saved'}`}>
+              <Circle size={9} weight="fill" />{isDirty ? '未保存修改' : '已保存'}
+            </span>
           </>
         )}
       >
@@ -163,12 +178,25 @@ export function ProfilePage({ profile, onSaved, onNotify }: Props) {
                     />
                   </label>
                   <div className="pane-actions">
-                    <button className="button button-primary" disabled={busy || !module.aiPolishable} onClick={() => void polish()}>
+                    <button className="button" disabled={busy || !module.aiPolishable} onClick={() => void polish()}>
                       <MagicWand size={16} />{busy ? '正在润色…' : 'AI 润色'}
                     </button>
                     <button className="button" disabled={!hasPolished} onClick={adopt}>确认并替换左侧</button>
                   </div>
                 </div>
+              </div>
+              <div className="profile-save-bar">
+                <div className="profile-save-copy">
+                  <strong>{isDirty ? '当前画像有未保存修改' : '当前画像已保存'}</strong>
+                  <small>
+                    {hasPolished
+                      ? '右侧润色结果尚未替换左侧内容。'
+                      : 'AI 润色只生成预览，确认替换后仍需保存画像。'}
+                  </small>
+                </div>
+                <button className="button button-primary" disabled={busy || !isDirty} onClick={() => void save()}>
+                  <CheckCircle size={16} />保存画像
+                </button>
               </div>
             </section>
           </div>

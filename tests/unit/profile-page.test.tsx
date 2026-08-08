@@ -39,4 +39,32 @@ describe('profile experience editor', () => {
     expect(html).not.toContain('担任角色');
     expect(html).not.toContain('新增项目');
   });
+
+  it('keeps save as the only primary profile action and shows the saved state', () => {
+    const profile: CandidateProfile = {
+      id: 'profile-1',
+      targetRoles: [],
+      targetCities: [],
+      remotePreference: 'any',
+      skills: [],
+      strengths: [],
+      workExperiences: [],
+      projectExperiences: [],
+      educationExperiences: [],
+      avoidKeywords: [],
+      resumeSummary: '',
+      createdAt: '2026-07-30T00:00:00.000Z',
+      updatedAt: '2026-07-30T00:00:00.000Z'
+    };
+
+    const html = renderToStaticMarkup(
+      <AiOperationOverlayProvider>
+        <ProfilePage profile={profile} onSaved={() => undefined} onNotify={() => undefined} />
+      </AiOperationOverlayProvider>
+    );
+
+    expect(html).toContain('当前画像已保存');
+    expect(html).toContain('AI 润色只生成预览');
+    expect(html.match(/class="button button-primary"/g)).toHaveLength(1);
+  });
 });

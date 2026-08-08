@@ -159,6 +159,14 @@
   text-align: center;
 }
 .analysis-selection { margin: 0; white-space: nowrap; }
+.analysis-toolbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+  margin-left: auto;
+}
 .analysis-layout {
   display: grid;
   grid-template-columns: minmax(520px, 1.45fr) minmax(320px, .75fr);
@@ -271,10 +279,14 @@ td.checkbox-cell {
 /* Candidate profile */
 .profile-body { display: grid; grid-template-rows: 4px minmax(0, 1fr); gap: 12px; min-height: 0; height: 100%; }
 .completion-chip { padding: 8px 10px; border-radius: 99px; color: var(--primary); background: var(--primary-soft); font-size: 12px; font-weight: 700; }
+.profile-save-status { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; }
+.profile-save-status.is-saved { color: var(--success); }
+.profile-save-status.is-dirty { color: var(--warning); }
 .profile-progress { overflow: hidden; border-radius: 99px; background: var(--line); }
 .profile-progress span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width .2s ease; }
 .profile-layout { display: grid; grid-template-columns: 286px minmax(0, 1fr); gap: 14px; min-height: 0; overflow: hidden; }
 .profile-modules, .profile-editor { display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.profile-editor { grid-template-rows: auto minmax(0, 1fr) auto; }
 .module-list { min-height: 0; padding: 8px; overflow: auto; }
 .module-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 62px; padding: 9px 10px; border: 1px solid transparent; border-radius: var(--radius-sm); color: var(--text); background: transparent; text-align: left; }
 .module-row:hover { background: var(--surface-subtle); }
@@ -286,6 +298,19 @@ td.checkbox-cell {
 .module-check.is-in_progress { color: var(--primary); }
 .editor-status { display: inline-flex; align-items: center; gap: 5px; color: var(--success); font-size: 12px; }
 .profile-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 0; overflow: hidden; }
+.profile-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 11px 16px;
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+.profile-save-copy { display: grid; gap: 3px; min-width: 0; }
+.profile-save-copy strong { font-size: 12px; }
+.profile-save-copy small { overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .profile-pane { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; padding: 16px; }
 .source-pane { border-right: 1px solid var(--line); }
 .polish-pane { background: var(--surface-subtle); }

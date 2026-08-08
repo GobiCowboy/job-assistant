@@ -19,6 +19,7 @@ export function App() {
   const [windowMode, setWindowMode] = useState<'half' | 'maximized'>('half');
   const [error, setError] = useState('');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [profileDirty, setProfileDirty] = useState(false);
   const analyzingRef = useRef(false);
 
   const refresh = useCallback(async (options?: { quiet?: boolean }) => {
@@ -87,6 +88,13 @@ export function App() {
     setWindowMode(next);
     await setWorkbenchWindowMode(next);
   };
+  const navigate = (next: WorkbenchPage) => {
+    if (page === 'profile' && next !== 'profile' && profileDirty) {
+      const confirmed = window.confirm('个人画像有未保存修改，确定离开吗？');
+      if (!confirmed) return;
+    }
+    setPage(next);
+  };
 
   let content;
   if (page === 'capture') {
@@ -112,13 +120,13 @@ export function App() {
       />
     );
   }
-  if (page === 'profile') content = <ProfilePage profile={data.profile} onSaved={(profile) => updateData({ profile })} onNotify={notify} />;
+  if (page === 'profile') content = <ProfilePage profile={data.profile} onSaved={(profile) => updateData({ profile })} onDirtyChange={setProfileDirty} onNotify={notify} />;
   if (page === 'resume') content = <ResumePage data={data} onUpdate={updateData} onNotify={notify} />;
   if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); return saved; }} onNotify={notify} />;
 
   return (
     <AiOperationOverlayProvider>
-      <AppShell page={page} windowMode={windowMode} onNavigate={setPage} onWindowToggle={() => void toggleWindow()} onRefresh={() => void refresh()}>
+      <AppShell page={page} windowMode={windowMode} onNavigate={navigate} onWindowToggle={() => void toggleWindow()} onRefresh={() => void refresh()}>
         {error && <div className="error-banner">{error}</div>}
         {content}
         {toast && <Toast key={toast.id} message={toast} onClose={() => setToast(null)} />}
