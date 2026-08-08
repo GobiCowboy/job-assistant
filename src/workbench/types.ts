@@ -11,7 +11,7 @@ import type {
   CaptureDebugState
 } from '../shared/models/job';
 
-export type WorkbenchPage = 'capture' | 'analysis' | 'resume' | 'profile' | 'api';
+export type WorkbenchPage = 'capture' | 'analysis' | 'resume' | 'profile' | 'api' | 'help' | 'updates';
 
 export interface WorkbenchRuntimeState {
   captureEnabled: boolean;

@@ -7,6 +7,8 @@ import { AnalysisPage } from './pages/AnalysisPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ResumePage } from './pages/ResumePage';
 import { SettingsPage } from './pages/SettingsPage';
+import { HelpPage } from './pages/HelpPage';
+import { UpdatesPage } from './pages/UpdatesPage';
 import { Toast, type ToastMessage, type ToastTone } from './components/Toast';
 import type { JobAnalysis } from '../shared/models/job';
 import { AiOperationOverlayProvider } from './components/AiOperationOverlay';
@@ -123,6 +125,8 @@ export function App() {
   if (page === 'profile') content = <ProfilePage profile={data.profile} onSaved={(profile) => updateData({ profile })} onDirtyChange={setProfileDirty} onNotify={notify} />;
   if (page === 'resume') content = <ResumePage data={data} onUpdate={updateData} onNotify={notify} />;
   if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); return saved; }} onNotify={notify} />;
+  if (page === 'help') content = <HelpPage />;
+  if (page === 'updates') content = <UpdatesPage onNotify={notify} />;
 
   return (
     <AiOperationOverlayProvider>

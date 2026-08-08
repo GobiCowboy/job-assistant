@@ -2,11 +2,13 @@ import {
   ArrowClockwise,
   ArrowsIn,
   ArrowsOut,
+  BookOpen,
   ChartBar,
   Database,
   FileText,
   Gear,
   MagnifyingGlass,
+  Question,
   UserCircle,
   X
 } from '@phosphor-icons/react';
@@ -26,7 +28,9 @@ export function AppShell(props: AppShellProps) {
   const nav = [
     { id: 'capture' as const, label: '数据采集', icon: Database },
     { id: 'analysis' as const, label: '职位分析', icon: ChartBar },
-    { id: 'resume' as const, label: '简历工作台', icon: FileText }
+    { id: 'resume' as const, label: '简历工作台', icon: FileText },
+    { id: 'profile' as const, label: '个人画像', icon: UserCircle },
+    { id: 'api' as const, label: 'API 设置', icon: Gear }
   ];
 
   return (
@@ -44,12 +48,12 @@ export function AppShell(props: AppShellProps) {
             </button>
           ))}
         </nav>
-        <div className="sidebar-bottom">
-          <button aria-label="个人画像" className={`nav-item ${props.page === 'profile' ? 'is-active' : ''}`} onClick={() => props.onNavigate('profile')}>
-            <UserCircle size={18} weight={props.page === 'profile' ? 'fill' : 'regular'} /><span>个人画像</span>
+        <div className="sidebar-bottom" aria-label="帮助与更新">
+          <button aria-label="使用帮助" className={`nav-item ${props.page === 'help' ? 'is-active' : ''}`} onClick={() => props.onNavigate('help')}>
+            <Question size={18} weight={props.page === 'help' ? 'fill' : 'regular'} /><span>使用帮助</span>
           </button>
-          <button aria-label="API 设置" className={`nav-item ${props.page === 'api' ? 'is-active' : ''}`} onClick={() => props.onNavigate('api')}>
-            <Gear size={18} weight={props.page === 'api' ? 'fill' : 'regular'} /><span>API 设置</span>
+          <button aria-label="版本更新" className={`nav-item ${props.page === 'updates' ? 'is-active' : ''}`} onClick={() => props.onNavigate('updates')}>
+            <BookOpen size={18} weight={props.page === 'updates' ? 'fill' : 'regular'} /><span>版本更新</span>
           </button>
         </div>
       </aside>

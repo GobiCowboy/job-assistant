@@ -15,6 +15,9 @@
   .profile-layout { grid-template-columns: 250px minmax(0, 1fr); }
   .profile-pane { padding: 14px; }
   .settings-layout { grid-template-columns: minmax(500px, 1.25fr) minmax(260px, .75fr); }
+  .support-layout { grid-template-columns: 190px minmax(0, 1fr); }
+  .support-article { padding: 22px; }
+  .support-steps { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 1040px) {
@@ -35,6 +38,9 @@
   .settings-note { display: none; }
   .account-facts { grid-template-columns: 1fr; }
   .official-actions { grid-template-columns: 1fr; }
+  .support-layout { grid-template-columns: 1fr; overflow: auto; }
+  .support-nav { overflow: visible; }
+  .support-nav-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 
 @media (max-width: 720px) {
