@@ -14,7 +14,7 @@ describe('BOSS 直聘 adapter', () => {
     expect(matchesBossUrl('https://www.zhipin.com/wapi/zpgeek/common/config.json')).toBe(false);
   });
 
-  it('解析列表职位并为缺失链接构造详情页 URL', () => {
+  it('解析列表职位，薪资字段原样保留（清理由 merge 层兜底）', () => {
     const records = parseBossCapture(createCapture('boss-list', listUrl, {
       code: 0,
       zpData: {
@@ -50,7 +50,7 @@ describe('BOSS 直聘 adapter', () => {
     });
   });
 
-  it('解析详情、清理 HTML，并保留投递 URL 所需的职位 ID', () => {
+  it('解析详情 payload 时薪资永远是空字符串（不读详情里的薪资）', () => {
     const records = parseBossCapture(createCapture('boss-detail', detailUrl, {
       code: 0,
       zpData: {
@@ -77,12 +77,13 @@ describe('BOSS 直聘 adapter', () => {
       companySize: '100-499人',
       industry: '互联网',
       description: '负责产品规划\n推动项目交付',
+      salary: '',
       skills: ['产品规划'],
       welfare: ['弹性工作']
     });
   });
 
-  it('解析职位详情页可见内容，不依赖招聘网站接口', () => {
+  it('解析职位详情页可见内容：salary 永远是空字符串', () => {
     const records = parseBossCapture({
       ...createCapture('boss-dom-detail', detailPageUrl, {
         kind: 'job_detail',
@@ -111,7 +112,7 @@ describe('BOSS 直聘 adapter', () => {
       payload: {
         title: '页面展示职位',
         company: '页面公司',
-        salary: '15-25K',
+        salary: '',
         description: '负责产品规划\n推动项目交付',
         url: detailPageUrl
       }

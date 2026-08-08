@@ -7,6 +7,7 @@
   const BRIDGE_SOURCE = 'job-collector-bridge';
   const ZHILIAN_AUTO_HOVER_SELECTOR = '.jobinfo__name-row';
   const BOSS_AUTO_CLICK_SELECTOR = 'a[href*="/job_detail/"]';
+  const BOSS_DETAIL_PAGE_PATH = /\/job_detail\/[^/?#]+\.html$/i;
   const AUTO_HOVER_INTERVAL_MS = 220;
   const AUTO_CLICK_INTERVAL_MS = 900;
   const AUTO_HOVER_PAUSE_MS = 2500;
@@ -19,6 +20,11 @@
   /** 给详情接口一点时间发出后再收起预览弹层 */
   const HOVER_PREVIEW_DISMISS_DELAY_MS = 140;
   const HOVER_PREVIEW_STYLE_ID = 'job-collector-hide-hover-preview';
+  /** BOSS 是虚拟滚动，scrollHeight 稳定后也要继续向下滚一段去找未补全的卡片 */
+  const BOSS_SCROLL_FORCE_MAX_STEPS = 6;
+  const BOSS_SCROLL_FORCE_STEP_RATIO = 0.6;
+  /** 一次 auto-hover 会话最多自动补全多少条；用户重新滚动/翻页后会再开 30 条 */
+  const AUTO_HOVER_SESSION_LIMIT = 30;
 
   const autoHoverState = {
     enabled: false,
@@ -28,6 +34,10 @@
     pausedUntil: 0,
     ignorePauseUntil: 0,
     bottomReached: false,
+    /** BOSS 虚拟滚动时，连续"scrollHeight 不变但还有未补全"的滚动步数；超限则停 */
+    bossForceScrollCount: 0,
+    /** 本次 auto-hover 会话已自动补全的条数；达到 AUTO_HOVER_SESSION_LIMIT 就停 */
+    sessionCompletedCount: 0,
     currentPageUrl: window.location.href,
     currentListSignature: '',
     attemptedAtByJobId: {},
@@ -117,6 +127,10 @@
 
   function isSearchResultPage() {
     if (getCurrentPlatform() === 'boss') {
+      // 详情页（/job_detail/*.html）一定不是搜索结果页，哪怕它有"相关职位"模块
+      if (BOSS_DETAIL_PAGE_PATH.test(window.location.pathname)) {
+        return false;
+      }
       return getAllRows().length > 0;
     }
     return window.location.pathname.indexOf('/sou/') !== -1;
@@ -185,9 +199,33 @@
       };
     };
 
+    // 用户主动滚动列表：把会话计数清零，让 auto-hover 再补一轮
+    function resumeOnUserScroll() {
+      if (!autoHoverState.enabled) {
+        return;
+      }
+
+      // 自动滚动引发的 scroll 事件会带 ignorePauseUntil 标记，跳过
+      if (Date.now() < autoHoverState.ignorePauseUntil) {
+        return;
+      }
+
+      // 只在已到上限时才续；中途滚动不需要重置计数
+      if (autoHoverState.sessionCompletedCount >= AUTO_HOVER_SESSION_LIMIT) {
+        autoHoverState.sessionCompletedCount = 0;
+        autoHoverState.bottomReached = false;
+        autoHoverState.bossForceScrollCount = 0;
+        log('info', 'auto_hover', 'session_resumed_by_user', 'User scrolled the list; auto-hover resumed for another session batch.', {
+          limit: AUTO_HOVER_SESSION_LIMIT
+        });
+        scheduleAutoHover(120);
+      }
+    }
+
     window.addEventListener('mousemove', pauseHandler('mousemove'), { passive: true });
     window.addEventListener('wheel', pauseHandler('wheel'), { passive: true });
     window.addEventListener('scroll', pauseHandler('scroll'), { passive: true });
+    window.addEventListener('scroll', resumeOnUserScroll, { passive: true });
     window.addEventListener('mousedown', pauseHandler('mousedown'), { passive: true });
     window.addEventListener('keydown', pauseHandler('keydown'));
     window.addEventListener('blur', pauseHandler('blur'));
@@ -249,9 +287,12 @@
       return Array.prototype.slice.call(document.querySelectorAll(ZHILIAN_AUTO_HOVER_SELECTOR));
     }
 
+    // 只取"职位列表容器"里的链接；详情页里"相关职位 / 看了还看"模块的链接不算
+    const listContainer = findBossListContainer();
+    const scope = listContainer || document;
     const seenJobIds = {};
     return Array.prototype.slice
-      .call(document.querySelectorAll(BOSS_AUTO_CLICK_SELECTOR))
+      .call(scope.querySelectorAll(BOSS_AUTO_CLICK_SELECTOR))
       .filter(function (link) {
         const jobId = parseJobIdFromHref(link.href);
         const rect = link.getBoundingClientRect();
@@ -260,6 +301,32 @@
         seenJobIds[jobId] = true;
         return true;
       });
+  }
+
+  /**
+   * 寻找 BOSS 直聘列表页左侧的职位列表容器。
+   * 详情页的"相关职位"模块不应该被命中。
+   */
+  function findBossListContainer() {
+    const candidates = [
+      '[class*="job-list"]',
+      '[class*="jobList"]',
+      '.search-job-result',
+      '.job-primary',
+      '.job-list-wrapper'
+    ];
+    for (const selector of candidates) {
+      const elements = document.querySelectorAll(selector);
+      for (const element of elements) {
+        const rect = element.getBoundingClientRect();
+        // 列表容器必须在视口左半部分、且包含足够多的职位链接
+        if (rect.width === 0 || rect.height === 0) continue;
+        if (rect.right > window.innerWidth * 0.55) continue;
+        const linkCount = element.querySelectorAll(BOSS_AUTO_CLICK_SELECTOR).length;
+        if (linkCount >= 2) return element;
+      }
+    }
+    return null;
   }
 
   function getAutoCompleteSelectorLabel() {
@@ -287,11 +354,12 @@
     return remaining > AUTO_SCROLL_BOTTOM_THRESHOLD_PX;
   }
 
-  function scrollForward() {
+  function scrollForward(stepRatio) {
+    const ratio = typeof stepRatio === 'number' && stepRatio > 0 ? stepRatio : AUTO_SCROLL_STEP_RATIO;
     const root = getScrollRoot();
     const maxScrollTop = Math.max(root.scrollHeight - window.innerHeight, 0);
     const nextScrollTop = Math.min(
-      root.scrollTop + Math.max(window.innerHeight * AUTO_SCROLL_STEP_RATIO, 240),
+      root.scrollTop + Math.max(window.innerHeight * ratio, 240),
       maxScrollTop
     );
 
@@ -306,7 +374,8 @@
     });
 
     log('info', 'auto_hover', 'page_scrolled', 'Scrolled down to continue completing job details.', {
-      nextScrollTop: nextScrollTop
+      nextScrollTop: nextScrollTop,
+      ratio: ratio
     });
 
     return true;
@@ -348,6 +417,7 @@
     autoHoverState.bottomReached = false;
     autoHoverState.pausedUntil = Date.now() + 120;
     autoHoverState.ignorePauseUntil = 0;
+    autoHoverState.bossForceScrollCount = 0;
     autoHoverState.jobsCache.fetchedAt = 0;
     autoHoverState.attemptedAtByJobId = {};
     autoHoverState.currentPageUrl = window.location.href;
@@ -626,10 +696,17 @@
 
       const jobs = await getJobsCache();
       const completedJobIds = {};
+      let pendingCount = 0;
 
       jobs.forEach(function (job) {
-        if (job && job.platform === platform && job.platformJobId && job.detailCaptured) {
-          completedJobIds[String(job.platformJobId).toUpperCase()] = true;
+        if (!job || job.platform !== platform || !job.platformJobId) {
+          return;
+        }
+        const normalizedId = String(job.platformJobId).toUpperCase();
+        if (job.detailCaptured) {
+          completedJobIds[normalizedId] = true;
+        } else {
+          pendingCount += 1;
         }
       });
 
@@ -648,13 +725,64 @@
       });
 
       if (nextRow) {
+        // 找到了未补全的卡片就点一次；点过就重置强制滚动计数
+        autoHoverState.bossForceScrollCount = 0;
+
+        if (autoHoverState.sessionCompletedCount >= AUTO_HOVER_SESSION_LIMIT) {
+          // 本次会话已达上限；不硬滚、不再触发 list API，
+          // 直接停在这里，等用户主动滚动 / 翻页再继续。
+          log('info', 'auto_hover', 'session_limit_reached', 'Auto-hover session hit the per-session limit; waiting for user action to resume.', {
+            limit: AUTO_HOVER_SESSION_LIMIT
+          });
+          pauseAtBottom();
+          return;
+        }
+
+        autoHoverState.sessionCompletedCount += 1;
         triggerAutoHover(nextRow, getJobIdFromRow(nextRow));
         scheduleAutoHover(platform === 'boss' ? AUTO_CLICK_INTERVAL_MS : AUTO_HOVER_INTERVAL_MS);
         return;
       }
 
+      // 当前可见区已没有可点的卡片 → 滚动找下一批
+      // BOSS 是虚拟滚动，scrollHeight 可能稳定不变，所以允许有限次的"硬滚动"
       if (platform === 'boss') {
-        scheduleAutoHover(AUTO_CLICK_INTERVAL_MS);
+        if (pendingCount === 0) {
+          // 所有已知职位都已补全，可以收工
+          autoHoverState.bossForceScrollCount = 0;
+          pauseAtBottom();
+          return;
+        }
+
+        if (autoHoverState.sessionCompletedCount >= AUTO_HOVER_SESSION_LIMIT) {
+          // 已经做了 30 条但还没找完下一个可点的 row；
+          // 不要硬滚触发新的 list API（避免把用户没看到的下一批先加载掉），
+          // 等用户主动滚动列表 / 翻页再继续。
+          log('info', 'auto_hover', 'session_limit_no_more_scroll', 'Session limit reached and no clickable row visible; halting scroll to preserve user intent.', {
+            limit: AUTO_HOVER_SESSION_LIMIT,
+            pendingCount: pendingCount
+          });
+          pauseAtBottom();
+          return;
+        }
+
+        if (autoHoverState.bossForceScrollCount >= BOSS_SCROLL_FORCE_MAX_STEPS) {
+          // 已超出强制滚动次数上限，避免无限循环；等 mutation/手动操作恢复
+          log('warn', 'auto_hover', 'boss_scroll_forced_stop', 'No clickable rows but pending jobs remain; pausing to wait for list refresh.', {
+            pendingCount: pendingCount,
+            forceScrollSteps: autoHoverState.bossForceScrollCount
+          });
+          pauseAtBottom();
+          return;
+        }
+
+        if (scrollForward(BOSS_SCROLL_FORCE_STEP_RATIO)) {
+          autoHoverState.bossForceScrollCount += 1;
+          scheduleAutoHover(AUTO_SCROLL_SETTLE_MS);
+        } else {
+          // scrollHeight 已经到底；等分页/懒加载触发新内容
+          scheduleAutoHover(AUTO_HOVER_INTERVAL_MS);
+        }
         return;
       }
 
@@ -683,6 +811,8 @@
     autoHoverState.pausedUntil = Date.now() + 180;
     autoHoverState.ignorePauseUntil = 0;
     autoHoverState.bottomReached = false;
+    autoHoverState.bossForceScrollCount = 0;
+    autoHoverState.sessionCompletedCount = 0;
     autoHoverState.currentPageUrl = window.location.href;
     autoHoverState.currentListSignature = buildListSignature(getAllRows());
     autoHoverState.jobsCache.fetchedAt = 0;
@@ -706,6 +836,8 @@
     autoHoverState.pausedUntil = 0;
     autoHoverState.ignorePauseUntil = 0;
     autoHoverState.bottomReached = false;
+    autoHoverState.bossForceScrollCount = 0;
+    autoHoverState.sessionCompletedCount = 0;
     autoHoverState.currentPageUrl = window.location.href;
     autoHoverState.currentListSignature = '';
     autoHoverState.jobsCache.fetchedAt = 0;

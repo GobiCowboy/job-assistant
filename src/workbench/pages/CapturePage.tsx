@@ -167,7 +167,7 @@ function JobTable({ jobs }: { jobs: Job[] }) {
             <tr key={job.id}>
               <td><strong>{job.title}</strong></td>
               <td>{job.company}</td>
-              <td>{job.city}</td>
+              <td>{job.district ? `${job.city} · ${job.district}` : job.city}</td>
               <td>{job.salary}</td>
               <td>
                 <span className={`status-pill ${job.detailCaptured ? 'status-success' : 'status-muted'}`}>

@@ -154,6 +154,7 @@ function toJobSummary(item: Record<string, unknown>): JobSummary {
     companyId: getString(item, ['encryptBrandId', 'brandId', 'companyId']),
     title: getString(item, ['jobName', 'positionName', 'name']),
     company: getString(item, ['brandName', 'companyName']),
+    // 列表里的薪资原样保留：Boss 列表 API 偶发的字符水印 / 空白都会经 UI 层渲染兜底
     salary: getString(item, ['salaryDesc', 'salary', 'salaryName']),
     city: getString(item, ['cityName', 'city']),
     district: getString(item, ['areaDistrict', 'district']),
@@ -167,9 +168,12 @@ function toJobSummary(item: Record<string, unknown>): JobSummary {
 }
 
 function toJobDetail(item: Record<string, unknown>): JobDetail {
+  // 详情 payload 的薪资字段永远保持空字符串，由 merge 层用列表里第一次抓到的 salary 兜底
   const summary = toJobSummary(item);
+  const { salary: _ignoredSalary, ...summaryWithoutSalary } = summary;
   return {
-    ...summary,
+    ...summaryWithoutSalary,
+    salary: '',
     companySize: getString(item, ['brandScaleName', 'companyScaleName', 'companySize']),
     industry: getString(item, ['brandIndustry', 'industryName', 'industry']),
     jobType: getString(item, ['jobCategory', 'positionCategory', 'jobTypeName']),

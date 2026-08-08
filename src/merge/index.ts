@@ -1,5 +1,17 @@
 import type { Job, JobDetail, JobSummary, ParsedRecord } from '../shared/models/job';
 import { createJobId, isJobSummary } from '../shared/utils/jobs';
+import { looksLikeCorruptedSalary } from '../shared/utils/salary';
+
+/**
+ * 详情里不读薪资（被字符水印遮罩）。如果 payload 真的给了脏值（防御性兜底），
+ * 就回退到列表里第一次抓到的那条干净值。
+ */
+function pickSalary(payloadSalary: string, fallbackSalary: string): string {
+  if (looksLikeCorruptedSalary(payloadSalary)) {
+    return fallbackSalary;
+  }
+  return payloadSalary || fallbackSalary;
+}
 
 function baseJobFromSummary(payload: JobSummary, rawCaptureId: string, parsedAt: string): Job {
   return {
@@ -78,7 +90,7 @@ function mergeDetail(existingJob: Job | null, payload: JobDetail, rawCaptureId: 
     industry: payload.industry || baseJob.industry,
     title: payload.title || baseJob.title,
     company: payload.company || baseJob.company,
-    salary: payload.salary || baseJob.salary,
+    salary: pickSalary(payload.salary, baseJob.salary),
     city: payload.city || baseJob.city,
     district: payload.district || baseJob.district,
     education: payload.education || baseJob.education,
