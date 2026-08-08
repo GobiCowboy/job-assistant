@@ -3,7 +3,8 @@ import type { AiSettings } from '../shared/models/job';
 import {
   claimOfficialAnonymousTrial,
   OfficialTrialClaimError,
-  type AnonymousDeviceSignal
+  type AnonymousDeviceSignal,
+  type OfficialTrialStatus
 } from '../shared/services/anonymous-trial';
 import type { RuntimeResponse } from '../shared/types/messages';
 
@@ -41,6 +42,10 @@ export function createOfficialTrialCoordinator(storage: TrialStorage, logger: Tr
   };
 }
 
+function trialResponse(settings: AiSettings, trialStatus: OfficialTrialStatus, claimed = false): RuntimeResponse {
+  return { ok: true, claimed, trialStatus, settings };
+}
+
 async function runClaim(
   storage: TrialStorage,
   logger: TrialLogger,
@@ -48,12 +53,11 @@ async function runClaim(
 ): Promise<RuntimeResponse> {
   const current = await storage.getAiSettings();
   const official = getAiProfile(current, 'official');
-  if (official.apiKey) return { ok: true, claimed: false, settings: current };
+  if (official.apiKey) return trialResponse(current, 'existing_key');
 
   const local = await chrome.storage.local.get([INSTALL_ID_KEY, DENIED_KEY, NEXT_ATTEMPT_AT_KEY]);
-  if (local[DENIED_KEY] === true || Number(local[NEXT_ATTEMPT_AT_KEY] || 0) > Date.now()) {
-    return { ok: true, claimed: false, settings: current };
-  }
+  if (local[DENIED_KEY] === true) return trialResponse(current, 'denied');
+  if (Number(local[NEXT_ATTEMPT_AT_KEY] || 0) > Date.now()) return trialResponse(current, 'unavailable');
 
   const installId = typeof local[INSTALL_ID_KEY] === 'string'
     ? local[INSTALL_ID_KEY]
@@ -83,7 +87,7 @@ async function runClaim(
       message: trial.restored ? 'Restored the existing anonymous trial wallet.' : 'Claimed the anonymous trial wallet.',
       meta: { trialCredits: trial.trialCredits }
     });
-    return { ok: true, claimed: !trial.restored, settings: next };
+    return trialResponse(next, trial.restored ? 'restored' : 'claimed', !trial.restored);
   } catch (error) {
     const claimError = error instanceof OfficialTrialClaimError ? error : undefined;
     if (claimError?.permanent) {
@@ -97,6 +101,11 @@ async function runClaim(
       message: 'Anonymous trial was not available; workbench startup continues.',
       meta: { code: claimError?.code ?? 'TRIAL_REQUEST_FAILED' }
     });
-    return { ok: true, claimed: false, settings: current };
+    const status = claimError?.code === 'TRIAL_IP_LIMIT_REACHED' || claimError?.code === 'TRIAL_RATE_LIMITED'
+      ? 'limited'
+      : claimError?.permanent
+        ? 'denied'
+        : 'unavailable';
+    return trialResponse(current, status);
   }
 }

@@ -13,7 +13,8 @@ import { SupportCenterPage, type SupportCenterTab } from './pages/SupportCenterP
 import { Toast, type ToastMessage, type ToastTone } from './components/Toast';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { dismissVersionUpdate, loadVersionContent, type VersionContentState } from '../shared/services/version-content';
-import type { JobAnalysis } from '../shared/models/job';
+import type { JobAnalysis, OfficialAiProfile } from '../shared/models/job';
+import { getAiProfile } from '../shared/config/ai';
 import { AiOperationOverlayProvider } from './components/AiOperationOverlay';
 
 const AUTO_REFRESH_MS = 2500;
@@ -32,6 +33,7 @@ export function App() {
   const [profileDirty, setProfileDirty] = useState(false);
   const analyzingRef = useRef(false);
   const versionCheckStartedRef = useRef(false);
+  const trialNoticeShownRef = useRef(false);
 
   const refresh = useCallback(async (options?: { quiet?: boolean }) => {
     try {
@@ -92,12 +94,32 @@ export function App() {
     });
   }, [data]);
 
+  const notify = useCallback((text: string, tone: ToastTone = 'success') => {
+    setToast({ id: Date.now(), text, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!data?.trialStatus || trialNoticeShownRef.current) return;
+    trialNoticeShownRef.current = true;
+    const remaining = (getAiProfile(data.settings, 'official') as OfficialAiProfile).remainingCredits;
+    const suffix = typeof remaining === 'number' ? `，当前剩余 ${remaining} 次` : '';
+    const notice = {
+      claimed: ['新用户体验已到账：赠送 30 次求职助手额度', 'success' as const],
+      restored: [`已恢复原有体验钱包${suffix}`, 'info' as const],
+      existing_key: [`已检测到官方凭证${suffix}，不会重复发放体验次数`, 'info' as const],
+      denied: ['本设备已经领取过体验次数，当前使用已有官方余额', 'warning' as const],
+      limited: ['当前网络的体验领取次数已达上限，请使用已有凭证或购买次数', 'warning' as const],
+      unavailable: ['暂未确认体验额度，请到 API 设置点击“测试连接”或“刷新次数”', 'warning' as const]
+    } as const satisfies Record<NonNullable<WorkbenchData['trialStatus']>, readonly [string, ToastTone]>;
+    const message = notice[data.trialStatus];
+    notify(message[0], message[1]);
+  }, [data, notify]);
+
   if (!data) {
     return <div className="loading-screen">正在加载智聘工作站…{error && <span>{error}</span>}</div>;
   }
 
   const updateData = (patch: Partial<WorkbenchData>) => setData((current) => current ? { ...current, ...patch } : current);
-  const notify = (text: string, tone: ToastTone = 'success') => setToast({ id: Date.now(), text, tone });
   const toggleCapture = async () => {
     const enabled = !data.state.captureEnabled;
     updateData({

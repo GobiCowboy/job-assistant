@@ -120,11 +120,32 @@ describe('anonymous trial identity', () => {
       saveAiSettings: async (settings) => { saved = settings; }
     }, { info: vi.fn(), warn: vi.fn() });
 
-    await expect(ensureTrial(createSignal())).resolves.toMatchObject({ ok: true, claimed: true });
+    await expect(ensureTrial(createSignal())).resolves.toMatchObject({ ok: true, claimed: true, trialStatus: 'claimed' });
     expect(saved?.activeMode).toBe('custom');
     expect(saved?.apiKey).toBe('custom-key');
     expect(saved?.officialProfile?.apiKey).toBe('sk_live_trial');
     expect(localValues.jobAssistantTrialInstallId).toEqual(expect.any(String));
+  });
+
+  it('reports an existing purchased wallet instead of silently pretending to grant a trial', async () => {
+    const settings = createCustomSettings();
+    settings.officialProfile = {
+      ...settings.officialProfile!,
+      apiKey: 'purchased-key',
+      accountId: 'acc_paid',
+      remainingCredits: 18
+    };
+    const ensureTrial = createOfficialTrialCoordinator({
+      getAiSettings: async () => settings,
+      saveAiSettings: async () => { throw new Error('should not save'); }
+    }, { info: vi.fn(), warn: vi.fn() });
+
+    await expect(ensureTrial(createSignal())).resolves.toMatchObject({
+      ok: true,
+      claimed: false,
+      trialStatus: 'existing_key',
+      settings
+    });
   });
 });
 

@@ -14,7 +14,7 @@ import type {
   ResumeDraft,
   RuntimeStats
 } from '../models/job';
-import type { AnonymousDeviceSignal } from '../services/anonymous-trial';
+import type { AnonymousDeviceSignal, OfficialTrialStatus } from '../services/anonymous-trial';
 
 export const MESSAGE_TYPE = {
   PING: 'ping',
@@ -207,6 +207,7 @@ export interface TestAiConnectionResponse {
 export interface EnsureOfficialTrialResponse {
   ok: true;
   claimed: boolean;
+  trialStatus: OfficialTrialStatus;
   settings: AiSettings;
 }
 

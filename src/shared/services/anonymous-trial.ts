@@ -22,6 +22,8 @@ export interface OfficialTrialClaim {
   };
 }
 
+export type OfficialTrialStatus = 'claimed' | 'restored' | 'existing_key' | 'denied' | 'limited' | 'unavailable';
+
 export class OfficialTrialClaimError extends Error {
   constructor(
     public readonly code: string,

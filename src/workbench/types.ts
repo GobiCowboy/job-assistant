@@ -10,6 +10,7 @@ import type {
   AnalysisRuntimeStats,
   CaptureDebugState
 } from '../shared/models/job';
+import type { OfficialTrialStatus } from '../shared/services/anonymous-trial';
 
 export type WorkbenchPage = 'capture' | 'analysis' | 'resume' | 'profile' | 'api' | 'support' | 'help' | 'updates';
 
@@ -27,6 +28,7 @@ export interface WorkbenchData {
   analyses: Record<string, JobAnalysis | undefined>;
   profile: CandidateProfile;
   settings: AiSettings;
+  trialStatus?: OfficialTrialStatus;
   appliedJobIds: string[];
   resumeDrafts: Record<string, ResumeDraft | undefined>;
   resumeDocuments: Record<string, ResumeDocument | undefined>;
