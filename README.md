@@ -10,16 +10,18 @@
 > 目标不是自动海投，而是缩短「看 JD → 判断值不值得 → 改一版简历 → 点开去投」这条路径。
 
 <p align="center">
-  <img src="docs/assets/job-assistant-1.png" alt="Job助手截图 1" width="32%" />
-  <img src="docs/assets/job-assistant-2.png" alt="Job助手截图 2" width="32%" />
-  <img src="docs/assets/job-assistant-3.png" alt="Job助手截图 3" width="32%" />
+  <img src="docs/assets/job-assistant-data-collection-latest.png" alt="数据采集工作台" width="32%" />
+  <img src="docs/assets/job-assistant-analysis-latest.png" alt="职位分析工作台" width="32%" />
+  <img src="docs/assets/job-assistant-resume-workbench-latest.png" alt="简历工作台（已脱敏）" width="32%" />
 </p>
+
+> 上图为当前工作台界面；简历工作台截图已对姓名、联系方式、城市和头像做脱敏处理。
 
 ## 功能概览
 
 | 模块 | 说明 |
 |------|------|
-| **数据采集** | 观察式捕获当前页职位列表/详情；可选自动 Hover 补全（需用户开启） |
+| **数据采集** | 观察式捕获当前页职位列表/详情；可选自动补全（需用户开启） |
 | **职位分析** | 支持官方求职助手额度或自备 AI Provider，输出推荐 / 考虑 / 跳过与匹配说明 |
 | **候选人画像** | 模块化维护经历、项目、技能等，供分析与简历生成使用 |
 | **简历工作台** | 按策略分成「简历筒」；可折叠、全选、按筒批量生成 |
@@ -31,7 +33,7 @@
 
 - **浏览器**：Chrome / Chromium（Manifest V3）
 - **系统**：macOS、Windows
-- **招聘平台**：智联招聘（首发适配）
+- **招聘平台**：智联招聘、BOSS 直聘
 - **AI**：官方模式只需支付后获得的 API Key，模型由服务端托管；也可自行填写兼容 OpenAI 风格的 `baseUrl` / `apiKey` / `model`
 
 ## 产品边界（请先读）
@@ -49,6 +51,18 @@
 | 用户自备模型 Key | 闭源商业 API / 额度售卖服务 |
 
 本扩展开源协议为 **MIT**。若后续提供托管 API 或付费额度，会以**独立闭源服务**形式存在，不会把支付密钥与计费核心放进本仓库。
+
+## 使用方式
+
+完整流程和当前界面操作说明见 [使用方式](docs/USAGE.md)。核心流程如下：
+
+1. 构建并加载扩展，打开工作台。
+2. 在「个人画像」补充经历、项目、技能和求职方向；在「API 设置」配置并测试官方或自定义 AI（可选）。
+3. 在招聘网站正常浏览职位，打开「数据采集」并按需开启「自动补全」，采集结果会保存到本地。
+4. 在「职位分析」选择职位并手动分析，查看匹配度、建议、优势和待补充内容。
+5. 在「简历工作台」勾选职位，编辑简历筒内容，点击「按选择生成」，再导出/打印或打开原职位链接。
+
+「打开原职位」只会打开岗位页面，投递和申请表填写仍由用户自行确认完成。
 
 ## 快速开始
 
@@ -75,11 +89,13 @@ npm run build
 
 ### 配置 AI（可选，分析/生成需要）
 
-1. 工作台进入 **API 设置**
-2. 默认在「求职助手」Tab 购买并自动回填使用凭证，也可切到「自定义」配置自备 Provider
-3. 官方模式不需要选择模型；在「职位分析」「简历」中按需触发调用
+1. 工作台进入 **API 设置**。
+2. 默认在「求职助手」Tab 使用官方凭证，也可切到「自定义」配置自备 Provider。
+3. 在「职位分析」「简历」或画像润色中按需触发调用。
 
 密钥只保存在你的浏览器扩展存储中，请勿把真实 Key 提交到 Git。
+
+如需在本地使用自己的反馈入口，可在未提交的 `.env.local` 中设置 `VITE_FEEDBACK_URL`；不设置时默认打开仓库的 GitHub Issues。
 
 ## 开发
 
@@ -118,6 +134,7 @@ public/           # manifest、图标、content-script
 ## 文档
 
 - [文档索引](docs/000_document_index.md)
+- [使用方式](docs/USAGE.md)
 - [产品需求](docs/100_requirements_architecture/101_product_requirements.md)
 - [系统架构](docs/100_requirements_architecture/103_architecture.md)
 - [数据模型](docs/200_foundation/203_data_model.md)

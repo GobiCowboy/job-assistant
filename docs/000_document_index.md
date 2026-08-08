@@ -1,6 +1,6 @@
 # Job Collector 文档索引
 
-最后更新：2026-08-03
+最后更新：2026-08-08
 
 ## 0. 总入口
 
@@ -11,6 +11,7 @@
 | [v0.3 简历策略 PRD](PRD_Job_Collector_v0.3_Resume_Strategy.md) | 简历分桶、批量投递模板和重点定制策略 | 已创建 |
 | [v0.4 工作台 PRD](PRD_Job_Collector_v0.4_Workbench.md) | 半屏 / 最大化工作台、模块化画像和富文本简历 | 已创建 |
 | [README](../README.md) | 项目入口说明 | 已创建 |
+| [使用方式](USAGE.md) | 当前工作台安装、采集、分析和简历流程 | 已更新 |
 | [AGENTS](../AGENTS.md) | Agent 协作入口 | 已创建 |
 
 ## 1. 需求与架构层
