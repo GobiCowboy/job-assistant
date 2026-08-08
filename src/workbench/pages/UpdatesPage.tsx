@@ -1,26 +1,25 @@
-import { CheckCircle, DownloadSimple, ListBullets } from '@phosphor-icons/react';
+import { ArrowSquareOut, CheckCircle, DownloadSimple, ListBullets } from '@phosphor-icons/react';
 import { useState } from 'react';
-import releaseContent from '../../../release-content/releases/0.1.0.json';
+import { getBundledVersionContent, type VersionContentState } from '../../shared/services/version-content';
 import type { Notify } from '../components/Toast';
 import { PageLayout } from '../components/PageLayout';
-
-const CURRENT_VERSION = '0.1.0';
-const LATEST_VERSION = releaseContent.version;
 
 type UpdatesTab = 'latest' | 'check';
 
 interface UpdatesPageProps {
   onNotify: Notify;
+  versionContent?: VersionContentState;
+  onCheck: () => Promise<VersionContentState>;
 }
 
-export function UpdatesPage({ onNotify }: UpdatesPageProps) {
+export function UpdatesPage({ onNotify, versionContent, onCheck }: UpdatesPageProps) {
   const [activeTab, setActiveTab] = useState<UpdatesTab>('latest');
-  const hasUpdate = LATEST_VERSION !== CURRENT_VERSION;
+  const content = versionContent ?? getBundledVersionContent();
 
   return (
     <PageLayout
       title="版本更新"
-      actions={<span className="version-label">当前版本 v{CURRENT_VERSION}</span>}
+      actions={<span className="version-label">当前版本 v{content.currentVersion}</span>}
       className="support-page updates-page"
     >
       <div className="updates-tabs" role="tablist" aria-label="版本信息">
@@ -34,32 +33,70 @@ export function UpdatesPage({ onNotify }: UpdatesPageProps) {
 
       <div className="updates-center">
         {activeTab === 'latest' ? (
-          <LatestRelease />
+          <LatestRelease release={content.latestRelease} fromCache={content.fromCache} />
         ) : (
-          <CheckForUpdates hasUpdate={hasUpdate} onNotify={onNotify} />
+          <CheckForUpdates content={content} onCheck={onCheck} onNotify={onNotify} />
         )}
       </div>
     </PageLayout>
   );
 }
 
-function LatestRelease() {
+function LatestRelease({ release, fromCache }: { release: VersionContentState['latestRelease']; fromCache: boolean }) {
   return (
     <section className="update-card surface" aria-labelledby="latest-release-title">
       <div className="update-icon"><ListBullets size={38} weight="bold" /></div>
       <span className="focus-kicker">最新动态</span>
-      <h2 id="latest-release-title">Job助手 v{releaseContent.version}</h2>
-      <p className="update-subtitle">{releaseContent.title}</p>
+      <h2 id="latest-release-title">Job助手 v{release.version}</h2>
+      <p className="update-subtitle">{release.title}</p>
 
       <div className="update-highlights update-highlights-first">
         <h3><ListBullets size={17} /> 本次更新</h3>
-        <ul>{releaseContent.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul>
+        <ul>{release.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul>
       </div>
 
       <div className="update-footnote">
-        <span><CheckCircle size={17} /> 已发布</span>
-        <span>发布于 {formatPublishedAt(releaseContent.publishedAt)}</span>
+        <span><CheckCircle size={17} /> {fromCache ? '缓存内容' : '已同步'}</span>
+        <span>发布于 {formatPublishedAt(release.publishedAt)}</span>
       </div>
+    </section>
+  );
+}
+
+function CheckForUpdates({ content, onCheck, onNotify }: { content: VersionContentState; onCheck: () => Promise<VersionContentState>; onNotify: Notify }) {
+  const [checking, setChecking] = useState(false);
+
+  const check = async () => {
+    setChecking(true);
+    try {
+      const next = await onCheck();
+      onNotify(next.hasUpdate ? `发现新版本 v${next.latestVersion}` : '当前已是最新版本', next.hasUpdate ? 'info' : 'success');
+    } catch {
+      onNotify('版本检查失败，将继续使用当前内容。', 'warning');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const openUpdatePage = () => window.open(content.storeURL, '_blank', 'noopener,noreferrer');
+
+  return (
+    <section className="update-card surface" aria-labelledby="check-update-title">
+      <div className="update-icon"><CheckCircle size={38} weight="bold" /></div>
+      <span className="focus-kicker">检查更新</span>
+      <h2 id="check-update-title">{content.hasUpdate ? `发现新版本 v${content.latestVersion}` : '当前已是最新版本'}</h2>
+      <p className="update-subtitle">当前版本 v{content.currentVersion}，最新版本 v{content.latestVersion}</p>
+
+      <div className="version-compare">
+        <div><span>当前版本</span><strong>v{content.currentVersion}</strong></div>
+        <div><span>最新版本</span><strong>v{content.latestVersion}</strong></div>
+      </div>
+
+      <div className="update-action-group">
+        {content.hasUpdate && <button className="button button-primary" type="button" onClick={openUpdatePage}>去更新 <ArrowSquareOut size={17} /></button>}
+        <button className="button" type="button" onClick={() => void check()} disabled={checking}>{checking ? '检查中…' : '重新检查'}</button>
+      </div>
+      <p className="update-hint"><DownloadSimple size={15} /> {content.status === 'offline' ? '当前显示缓存内容，网络恢复后可重新检查' : '版本检查不会影响职位数据和工作台使用'}</p>
     </section>
   );
 }
@@ -67,29 +104,4 @@ function LatestRelease() {
 function formatPublishedAt(value: string) {
   const [year, month, day] = value.split('-');
   return `${year}年${Number(month)}月${Number(day)}日`;
-}
-
-function CheckForUpdates({ hasUpdate, onNotify }: { hasUpdate: boolean; onNotify: Notify }) {
-  const openUpdatePage = () => onNotify('正式下载页尚未配置，请先接入 Chrome Web Store 地址', 'warning');
-
-  return (
-    <section className="update-card surface" aria-labelledby="check-update-title">
-      <div className="update-icon"><CheckCircle size={38} weight="bold" /></div>
-      <span className="focus-kicker">检查更新</span>
-      <h2 id="check-update-title">{hasUpdate ? `发现新版本 v${LATEST_VERSION}` : '当前已是最新版本'}</h2>
-      <p className="update-subtitle">当前版本 v{CURRENT_VERSION}，最新版本 v{LATEST_VERSION}</p>
-
-      <div className="version-compare">
-        <div><span>当前版本</span><strong>v{CURRENT_VERSION}</strong></div>
-        <div><span>最新版本</span><strong>v{LATEST_VERSION}</strong></div>
-      </div>
-
-      {hasUpdate ? (
-        <button className="button button-primary update-action" type="button" onClick={openUpdatePage}>去更新</button>
-      ) : (
-        <button className="button update-action" type="button" onClick={() => onNotify('当前已是最新版本', 'success')}>重新检查</button>
-      )}
-      <p className="update-hint"><DownloadSimple size={15} /> 版本检查不会影响职位数据和工作台使用</p>
-    </section>
-  );
 }

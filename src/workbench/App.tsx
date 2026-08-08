@@ -10,6 +10,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import { HelpPage } from './pages/HelpPage';
 import { UpdatesPage } from './pages/UpdatesPage';
 import { Toast, type ToastMessage, type ToastTone } from './components/Toast';
+import { UpdatePrompt } from './components/UpdatePrompt';
+import { dismissVersionUpdate, loadVersionContent, type VersionContentState } from '../shared/services/version-content';
 import type { JobAnalysis } from '../shared/models/job';
 import { AiOperationOverlayProvider } from './components/AiOperationOverlay';
 
@@ -21,8 +23,11 @@ export function App() {
   const [windowMode, setWindowMode] = useState<'half' | 'maximized'>('half');
   const [error, setError] = useState('');
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const [versionContent, setVersionContent] = useState<VersionContentState | null>(null);
+  const [updatePrompt, setUpdatePrompt] = useState<VersionContentState | null>(null);
   const [profileDirty, setProfileDirty] = useState(false);
   const analyzingRef = useRef(false);
+  const versionCheckStartedRef = useRef(false);
 
   const refresh = useCallback(async (options?: { quiet?: boolean }) => {
     try {
@@ -67,6 +72,21 @@ export function App() {
     const timer = window.setTimeout(() => setToast(null), 3200);
     return () => window.clearTimeout(timer);
   }, [toast]);
+
+  const runVersionCheck = useCallback(async () => {
+    const next = await loadVersionContent({ forceNetwork: true });
+    setVersionContent(next);
+    return next;
+  }, []);
+
+  useEffect(() => {
+    if (!data || versionCheckStartedRef.current) return;
+    versionCheckStartedRef.current = true;
+    void loadVersionContent().then((next) => {
+      setVersionContent(next);
+      if (next.shouldPrompt) setUpdatePrompt(next);
+    });
+  }, [data]);
 
   if (!data) {
     return <div className="loading-screen">正在加载智聘工作站…{error && <span>{error}</span>}</div>;
@@ -125,8 +145,18 @@ export function App() {
   if (page === 'profile') content = <ProfilePage profile={data.profile} onSaved={(profile) => updateData({ profile })} onDirtyChange={setProfileDirty} onNotify={notify} />;
   if (page === 'resume') content = <ResumePage data={data} onUpdate={updateData} onNotify={notify} />;
   if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); return saved; }} onNotify={notify} />;
-  if (page === 'help') content = <HelpPage />;
-  if (page === 'updates') content = <UpdatesPage onNotify={notify} />;
+  if (page === 'help') content = <HelpPage document={versionContent?.currentHelp} />;
+  if (page === 'updates') content = <UpdatesPage onNotify={notify} versionContent={versionContent ?? undefined} onCheck={runVersionCheck} />;
+
+  const closeUpdatePrompt = async () => {
+    if (!updatePrompt) return;
+    await dismissVersionUpdate(updatePrompt.latestVersion);
+    setUpdatePrompt(null);
+  };
+  const viewUpdatePrompt = async () => {
+    await closeUpdatePrompt();
+    navigate('updates');
+  };
 
   return (
     <AiOperationOverlayProvider>
@@ -134,6 +164,7 @@ export function App() {
         {error && <div className="error-banner">{error}</div>}
         {content}
         {toast && <Toast key={toast.id} message={toast} onClose={() => setToast(null)} />}
+        {updatePrompt && <UpdatePrompt content={updatePrompt} onView={() => void viewUpdatePrompt()} onLater={() => void closeUpdatePrompt()} />}
       </AppShell>
     </AiOperationOverlayProvider>
   );

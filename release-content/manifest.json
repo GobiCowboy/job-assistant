@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "appID": "com.gobicowboy.jobassistant.chrome",
-  "latestVersion": "0.1.0",
+  "latestVersion": "0.2.0",
   "storeURL": "https://gobicowboy.cn/projects/job-assistant/",
   "channels": {
     "local": {
-      "latestVersion": "0.1.0",
+      "latestVersion": "0.2.0",
       "downloadURL": "https://gobicowboy.cn/projects/job-assistant/"
     }
   },
@@ -17,6 +17,14 @@
       "helpVersion": "0.1.0",
       "helpURL": "help/0.1.0.json",
       "helpSHA256": "sha256:1a6bdd338bc7d58caf2c4a014382ba21163836950b7dabfae2bf73ab860a9f35"
+    },
+    {
+      "version": "0.2.0",
+      "releaseURL": "releases/0.2.0.json",
+      "releaseSHA256": "sha256:b51f6e324eafaca7a43832d949bfe3b1534d64800f6503b10fe4a95378394d9d",
+      "helpVersion": "0.2.0",
+      "helpURL": "help/0.2.0.json",
+      "helpSHA256": "sha256:9485fcd07c8428e92f7975a9ff287b363dc9966bf17bf692195542df8df3f068"
     }
   ]
 }

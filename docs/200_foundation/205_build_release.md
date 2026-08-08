@@ -17,7 +17,8 @@
 - 唯一源文件：`release-content/`
 - 对外 manifest：`https://gobicowboy.cn/projects/job-assistant/content/manifest.json`
 - 静态发布目标：`/Users/jago/Documents/docker/project/Astro_Blog/public/projects/job-assistant/content/`
-- 当前 `latestVersion` 为 `0.1.0`，因为 v0.1 仍采用 Chrome 开发者模式加载。
+- 当前测试将 `latestVersion` 临时设为 `0.2.0`，用于验证启动更新提醒；正式发布前必须恢复为实际已分发版本。
+- 扩展需要在 `host_permissions` 中允许内容域名，才能从 `https://gobicowboy.cn` 请求版本清单。
 
 ## 计划构建产物
 

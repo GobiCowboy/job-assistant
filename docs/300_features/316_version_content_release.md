@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-工作台界面和版本内容后端均已完成。Employee 的 `release-content/` 是唯一内容源，Astro_Blog 承载对外的静态 HTTPS 内容。
+工作台界面、版本内容后端和客户端更新检查链路均已完成。Employee 的 `release-content/` 是唯一内容源，Astro_Blog 承载对外的静态 HTTPS 内容。
 
 ## 本次范围
 
@@ -13,6 +13,8 @@
 - 新增「使用帮助」页面，提供快速开始、采集职位、职位分析和常见问题目录。
 - 「版本更新」页面内分为「最新动态」和「检查更新」两个标签，与「使用帮助」共同组成规范要求的三个稳定能力入口。
 - 使用帮助内容采用 JSON 结构驱动，React 只负责布局、图标、主题色和交互渲染。
+- 工作台加载完成后异步检查版本；新版本只自动提醒一次，支持「查看更新」和「稍后」。
+- 版本清单、发布记录和匹配当前版本的帮助内容支持缓存、离线回退和 SHA-256 校验。
 - 页面沿用工作台现有主题 token，不引入 Stitch 独立颜色体系。
 
 ## 内容服务
@@ -20,7 +22,7 @@
 - 内容源：`release-content/`
 - 对外地址：`https://gobicowboy.cn/projects/job-assistant/content/manifest.json`
 - 静态发布目录：`/Users/jago/Documents/docker/project/Astro_Blog/public/projects/job-assistant/content/`
-- `manifest.json` 当前只把已确认的 `0.1.0` 标为最新版本；Chrome Web Store 尚未上架，不提前声明其他版本可更新。
+- 当前测试将 `manifest.json` 的 `latestVersion` 临时设为 `0.2.0`，用于验证自动更新提醒；正式上线前要改回实际已分发版本。
 - 版本说明和使用帮助均为版本化 JSON，manifest 中使用 SHA-256 校验；不承载远程代码。
 
 本地校验和同步：
@@ -37,6 +39,8 @@ npm run release:publish
 - `src/workbench/components/AppShell.tsx`
 - `src/workbench/pages/HelpPage.tsx`
 - `src/workbench/pages/UpdatesPage.tsx`
+- `src/workbench/components/UpdatePrompt.tsx`
+- `src/shared/services/version-content.ts`
 - `src/workbench/styles-pages.css`
 - `src/workbench/styles-responsive.css`
 - `release-content/manifest.json`
@@ -55,4 +59,6 @@ npm run release:publish
 - [x] 页面不包含自动下载安装或远程执行能力。
 - [x] 版本内容源、静态发布目录和 HTTPS manifest 已建立。
 - [x] 发布内容支持路径、版本、schema 和 SHA-256 校验。
+- [x] 启动后异步检查新版本，并按版本只提醒一次。
+- [x] 手动检查、缓存、离线回退和当前版本匹配的帮助内容已接入。
 - [x] typecheck、test、build 通过。

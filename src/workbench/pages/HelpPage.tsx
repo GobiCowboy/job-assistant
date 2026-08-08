@@ -1,6 +1,7 @@
 import { BookOpen, CheckCircle, ListNumbers, Question } from '@phosphor-icons/react';
 import { useState } from 'react';
-import helpDocument from '../../../release-content/help/0.1.0.json';
+import bundledHelp from '../../../release-content/help/0.1.0.json';
+import type { HelpDocument } from '../../shared/services/version-content';
 import { PageLayout } from '../components/PageLayout';
 
 const iconMap = {
@@ -10,9 +11,10 @@ const iconMap = {
   question: Question
 } as const;
 
-type HelpSection = (typeof helpDocument.sections)[number];
+type HelpSection = HelpDocument['sections'][number];
 
-export function HelpPage() {
+export function HelpPage({ document = bundledHelp as HelpDocument }: { document?: HelpDocument }) {
+  const helpDocument = document;
   const [activeId, setActiveId] = useState(helpDocument.sections[0].id);
   const content: HelpSection = helpDocument.sections.find((section) => section.id === activeId) ?? helpDocument.sections[0];
 
