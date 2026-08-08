@@ -17,6 +17,7 @@ describe('version content', () => {
     const content = getBundledVersionContent();
     expect(validateVersionManifest(manifest).latestVersion).toBe('0.2.0');
     expect(content.latestRelease.version).toBe('0.2.0');
+    expect(content.releaseHistory.map((release) => release.version)).toEqual(['0.2.0', '0.1.0']);
     expect(content.currentHelp.version).toBe('0.1.0');
     expect(content.hasUpdate).toBe(true);
   });

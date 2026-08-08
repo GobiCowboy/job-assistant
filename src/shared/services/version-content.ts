@@ -1,6 +1,7 @@
 import bundledHelp from '../../../release-content/help/0.1.0.json';
 import bundledManifest from '../../../release-content/manifest.json';
-import bundledRelease from '../../../release-content/releases/0.2.0.json';
+import bundledCurrentRelease from '../../../release-content/releases/0.1.0.json';
+import bundledLatestRelease from '../../../release-content/releases/0.2.0.json';
 
 export const APP_VERSION = '0.1.0';
 export const VERSION_CONTENT_MANIFEST_URL = 'https://gobicowboy.cn/projects/job-assistant/content/manifest.json';
@@ -60,6 +61,7 @@ export interface VersionContentState {
   storeURL: string;
   manifest: ReleaseManifest;
   latestRelease: ReleaseContent;
+  releaseHistory: ReleaseContent[];
   currentHelp: HelpDocument;
   error?: string;
 }
@@ -116,12 +118,14 @@ export function getBundledVersionContent(): VersionContentState {
   const manifest = validateVersionManifest(bundledManifest);
   const latestDescriptor = findRelease(manifest, manifest.latestVersion);
   const currentDescriptor = findRelease(manifest, APP_VERSION) ?? latestDescriptor;
-  const latestRelease = bundledRelease as ReleaseContent;
+  const latestRelease = bundledLatestRelease as ReleaseContent;
+  const releaseHistory = [latestRelease, bundledCurrentRelease as ReleaseContent];
   const currentHelp = bundledHelp as HelpDocument;
   return buildState({
     status: 'ready',
     manifest,
     latestRelease,
+    releaseHistory,
     currentHelp,
     fromCache: true,
     currentVersion: currentDescriptor.version
@@ -136,13 +140,19 @@ export async function loadVersionContent(options: { forceNetwork?: boolean } = {
     const manifest = validateVersionManifest(await fetchJSON(VERSION_CONTENT_MANIFEST_URL));
     const latestDescriptor = findRelease(manifest, manifest.latestVersion);
     const currentDescriptor = findRelease(manifest, APP_VERSION) ?? latestDescriptor;
-    const latestRelease = await loadRelease(latestDescriptor, cached, options.forceNetwork === true);
+    const releaseHistory = await Promise.all(manifest.releases.map((descriptor) => loadRelease(descriptor, cached, options.forceNetwork === true)));
+    const latestRelease = releaseHistory.find((release) => release.version === manifest.latestVersion) ?? releaseHistory[0];
     const currentHelp = await loadHelp(currentDescriptor, cached, options.forceNetwork === true);
+    if (!latestRelease) throw new Error('版本清单没有可用的发布内容。');
     const nextCache: CachedContent = {
       manifest,
       releases: {
         ...(cached?.releases ?? {}),
-        [latestRelease.version]: { content: latestRelease, sha256: latestDescriptor.releaseSHA256, url: latestDescriptor.releaseURL }
+        ...Object.fromEntries(manifest.releases.map((descriptor) => {
+          const release = releaseHistory.find((item) => item.version === descriptor.version);
+          if (!release) throw new Error(`版本 ${descriptor.version} 内容缺失。`);
+          return [descriptor.version, { content: release, sha256: descriptor.releaseSHA256, url: descriptor.releaseURL }];
+        }))
       },
       helps: {
         ...(cached?.helps ?? {}),
@@ -154,6 +164,7 @@ export async function loadVersionContent(options: { forceNetwork?: boolean } = {
       status: 'ready',
       manifest,
       latestRelease,
+      releaseHistory,
       currentHelp,
       fromCache: false,
       currentVersion: APP_VERSION
@@ -166,10 +177,14 @@ export async function loadVersionContent(options: { forceNetwork?: boolean } = {
         const manifest = validateVersionManifest(cached.manifest);
         const latestDescriptor = findRelease(manifest, manifest.latestVersion);
         const currentDescriptor = findRelease(manifest, APP_VERSION) ?? latestDescriptor;
-        const latestRelease = cached.releases[latestDescriptor.version]?.content;
+        const releaseHistory = manifest.releases
+          .map((descriptor) => cached.releases[descriptor.version]?.content)
+          .filter((release): release is ReleaseContent => Boolean(release))
+          .sort((left, right) => compareSemanticVersions(right.version, left.version));
+        const latestRelease = releaseHistory.find((release) => release.version === manifest.latestVersion);
         const currentHelp = cached.helps[currentDescriptor.helpVersion]?.content;
         if (latestRelease && currentHelp) {
-          const state = buildState({ status: 'offline', manifest, latestRelease, currentHelp, fromCache: true, currentVersion: APP_VERSION, error: message });
+          const state = buildState({ status: 'offline', manifest, latestRelease, releaseHistory, currentHelp, fromCache: true, currentVersion: APP_VERSION, error: message });
           return { ...state, shouldPrompt: await shouldPromptFor(state.latestVersion, state.hasUpdate) };
         }
       } catch {

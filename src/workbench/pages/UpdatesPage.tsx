@@ -33,7 +33,7 @@ export function UpdatesPage({ onNotify, versionContent, onCheck }: UpdatesPagePr
 
       <div className="updates-center">
         {activeTab === 'latest' ? (
-          <LatestRelease release={content.latestRelease} fromCache={content.fromCache} />
+          <LatestRelease release={content.latestRelease} releaseHistory={content.releaseHistory} fromCache={content.fromCache} />
         ) : (
           <CheckForUpdates content={content} onCheck={onCheck} onNotify={onNotify} />
         )}
@@ -42,7 +42,7 @@ export function UpdatesPage({ onNotify, versionContent, onCheck }: UpdatesPagePr
   );
 }
 
-function LatestRelease({ release, fromCache }: { release: VersionContentState['latestRelease']; fromCache: boolean }) {
+function LatestRelease({ release, releaseHistory, fromCache }: { release: VersionContentState['latestRelease']; releaseHistory: VersionContentState['releaseHistory']; fromCache: boolean }) {
   return (
     <section className="update-card surface" aria-labelledby="latest-release-title">
       <div className="update-icon"><ListBullets size={38} weight="bold" /></div>
@@ -54,6 +54,11 @@ function LatestRelease({ release, fromCache }: { release: VersionContentState['l
         <h3><ListBullets size={17} /> 本次更新</h3>
         <ul>{release.highlights.map((highlight) => <li key={highlight}>{highlight}</li>)}</ul>
       </div>
+
+      {releaseHistory.length > 1 && <div className="update-history">
+        <h3>版本历史</h3>
+        <ul>{releaseHistory.map((item) => <li key={item.version}><strong>v{item.version}</strong><span>{item.title}</span></li>)}</ul>
+      </div>}
 
       <div className="update-footnote">
         <span><CheckCircle size={17} /> {fromCache ? '缓存内容' : '已同步'}</span>

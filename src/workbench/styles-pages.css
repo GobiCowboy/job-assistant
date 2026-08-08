@@ -1002,6 +1002,11 @@ td.checkbox-cell {
 .update-highlights ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
 .update-highlights li { position: relative; padding-left: 14px; line-height: 1.5; }
 .update-highlights li::before { position: absolute; top: .55em; left: 0; width: 5px; height: 5px; border-radius: 50%; background: var(--primary); content: ''; }
+.update-history { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); text-align: left; }
+.update-history h3 { margin: 0 0 10px; font-size: 13px; }
+.update-history ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+.update-history li { display: flex; gap: 10px; align-items: baseline; }
+.update-history strong { flex: 0 0 auto; color: var(--text); }
 .update-footnote { display: flex; justify-content: center; gap: 22px; margin-top: 14px; color: var(--muted); font-size: 12px; }
 .update-footnote span { display: inline-flex; align-items: center; gap: 6px; }
 .update-footnote svg { color: var(--success); }
