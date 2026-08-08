@@ -339,7 +339,7 @@ function Inspector({
         <section className="inspector-section analysis-result">
           <div className="section-heading">
             <h3>分析结果</h3>
-            <button className="button analysis-current-action" disabled={busy} onClick={onAnalyze}>
+            <button className="button button-accent" disabled={busy} onClick={onAnalyze}>
               <Lightning size={15} />
               {busy ? '分析中…' : analysis ? '重新分析此职位' : '分析此职位'}
             </button>

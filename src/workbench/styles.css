@@ -11,6 +11,8 @@
   --primary: #d24726;
   --primary-hover: #b83b20;
   --primary-soft: #fbe9e3;
+  --primary-soft-strong: #fff0e8;
+  --primary-soft-border: #e7a58c;
   --success: #4472c4;
   --success-soft: #eaf0fa;
   --warning: #9a651d;
@@ -126,6 +128,8 @@ button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-
 .button:active { transform: translateY(1px); }
 .button-primary { border-color: var(--primary); color: #fff; background: var(--primary); }
 .button-primary:hover { border-color: var(--primary-hover); background: var(--primary-hover); }
+.button-accent { border-color: var(--primary-soft-border); color: var(--primary); background: var(--primary-soft-strong); font-weight: 700; }
+.button-accent:hover:not(:disabled) { border-color: var(--primary); color: var(--primary-hover); background: #fbdacc; }
 .button-quiet { border-color: transparent; color: var(--muted); background: transparent; }
 .button:disabled { cursor: not-allowed; opacity: .48; transform: none; }
 

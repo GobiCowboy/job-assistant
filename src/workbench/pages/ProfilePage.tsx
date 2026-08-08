@@ -181,10 +181,10 @@ export function ProfilePage({ profile, onSaved, onNotify, onDirtyChange }: Props
                     />
                   </label>
                   <div className="pane-actions">
-                    <button className="button" disabled={busy || !module.aiPolishable} onClick={() => void polish()}>
+                    <button className="button button-accent" disabled={busy || !module.aiPolishable} onClick={() => void polish()}>
                       <MagicWand size={16} />{busy ? '正在润色…' : 'AI 润色'}
                     </button>
-                    <button className="button" disabled={!hasPolished} onClick={adopt}>确认并替换左侧</button>
+                    <button className="button button-accent" disabled={!hasPolished} onClick={adopt}>确认并替换左侧</button>
                   </div>
                 </div>
               </div>
