@@ -13,7 +13,8 @@ import { MESSAGE_TYPE, type RuntimeRequest, type RuntimeResponse } from '../../s
 import { createDefaultCandidateProfile } from '../../analysis';
 import type { WorkbenchData, WorkbenchRuntimeState } from '../types';
 import type { ProfileModuleId } from '../../shared/models/job';
-import { activateAiProfile, hasAiProviderConfig } from '../../shared/config/ai';
+import { activateAiProfile, getAiProfile, hasAiProviderConfig } from '../../shared/config/ai';
+import { collectAnonymousDeviceSignal } from '../../shared/services/anonymous-trial';
 import { createMockWorkbenchData } from './mock';
 
 const hasChromeRuntime = typeof chrome !== 'undefined' && Boolean(chrome.runtime?.sendMessage);
@@ -39,6 +40,14 @@ export async function loadWorkbenchData(): Promise<WorkbenchData> {
     getLocal<Record<string, ResumeDocument | undefined>>(STORAGE_KEYS.documents, {})
   ]);
   const jobsState = jobsPayload as { jobs: Job[]; analyses: Record<string, JobAnalysis | undefined> };
+  let settings = (settingsResponse as { settings: AiSettings }).settings;
+  if (!getAiProfile(settings, 'official').apiKey) {
+    const trialResponse = await send({
+      type: MESSAGE_TYPE.ENSURE_OFFICIAL_TRIAL,
+      device: collectAnonymousDeviceSignal()
+    }).catch(() => undefined) as { settings?: AiSettings } | undefined;
+    settings = trialResponse?.settings ?? settings;
+  }
   const legacyFailureIds = jobsState.jobs
     .filter((job) => isLegacyFailurePlaceholder(jobsState.analyses[job.id]))
     .map((job) => job.id);
@@ -53,7 +62,7 @@ export async function loadWorkbenchData(): Promise<WorkbenchData> {
     jobs: jobsState.jobs,
     analyses,
     profile: (profileResponse as { profile: CandidateProfile | null }).profile ?? createDefaultCandidateProfile(),
-    settings: (settingsResponse as { settings: AiSettings }).settings,
+    settings,
     appliedJobIds,
     resumeDrafts,
     resumeDocuments

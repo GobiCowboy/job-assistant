@@ -38,6 +38,8 @@ describe('workbench action hierarchy', () => {
 
     expect(html).toContain('0/2');
     expect(html).toContain('>全选<');
+    expect(html).toContain('发送已选岗位：打开 0 个岗位');
+    expect(html).not.toContain('resume-target-row');
     expect(html).not.toContain('checked=""');
   });
 

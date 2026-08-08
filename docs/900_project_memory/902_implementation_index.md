@@ -1,6 +1,6 @@
 # 902 实现索引
 
-最后更新：2026-07-17
+最后更新：2026-08-03
 
 记录项目中已经出现、后续可以复用的实现。
 
@@ -25,6 +25,7 @@
 | IMP-017 | Unified AI Operation Overlay | 公共 UI / 状态 | `src/workbench/components/AiOperationOverlay.tsx`, `src/workbench/App.tsx` | 已落地 | App 顶层只渲染一个遮罩；页面通过 Hook 上报画像润色、职位分析、简历生成和连接测试的状态、进度与取消回调；统一支持按钮和 Esc 退出 |
 | IMP-018 | Versioned AI Prompt Contract | AI 契约 / 生成代码 | `src/shared/ai/job-assistant-ai-contract.generated.ts`, `tools/sync-job-assistant-ai-contract.mjs` | 已落地 | Model API Contract 为唯一权威源；扩展生成副本供自定义 API 使用；typecheck 前逐字防漂移；版本同时进入分析和简历结果 |
 | IMP-019 | Platform Adapter Registry | 平台适配基础设施 | `src/adapters/types.ts`, `src/adapters/index.ts`, `src/adapters/boss/` | 已落地 | 用统一 `matches + parse` 接口注册平台，Background 和核心 Parser 不再硬编码单一平台 |
+| IMP-020 | Anonymous Trial Client | 服务集成 | `src/shared/services/anonymous-trial.ts`, `src/background/index.ts`, `src/workbench/services/runtime.ts` | 已落地 | 随机安装身份、轻量设备信号、静默领取、钱包保存和失败退避；服务端固定额度 |
 
 ## 记录规则
 

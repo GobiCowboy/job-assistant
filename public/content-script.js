@@ -199,9 +199,14 @@
       };
     };
 
-    // 用户主动滚动列表：把会话计数清零，让 auto-hover 再补一轮
-    function resumeOnUserScroll() {
+    // 用户主动滚动列表：把会话计数清零，让 auto-hover 再补一轮。
+    // 同时监听 wheel 和实际 scroll，兼容 BOSS 自己接管滚轮事件的情况。
+    function resumeOnUserScroll(event) {
       if (!autoHoverState.enabled) {
+        return;
+      }
+
+      if (event && event.isTrusted === false) {
         return;
       }
 
@@ -211,21 +216,43 @@
       }
 
       // 只在已到上限时才续；中途滚动不需要重置计数
-      if (autoHoverState.sessionCompletedCount >= AUTO_HOVER_SESSION_LIMIT) {
-        autoHoverState.sessionCompletedCount = 0;
-        autoHoverState.bottomReached = false;
-        autoHoverState.bossForceScrollCount = 0;
-        log('info', 'auto_hover', 'session_resumed_by_user', 'User scrolled the list; auto-hover resumed for another session batch.', {
-          limit: AUTO_HOVER_SESSION_LIMIT
-        });
-        scheduleAutoHover(120);
+      if (autoHoverState.sessionCompletedCount < AUTO_HOVER_SESSION_LIMIT) {
+        return;
       }
+
+      if (getCurrentPlatform() === 'boss') {
+        const root = getBossScrollRoot();
+        const target = event && event.target;
+        const isListInteraction = isDocumentScrollRoot(root)
+          || !target
+          || target === root
+          || (typeof root.contains === 'function' && root.contains(target));
+        if (!isListInteraction) {
+          return;
+        }
+      }
+
+      autoHoverState.sessionCompletedCount = 0;
+      autoHoverState.bottomReached = false;
+      autoHoverState.bossForceScrollCount = 0;
+      autoHoverState.jobsCache.fetchedAt = 0;
+
+      log('info', 'auto_hover', 'session_resumed_by_user', 'User scrolled the list; auto-hover resumed for another session batch.', {
+        limit: AUTO_HOVER_SESSION_LIMIT
+      });
+
+      // pauseHandler 会保留用户操作后的短暂停顿；这里在暂停结束后再启动，
+      // 保证下一批职位已经进入虚拟列表且不会和用户滚动竞争。
+      scheduleAutoHover(AUTO_HOVER_PAUSE_MS + 120);
     }
 
     window.addEventListener('mousemove', pauseHandler('mousemove'), { passive: true });
     window.addEventListener('wheel', pauseHandler('wheel'), { passive: true });
-    window.addEventListener('scroll', pauseHandler('scroll'), { passive: true });
-    window.addEventListener('scroll', resumeOnUserScroll, { passive: true });
+    window.addEventListener('wheel', resumeOnUserScroll, { passive: true });
+    // BOSS 的职位列表通常是独立的 overflow 容器，scroll 事件不会冒泡到 window；
+    // 用捕获阶段监听，才能同时识别页面滚动和左侧列表的用户滚动。
+    document.addEventListener('scroll', pauseHandler('scroll'), { passive: true, capture: true });
+    document.addEventListener('scroll', resumeOnUserScroll, { passive: true, capture: true });
     window.addEventListener('mousedown', pauseHandler('mousedown'), { passive: true });
     window.addEventListener('keydown', pauseHandler('keydown'));
     window.addEventListener('blur', pauseHandler('blur'));
@@ -269,7 +296,13 @@
       return false;
     }
 
-    return rect.bottom > 0 && rect.top < window.innerHeight;
+    const root = getScrollRoot();
+    if (isDocumentScrollRoot(root)) {
+      return rect.bottom > 0 && rect.top < window.innerHeight;
+    }
+
+    const rootRect = root.getBoundingClientRect();
+    return rect.bottom > Math.max(0, rootRect.top) && rect.top < Math.min(window.innerHeight, rootRect.bottom);
   }
 
   function isRetryCoolingDown(jobId) {
@@ -309,6 +342,9 @@
    */
   function findBossListContainer() {
     const candidates = [
+      '.job-list-container',
+      '.job-list-box',
+      '.job-list-wrap',
       '[class*="job-list"]',
       '[class*="jobList"]',
       '.search-job-result',
@@ -344,22 +380,70 @@
     return `${window.location.href}::${rows.length}::${ids.join('|')}`;
   }
 
-  function getScrollRoot() {
+  function getDocumentScrollRoot() {
     return document.scrollingElement || document.documentElement;
+  }
+
+  function isDocumentScrollRoot(root) {
+    return root === document.scrollingElement || root === document.documentElement || root === document.body;
+  }
+
+  function hasScrollableOverflow(element) {
+    if (!element || element === document.body) {
+      return false;
+    }
+
+    const hasScrollRange = element.scrollHeight - element.clientHeight > 2;
+    if (!hasScrollRange) {
+      return false;
+    }
+
+    const style = window.getComputedStyle(element);
+    return /auto|scroll|overlay/i.test(`${style.overflowY} ${style.overflow}`);
+  }
+
+  /**
+   * BOSS 搜索页的职位列表是独立滚动区，不能只滚 document。
+   * 从列表容器向上寻找真正拥有 scrollTop 的祖先，找不到时才回退到页面滚动。
+   */
+  function getBossScrollRoot() {
+    const listContainer = findBossListContainer();
+    if (!listContainer) {
+      return getDocumentScrollRoot();
+    }
+
+    let candidate = listContainer;
+    while (candidate && candidate !== document.body) {
+      if (hasScrollableOverflow(candidate)) {
+        return candidate;
+      }
+      candidate = candidate.parentElement;
+    }
+
+    return getDocumentScrollRoot();
+  }
+
+  function getScrollRoot() {
+    return getCurrentPlatform() === 'boss' ? getBossScrollRoot() : getDocumentScrollRoot();
+  }
+
+  function getScrollViewportHeight(root) {
+    return isDocumentScrollRoot(root) ? window.innerHeight : root.clientHeight;
   }
 
   function canScrollFurther() {
     const root = getScrollRoot();
-    const remaining = root.scrollHeight - (root.scrollTop + window.innerHeight);
+    const remaining = root.scrollHeight - (root.scrollTop + getScrollViewportHeight(root));
     return remaining > AUTO_SCROLL_BOTTOM_THRESHOLD_PX;
   }
 
   function scrollForward(stepRatio) {
     const ratio = typeof stepRatio === 'number' && stepRatio > 0 ? stepRatio : AUTO_SCROLL_STEP_RATIO;
     const root = getScrollRoot();
-    const maxScrollTop = Math.max(root.scrollHeight - window.innerHeight, 0);
+    const viewportHeight = getScrollViewportHeight(root);
+    const maxScrollTop = Math.max(root.scrollHeight - viewportHeight, 0);
     const nextScrollTop = Math.min(
-      root.scrollTop + Math.max(window.innerHeight * ratio, 240),
+      root.scrollTop + Math.max(viewportHeight * ratio, 240),
       maxScrollTop
     );
 
@@ -368,14 +452,24 @@
     }
 
     autoHoverState.ignorePauseUntil = Date.now() + AUTO_SCROLL_SETTLE_MS;
-    window.scrollTo({
-      top: nextScrollTop,
-      behavior: 'auto'
-    });
+    if (isDocumentScrollRoot(root)) {
+      window.scrollTo({
+        top: nextScrollTop,
+        behavior: 'auto'
+      });
+    } else if (typeof root.scrollTo === 'function') {
+      root.scrollTo({
+        top: nextScrollTop,
+        behavior: 'auto'
+      });
+    } else {
+      root.scrollTop = nextScrollTop;
+    }
 
     log('info', 'auto_hover', 'page_scrolled', 'Scrolled down to continue completing job details.', {
       nextScrollTop: nextScrollTop,
-      ratio: ratio
+      ratio: ratio,
+      root: isDocumentScrollRoot(root) ? 'document' : root.className || root.tagName
     });
 
     return true;

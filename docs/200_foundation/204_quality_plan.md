@@ -81,6 +81,14 @@ v0.1 的质量目标不是功能多，而是采集链路稳定、数据不重复
 - 扩展ID使用URL查询参数编码，缺少扩展ID时仍进入Employee商品页。
 - Billing来源校验继续使用纯origin，不把路径用于`postMessage`校验。
 
+### Anonymous Trial
+
+- 首次没有官方 Key 时自动领取并保存服务端固定 30 次，客户端请求体没有额度字段。
+- 同安装恢复原 Key 和余额，不重复发放；清空业务数据保留安装 ID。
+- 领取失败不阻塞工作台，也不切换已有自定义 Provider。
+- 设备信号不包含 Canvas、WebGL、字体、用户文件或原始完整 User-Agent。
+- Model API 全量测试继续覆盖 SubForge 配置隔离和 Apple 试用幂等路径。
+
 ## MVP 验收清单
 
 - [ ] 智联列表页能捕获职位列表。

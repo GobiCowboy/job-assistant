@@ -20,6 +20,8 @@ interface AppShellProps {
   onNavigate: (page: WorkbenchPage) => void;
   onWindowToggle: () => void;
   onRefresh: () => void;
+  searchQuery?: string;
+  onSearchQueryChange?: (query: string) => void;
   children: ReactNode;
 }
 
@@ -55,7 +57,16 @@ export function AppShell(props: AppShellProps) {
       </aside>
       <div className="app-main">
         <header className="topbar">
-          <label className="search-box"><MagnifyingGlass size={16} /><input placeholder="搜索职位、公司或技能" /></label>
+          <label className="search-box">
+            <MagnifyingGlass size={16} />
+            <input
+              type="search"
+              value={props.searchQuery ?? ''}
+              onChange={(event) => props.onSearchQueryChange?.(event.target.value)}
+              placeholder="搜索职位、公司或技能"
+              aria-label="搜索职位、公司或技能"
+            />
+          </label>
           <div className="topbar-actions">
             <button className="icon-button" onClick={props.onRefresh} aria-label="刷新"><ArrowClockwise size={18} /></button>
             <button className="icon-button" onClick={props.onWindowToggle} aria-label={props.windowMode === 'half' ? '最大化' : '恢复半屏'}>

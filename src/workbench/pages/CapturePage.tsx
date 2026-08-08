@@ -4,19 +4,22 @@ import type { Job } from '../../shared/models/job';
 import { MetricItem, PageLayout, ToolbarMetrics, ToolbarPanel } from '../components/PageLayout';
 import { clearAllData, setAutoHoverEnabled } from '../services/runtime';
 import type { WorkbenchData } from '../types';
+import { filterJobsBySearch } from '../utils/job-search';
 
 interface Props {
   data: WorkbenchData;
   onUpdate: (patch: Partial<WorkbenchData>) => void;
   onCaptureToggle: () => void;
+  searchQuery?: string;
   onCleared?: () => void;
   onNotify?: (text: string, tone?: 'success' | 'warning' | 'error' | 'info') => void;
 }
 
-export function CapturePage({ data, onUpdate, onCaptureToggle, onCleared, onNotify }: Props) {
+export function CapturePage({ data, searchQuery = '', onUpdate, onCaptureToggle, onCleared, onNotify }: Props) {
   const { stats } = data.state;
   const completion = Math.round((stats.detailJobs / Math.max(1, stats.totalJobs)) * 100);
   const [clearing, setClearing] = useState(false);
+  const visibleJobs = filterJobsBySearch(data.jobs, searchQuery);
 
   const toggleHover = async () => {
     if (!data.state.captureEnabled) {
@@ -132,7 +135,7 @@ export function CapturePage({ data, onUpdate, onCaptureToggle, onCleared, onNoti
       )}
     >
       <section className="surface data-panel page-table-panel">
-        <JobTable jobs={data.jobs} />
+        <JobTable jobs={visibleJobs} hasSearchQuery={Boolean(searchQuery.trim())} />
         <details className="debug-disclosure">
           <summary>采集详情</summary>
           <span>{data.state.debug.observedCaptureCount} 次观察 · {data.state.debug.lastObservedSource || '暂无来源'}</span>
@@ -143,9 +146,9 @@ export function CapturePage({ data, onUpdate, onCaptureToggle, onCleared, onNoti
   );
 }
 
-function JobTable({ jobs }: { jobs: Job[] }) {
+function JobTable({ jobs, hasSearchQuery }: { jobs: Job[]; hasSearchQuery: boolean }) {
   if (!jobs.length) {
-    return <div className="empty-state">暂无采集职位</div>;
+    return <div className="empty-state">{hasSearchQuery ? '没有匹配的职位' : '暂无采集职位'}</div>;
   }
 
   return (

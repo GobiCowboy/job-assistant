@@ -9,6 +9,7 @@ import type { Notify } from '../components/Toast';
 import { isAbortError, runMessage } from '../services/runtime';
 import type { WorkbenchData } from '../types';
 import { analysisScoreToPercent } from '../utils/score';
+import { filterJobsBySearch } from '../utils/job-search';
 
 /** 连续硬失败次数达到后熔断（超时/鉴权等一次就停，避免 60 条逐条空等） */
 const BATCH_HARD_FAIL_LIMIT = 1;
@@ -19,6 +20,7 @@ interface Props {
   data: WorkbenchData;
   onUpdate: (patch: Partial<WorkbenchData>) => void;
   onNotify: Notify;
+  searchQuery?: string;
   /** 分析进行中时通知外壳暂停静默刷新 */
   onAnalyzingChange?: (busy: boolean) => void;
 }
@@ -34,7 +36,7 @@ export interface BatchProgress {
   currentTitle: string;
 }
 
-export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Props) {
+export function AnalysisPage({ data, searchQuery = '', onUpdate, onNotify, onAnalyzingChange }: Props) {
   const [filter, setFilter] = useState<Filter>('all');
   const [selectedId, setSelectedId] = useState(data.jobs[0]?.id ?? '');
   const [checkedIds, setCheckedIds] = useState<Set<string>>(new Set());
@@ -42,12 +44,13 @@ export function AnalysisPage({ data, onUpdate, onNotify, onAnalyzingChange }: Pr
   const [batchProgress, setBatchProgress] = useState<BatchProgress | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const stopAnalysis = useCallback(() => abortControllerRef.current?.abort(), []);
-  const counts = useMemo(() => getCounts(data), [data]);
-  const items = useMemo(() => filterJobs(data, filter), [data, filter]);
-  const selected = data.jobs.find((job) => job.id === selectedId) ?? items[0];
+  const counts = useMemo(() => getCounts(data, searchQuery), [data, searchQuery]);
+  const items = useMemo(() => filterJobs(data, filter, searchQuery), [data, filter, searchQuery]);
+  const selected = items.find((job) => job.id === selectedId) ?? items[0];
   const analysis = selected ? usableAnalysis(data.analyses[selected.id]) : undefined;
   const allVisibleChecked = items.length > 0 && items.every((job) => checkedIds.has(job.id));
-  const selectedVisible = data.jobs.filter((job) => checkedIds.has(job.id));
+  const visibleIds = new Set(items.map((job) => job.id));
+  const selectedVisible = data.jobs.filter((job) => visibleIds.has(job.id) && checkedIds.has(job.id));
   const isBatchRunning = batchProgress !== null;
   const apiReady = hasAiProviderConfig(data.settings);
   useAiOperationOverlay({
@@ -513,8 +516,8 @@ function formatDescription(description?: string) {
     .replace(/&lt;br\s*\/?&gt;/gi, '\n');
 }
 
-function filterJobs(data: WorkbenchData, filter: Filter) {
-  return [...data.jobs]
+function filterJobs(data: WorkbenchData, filter: Filter, searchQuery: string) {
+  return [...filterJobsBySearch(data.jobs, searchQuery)]
     .filter((job) => (
       filter === 'all'
       || (filter === 'pending'
@@ -527,13 +530,14 @@ function filterJobs(data: WorkbenchData, filter: Filter) {
     ));
 }
 
-function getCounts(data: WorkbenchData): Record<Filter, number> {
+function getCounts(data: WorkbenchData, searchQuery: string): Record<Filter, number> {
+  const jobs = filterJobsBySearch(data.jobs, searchQuery);
   return {
-    all: data.jobs.length,
-    pending: data.jobs.filter((job) => !usableAnalysis(data.analyses[job.id])).length,
-    apply: data.jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'apply').length,
-    consider: data.jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'consider').length,
-    skip: data.jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'skip').length
+    all: jobs.length,
+    pending: jobs.filter((job) => !usableAnalysis(data.analyses[job.id])).length,
+    apply: jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'apply').length,
+    consider: jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'consider').length,
+    skip: jobs.filter((job) => usableAnalysis(data.analyses[job.id])?.recommendation === 'skip').length
   };
 }
 

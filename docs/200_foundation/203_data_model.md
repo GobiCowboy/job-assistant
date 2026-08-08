@@ -329,11 +329,22 @@ interface AiSettings {
 - `apiKey` 只保存在 IndexedDB `settings` Store，不进入 Job、分析导出或日志。
 - API Key 对应 Model API 的匿名钱包；插件只保存不具备登录能力的服务器 `accountId` 用于展示，不建立账号体系。
 
+## 匿名体验本地状态
+
+`chrome.storage.local` 保存以下非账号状态：
+
+- `jobAssistantTrialInstallId`：首次生成的随机 UUID，用于服务端幂等恢复同一钱包；普通清空数据不删除。
+- `jobAssistantTrialDenied`：同设备已经领取时停止自动重试。
+- `jobAssistantTrialNextAttemptAt`：网络、IP配额或临时服务失败时的一小时退避时间。
+
+设备信号仅在领取请求时临时构造，不落本地库。服务端只保存安装、设备和 IP 的 HMAC 摘要。该状态只属于 Job Collector，不与 SubForge 共享。
+
 ## 外部数据边界
 
 | 数据 | 是否上传官方服务 | 说明 |
 |------|------------------|------|
 | API Key | 请求 Header | 只用于鉴权 |
+| 随机安装 ID、轻量设备信号 | 首次体验领取时 | `/job-assistant/trial`；不包含用户业务内容 |
 | 当前职位与画像 | 用户触发分析时 | `/job-analysis` |
 | 简历桶、目标职位、画像、模板规划 | 用户触发生成时 | `/resume-generation` |
 | 当前画像模块文本 | 用户触发润色时 | `/profile-enhancement` |

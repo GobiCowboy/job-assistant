@@ -379,6 +379,26 @@ td.checkbox-cell {
   gap: 7px;
   min-width: 0;
 }
+.resume-global-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  color: var(--primary);
+  background: transparent;
+  cursor: pointer;
+}
+.resume-global-send:hover:not(:disabled) {
+  background: var(--primary-soft);
+}
+.resume-global-send:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .resume-global-select {
   display: inline-flex;
   align-items: center;

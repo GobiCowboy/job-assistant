@@ -14,6 +14,7 @@ import type {
   ResumeDraft,
   RuntimeStats
 } from '../models/job';
+import type { AnonymousDeviceSignal } from '../services/anonymous-trial';
 
 export const MESSAGE_TYPE = {
   PING: 'ping',
@@ -25,6 +26,7 @@ export const MESSAGE_TYPE = {
   SAVE_AI_SETTINGS: 'save_ai_settings',
   TEST_AI_CONNECTION: 'test_ai_connection',
   REFRESH_OFFICIAL_WALLET: 'refresh_official_wallet',
+  ENSURE_OFFICIAL_TRIAL: 'ensure_official_trial',
   ENHANCE_CANDIDATE_PROFILE: 'enhance_candidate_profile',
   ENHANCE_PROFILE_MODULE: 'enhance_profile_module',
   ANALYZE_JOB: 'analyze_job',
@@ -76,6 +78,11 @@ export interface TestAiConnectionRequest {
 export interface RefreshOfficialWalletRequest {
   type: typeof MESSAGE_TYPE.REFRESH_OFFICIAL_WALLET;
   settings: AiSettings;
+}
+
+export interface EnsureOfficialTrialRequest {
+  type: typeof MESSAGE_TYPE.ENSURE_OFFICIAL_TRIAL;
+  device: AnonymousDeviceSignal;
 }
 
 export interface EnhanceCandidateProfileRequest {
@@ -138,6 +145,7 @@ export type RuntimeRequest =
   | SaveAiSettingsRequest
   | TestAiConnectionRequest
   | RefreshOfficialWalletRequest
+  | EnsureOfficialTrialRequest
   | EnhanceCandidateProfileRequest
   | EnhanceProfileModuleRequest
   | AnalyzeJobRequest
@@ -193,6 +201,12 @@ export interface TestAiConnectionResponse {
   ok: true;
   providerLabel: string;
   model: string;
+  settings: AiSettings;
+}
+
+export interface EnsureOfficialTrialResponse {
+  ok: true;
+  claimed: boolean;
   settings: AiSettings;
 }
 
@@ -261,6 +275,7 @@ export type RuntimeResponse =
   | SaveCandidateProfileResponse
   | SaveAiSettingsResponse
   | TestAiConnectionResponse
+  | EnsureOfficialTrialResponse
   | EnhanceCandidateProfileResponse
   | EnhanceProfileModuleResponse
   | AnalyzeJobResponse

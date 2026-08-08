@@ -1,6 +1,6 @@
 # 305 Auto Hover
 
-最后更新：2026-07-30
+最后更新：2026-08-03
 
 ## 功能目标
 
@@ -12,16 +12,23 @@
 
 ## 当前行为
 
-- 默认关闭，由用户在 Popup 中手动开启。
-- 支持智联和 BOSS 直聘搜索结果页。
-- 仅处理当前页面可见职位。
-- 对 `.jobinfo__name-row` 中的职位链接直接触发 Hover 相关事件。
-- 对 BOSS 左侧可见的 `/job_detail/<id>.html` 职位卡片依次点击，让右侧详情面板切换；不会点击「立即沟通」。
-- BOSS 不自动滚动：用户滚动到哪里，扩展就处理当前屏幕中尚未补全的职位。
+- 默认关闭，由用户在 Popup / Workbench 中手动开启。
+- 仅在「采集」开关同时开启时才允许运行。
+- 仅处理 BOSS 直聘搜索结果页 / 智联搜索结果页。
+- BOSS 平台在用户当前结果页内依次点击左侧 `/job_detail/<id>.html` 职位链接，触发右侧详情面板加载；不会点击「立即沟通」「发送简历」或收藏按钮。
+- 智联平台对 `.jobinfo__name-row` 中的职位链接触发 Hover 事件；不模拟点击。
+- BOSS 在「详情页」URL（`/job_detail/*.html`）下不再视为搜索结果页，不启动自动补全；避免在详情页内反复点击相关职位 / 招聘经理 / 操作按钮。
+- 自动补全限定在 BOSS 列表容器（`.job-list` / `.job-list-wrapper` 等）内；详情页里的「相关职位」「看了还看」模块不会被识别为列表项。
+- **会话上限**：每次会话最多自动补全 30 条；达到上限后停止点击、不再硬滚触发新一页，把继续动作完全交给用户。
+- **用户主动滚动列表**后，会话计数清零，自动补全再补 30 条；多次滚动可累加，每次都是清零后从 0 数起。
+  - 例：首次 session 补 30 → 用户滚 → 续 30（覆盖之前预加载 + 用户滚动触发的）→ 用户再滚 → 再续 30。
+  - 单次 session 不会突破 30；用户没有滚动前不会自动续。
+- BOSS 是虚拟滚动，自动补全在「会话未满」时允许最多 6 次「硬滚动」步（每次 60% 列表视口），并直接滚动左侧职位列表的真实 `overflow` 容器，把还没补完的卡片滚进可视区。
+- BOSS 列表容器的用户滚动通过捕获阶段监听识别，达到会话上限后可继续触发下一批补全。
+- 滚到底或超出硬滚动次数后暂停，等待用户操作。
 - Hover 触发详情请求后约 140ms 主动 `mouseleave`，并隐藏含「立即投递 / 职位描述」的悬浮预览弹层，避免遮挡页面。
 - 已完成详情采集的职位会自动跳过。
-- 页面存在更多可见职位时，会自动向下滚动继续补全。
-- 滚动到当前结果页底部后暂停，直到页面刷新、翻页或列表内容变化。
+- 页面存在更多可见职位时，会自动向下滚动继续补全（仅在会话未满时）。
 - 刷新页面后会记住开启状态，并在同类结果页继续运行。
 
 ## 暂停条件
@@ -34,6 +41,7 @@
 - 用户手动关闭自动补全。
 - 用户关闭「采集」开关（会同步关闭自动补全，并停止页面 Hover）。
 - 当前结果页已经滚动到底部。
+- 会话已达 30 条上限（即使列表里还有未补全的 row）。
 
 ## 与采集开关的关系
 
@@ -44,18 +52,21 @@
 ## 边界
 
 - 不主动请求职位详情接口。
-- 不自动翻页。
+- 不自动翻页（BOSS 虚拟滚动由用户主动滚动驱动下一批预加载）。
 - 不处理验证码、登录限制或平台风控。
 - 不在非智联、非 BOSS 页面运行。
 - BOSS 只点击左侧职位详情链接，不点击沟通、收藏、举报或投递操作。
+- 详情页（`/job_detail/*.html`）上不启动自动补全。
+- 会话上限触发后不再硬滚触发 list API，把「加载下一页」的决定权留给用户。
 
 ## 文件位置
 
 - [content-script.js](/Users/jago/Documents/docker/project/Employee/public/content-script.js)
-- [popup main.ts](/Users/jago/Documents/docker/project/Employee/src/popup/main.ts)
-- [messages.ts](/Users/jago/Documents/docker/project/Employee/src/shared/types/messages.ts)
+- [workbench services/runtime.ts](/Users/jago/Documents/docker/project/Employee/src/workbench/services/runtime.ts)
+- [workbench CapturePage.tsx](/Users/jago/Documents/docker/project/Employee/src/workbench/pages/CapturePage.tsx)
 
 ## 当前限制
 
 - 依赖招聘网站当前页面 DOM 结构，页面改版后可能需要更新选择器。
 - 当前不展示逐条进度，只展示总体统计和运行状态。
+- 30 条会话上限是写死的常量，未暴露到 Workbench 设置。

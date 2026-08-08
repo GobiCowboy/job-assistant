@@ -21,6 +21,7 @@ const AUTO_REFRESH_MS = 2500;
 export function App() {
   const [data, setData] = useState<WorkbenchData | null>(null);
   const [page, setPage] = useState<WorkbenchPage>('capture');
+  const [searchQuery, setSearchQuery] = useState('');
   const [windowMode, setWindowMode] = useState<'half' | 'maximized'>('half');
   const [error, setError] = useState('');
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -126,6 +127,7 @@ export function App() {
     content = (
       <CapturePage
         data={data}
+        searchQuery={searchQuery}
         onUpdate={updateData}
         onCaptureToggle={() => void toggleCapture()}
         onNotify={notify}
@@ -137,6 +139,7 @@ export function App() {
     content = (
       <AnalysisPage
         data={data}
+        searchQuery={searchQuery}
         onUpdate={updateData}
         onNotify={notify}
         onAnalyzingChange={(busy) => {
@@ -146,7 +149,7 @@ export function App() {
     );
   }
   if (page === 'profile') content = <ProfilePage profile={data.profile} onSaved={(profile) => updateData({ profile })} onDirtyChange={setProfileDirty} onNotify={notify} />;
-  if (page === 'resume') content = <ResumePage data={data} onUpdate={updateData} onNotify={notify} />;
+  if (page === 'resume') content = <ResumePage data={data} searchQuery={searchQuery} onUpdate={updateData} onNotify={notify} />;
   if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); return saved; }} onNotify={notify} />;
   if (page === 'help') content = <HelpPage document={versionContent?.currentHelp} />;
   if (page === 'updates') content = <UpdatesPage onNotify={notify} versionContent={versionContent ?? undefined} onCheck={runVersionCheck} initialTab={updatesInitialTab} />;
@@ -165,7 +168,15 @@ export function App() {
 
   return (
     <AiOperationOverlayProvider>
-      <AppShell page={page} windowMode={windowMode} onNavigate={navigate} onWindowToggle={() => void toggleWindow()} onRefresh={() => void refresh()}>
+      <AppShell
+        page={page}
+        windowMode={windowMode}
+        onNavigate={navigate}
+        onWindowToggle={() => void toggleWindow()}
+        onRefresh={() => void refresh()}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+      >
         {error && <div className="error-banner">{error}</div>}
         {content}
         {toast && <Toast key={toast.id} message={toast} onClose={() => setToast(null)} />}

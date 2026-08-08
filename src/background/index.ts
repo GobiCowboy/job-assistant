@@ -33,6 +33,7 @@ import {
 } from '../analysis';
 import { enhanceCandidateProfileModule, enhanceCandidateProfileText } from '../analysis';
 import { buildResumePlan, generateResumeDraftWithProvider, getDefaultResumeTemplateId, isResumeTemplateId } from '../resume';
+import { createOfficialTrialCoordinator } from './official-trial';
 
 const logger = createLogger();
 const storage = createRuntimeStorage();
@@ -54,6 +55,7 @@ const POPUP_WINDOW_HEIGHT = 820;
 const POPUP_WINDOW_MIN_WIDTH = 960;
 const POPUP_WINDOW_MARGIN = 24;
 const activeJobAnalyses = new Map<string, Promise<RuntimeResponse>>();
+const ensureOfficialTrialState = createOfficialTrialCoordinator(storage, logger);
 
 function getPopupUrl(): string {
   return chrome.runtime.getURL('popup.html');
@@ -829,6 +831,11 @@ chrome.runtime.onMessage.addListener((message: RuntimeRequest, _sender, sendResp
 
       if (message.type === MESSAGE_TYPE.REFRESH_OFFICIAL_WALLET) {
         sendResponse(await refreshOfficialWalletState(message.settings));
+        return;
+      }
+
+      if (message.type === MESSAGE_TYPE.ENSURE_OFFICIAL_TRIAL) {
+        sendResponse(await ensureOfficialTrialState(message.device));
         return;
       }
 

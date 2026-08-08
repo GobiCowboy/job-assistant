@@ -1,6 +1,6 @@
 # Job Collector 文档索引
 
-最后更新：2026-07-17
+最后更新：2026-08-03
 
 ## 0. 总入口
 
@@ -52,6 +52,7 @@
 - [313 Resume Editor](300_features/313_resume_editor.md)
 - [314 Official Managed Service](300_features/314_official_managed_service.md)
 - [315 BOSS Parser](300_features/315_boss_parser.md)
+- [316 Version Content Release](300_features/316_version_content_release.md)
 
 后续按 `301_功能名.md` 递增创建。
 

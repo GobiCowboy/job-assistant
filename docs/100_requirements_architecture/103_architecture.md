@@ -229,6 +229,7 @@ Popup 展示投递建议
 
 ```text
 Employee Extension
+├── 首次体验 ─────────────► Model API（Job Collector专属策略）
 ├── 购买页面 ─────────────► Billing
 │                              │ 支付成功发放权益
 │                              ▼
@@ -238,6 +239,7 @@ Employee Extension
 - Employee 保存本地业务数据和 API Key，不保存支付私钥或云模型 Key。
 - Billing 只负责商品、订单、支付宝和权益履约。
 - Model API 负责匿名钱包、余额、幂等计量、系统 Prompt 和云模型路由。
+- Model API 的通用匿名体验基础设施按应用显式注册；Employee 只接入 Job Collector 30 次策略，不触碰 SubForge 的 Apple 体验逻辑。
 - 官方模式请求体按业务接口定制；自定义 Provider 模式仍调用用户配置的 OpenAI-compatible API。
 
 ## v0.4 工作台数据流

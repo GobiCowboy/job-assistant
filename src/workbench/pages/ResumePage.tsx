@@ -36,9 +36,11 @@ import type { Notify } from '../components/Toast';
 import { isAbortError, runMessage, saveDocument, saveDraft, upsertResumeDraftRecord } from '../services/runtime';
 import type { WorkbenchData } from '../types';
 import { analysisScoreToPercent } from '../utils/score';
+import { matchesJobSearch } from '../utils/job-search';
 
 interface Props {
   data: WorkbenchData;
+  searchQuery?: string;
   onUpdate: (patch: Partial<WorkbenchData>) => void;
   onNotify?: Notify;
 }
@@ -63,22 +65,26 @@ interface ResumeTube {
   items: TargetJob[];
 }
 
-export function ResumePage({ data, onUpdate, onNotify }: Props) {
+export function ResumePage({ data, searchQuery = '', onUpdate, onNotify }: Props) {
   const plan = useMemo(
     () => buildResumePlan(data.jobs, data.analyses, data.profile),
     [data.jobs, data.analyses, data.profile]
   );
   const targets = useMemo(() => buildTargetJobs(data, plan), [data, plan]);
+  const visibleTargets = useMemo(
+    () => targets.filter((target) => matchesJobSearch(target.job, searchQuery)),
+    [targets, searchQuery]
+  );
 
-  if (!targets.length) {
-    return <EmptyResume hasJobs={data.jobs.length > 0} hasAnalyses={Object.keys(data.analyses).length > 0} />;
+  if (!visibleTargets.length) {
+    return <EmptyResume hasJobs={data.jobs.length > 0} hasAnalyses={Object.keys(data.analyses).length > 0} hasSearchQuery={Boolean(searchQuery.trim())} />;
   }
 
   return (
     <ResumeWorkspace
       data={data}
       plan={plan}
-      targets={targets}
+      targets={visibleTargets}
       onUpdate={onUpdate}
       onNotify={onNotify}
     />
@@ -106,12 +112,8 @@ function ResumeWorkspace({
   const [focusJobId, setFocusJobId] = useState(targets[0]?.job.id ?? '');
   const [activeTubeId, setActiveTubeId] = useState(tubes[0]?.id ?? '');
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>(() => {
-    // 默认只展开第一个筒，其余折叠
-    const map: Record<string, boolean> = {};
-    tubes.forEach((tube, index) => {
-      map[tube.id] = index !== 0;
-    });
-    return map;
+    // 首次进入时先收起所有简历筒，让用户先看到整体选择状态。
+    return Object.fromEntries(tubes.map((tube) => [tube.id, true]));
   });
   const [busy, setBusy] = useState(false);
   const [generateProgress, setGenerateProgress] = useState<{ done: number; total: number; name: string } | null>(null);
@@ -263,8 +265,18 @@ function ResumeWorkspace({
   /** 打开本筒已选岗位 URL（多标签）；无链接仅提示 */
   const sendTubeJobs = async (tube: ResumeTube) => {
     const picked = tube.items.filter((item) => selectedIds.has(item.job.id));
+    await sendSelectedJobs(picked, '本筒');
+  };
+
+  /** 打开全部已选岗位 URL（多标签）；无链接仅提示 */
+  const sendAllSelectedJobs = async () => {
+    const picked = tubes.flatMap((tube) => tube.items).filter((item) => selectedIds.has(item.job.id));
+    await sendSelectedJobs(picked, '已选');
+  };
+
+  const sendSelectedJobs = async (picked: TargetJob[], label: string) => {
     if (!picked.length) {
-      onNotify?.('请先勾选本筒要打开的岗位', 'warning');
+      onNotify?.(`请先勾选${label}要打开的岗位`, 'warning');
       return;
     }
 
@@ -273,7 +285,7 @@ function ResumeWorkspace({
 
     if (!withUrl.length) {
       onNotify?.(
-        `本筒已选 ${picked.length} 岗均无有效链接，无法打开`,
+        `${label}岗位中已选 ${picked.length} 岗均无有效链接，无法打开`,
         'warning'
       );
       return;
@@ -424,6 +436,7 @@ function ResumeWorkspace({
           onSelectAll={selectAllInTube}
           onSelectAllJobs={selectAllJobs}
           onToggleJob={toggleJob}
+          onSendAllSelected={sendAllSelectedJobs}
           onSendTube={(tube) => void sendTubeJobs(tube)}
           onFocusJob={(jobId, tubeId) => {
             setFocusJobId(jobId);
@@ -719,6 +732,7 @@ function BucketPanel({
   onSelectAll,
   onSelectAllJobs,
   onToggleJob,
+  onSendAllSelected,
   onSendTube,
   onFocusJob,
   onFocusTube
@@ -733,6 +747,7 @@ function BucketPanel({
   onSelectAll: (tube: ResumeTube, checked: boolean) => void;
   onSelectAllJobs: (checked: boolean) => void;
   onToggleJob: (jobId: string) => void;
+  onSendAllSelected: () => void;
   onSendTube: (tube: ResumeTube) => void;
   onFocusJob: (jobId: string, tubeId: string) => void;
   onFocusTube: (tubeId: string) => void;
@@ -753,6 +768,16 @@ function BucketPanel({
         <h2>简历筒</h2>
         <div className="resume-tube-summary">
           <small className="muted">{selectedJobs}/{totalJobs}</small>
+          <button
+            type="button"
+            className="resume-global-send"
+            disabled={selectedJobs === 0}
+            onClick={() => void onSendAllSelected()}
+            title={selectedJobs > 0 ? `打开已选 ${selectedJobs} 个岗位` : '请先勾选岗位'}
+            aria-label={`发送已选岗位：打开 ${selectedJobs} 个岗位`}
+          >
+            <PaperPlaneTilt size={14} weight="fill" />
+          </button>
           <button
             type="button"
             className={`resume-global-select is-${selectionState}`}
@@ -1048,7 +1073,19 @@ async function openJobUrls(urls: string[]) {
   }
 }
 
-function EmptyResume({ hasJobs, hasAnalyses }: { hasJobs: boolean; hasAnalyses: boolean }) {
+function EmptyResume({ hasJobs, hasAnalyses, hasSearchQuery }: { hasJobs: boolean; hasAnalyses: boolean; hasSearchQuery: boolean }) {
+  if (hasSearchQuery) {
+    return (
+      <PageLayout title="简历工作台" className="resume-page">
+        <div className="empty-state">
+          <Circle size={28} />
+          <p>没有匹配的目标职位</p>
+          <span className="status-pill status-muted">请更换搜索关键词</span>
+        </div>
+      </PageLayout>
+    );
+  }
+
   let tip = '先在职位分析里完成分析，再回来准备简历。';
   if (!hasJobs) tip = '还没有采集职位。先去数据采集页收集岗位。';
   else if (!hasAnalyses) tip = '职位还没分析。先在职位分析页完成分析（需可用的 API）。';
