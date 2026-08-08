@@ -1,6 +1,6 @@
 # 205 构建发布
 
-最后更新：2026-07-13
+最后更新：2026-08-02
 
 ## 当前状态
 
@@ -11,6 +11,13 @@
 - `npm run build` 通过。
 - `dist/manifest.json`、`dist/background.js`、`dist/content-script.js`、`dist/popup.html` 已产出。
 - `dist/page-bridge.js` 已产出。
+
+版本内容后端：
+
+- 唯一源文件：`release-content/`
+- 对外 manifest：`https://gobicowboy.cn/projects/job-assistant/content/manifest.json`
+- 静态发布目标：`/Users/jago/Documents/docker/project/Astro_Blog/public/projects/job-assistant/content/`
+- 当前 `latestVersion` 为 `0.1.0`，因为 v0.1 仍采用 Chrome 开发者模式加载。
 
 ## 计划构建产物
 
@@ -33,6 +40,8 @@ dist/
 
 ```bash
 npm run build
+npm run release:validate
+npm run release:publish
 ```
 
 类型检查命令：

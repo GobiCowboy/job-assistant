@@ -6,6 +6,8 @@
   "scripts": {
     "prompt:sync": "node tools/sync-job-assistant-ai-contract.mjs",
     "prompt:check": "node tools/sync-job-assistant-ai-contract.mjs --check",
+    "release:validate": "node tools/validate-release-content.mjs",
+    "release:publish": "node tools/publish-release-content.mjs",
     "pretypecheck": "npm run prompt:check",
     "dev": "vite",
     "dev:extension": "vite build --watch",

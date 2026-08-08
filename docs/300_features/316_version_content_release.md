@@ -4,7 +4,7 @@
 
 ## 当前状态
 
-已完成工作台界面接入，远程内容中心和真实下载地址待后续接入。
+工作台界面和版本内容后端均已完成。Employee 的 `release-content/` 是唯一内容源，Astro_Blog 承载对外的静态 HTTPS 内容。
 
 ## 本次范围
 
@@ -14,11 +14,22 @@
 - 新增「版本更新」页面，展示当前版本、最新版本、更新亮点和去更新入口。
 - 页面沿用工作台现有主题 token，不引入 Stitch 独立颜色体系。
 
-## 当前边界
+## 内容服务
 
-- 当前版本信息暂时由页面常量提供。
-- 「去更新」暂时提示正式下载页尚未配置，不执行安装或远程代码加载。
-- 远程 manifest、版本化帮助内容、本地内容缓存和 SHA-256 校验按 123 号规范作为下一阶段实现。
+- 内容源：`release-content/`
+- 对外地址：`https://gobicowboy.cn/projects/job-assistant/content/manifest.json`
+- 静态发布目录：`/Users/jago/Documents/docker/project/Astro_Blog/public/projects/job-assistant/content/`
+- `manifest.json` 当前只把已确认的 `0.1.0` 标为最新版本；Chrome Web Store 尚未上架，不提前声明其他版本可更新。
+- 版本说明和使用帮助均为版本化 JSON，manifest 中使用 SHA-256 校验；不承载远程代码。
+
+本地校验和同步：
+
+```bash
+npm run release:validate
+npm run release:publish
+```
+
+`release:publish` 只同步到 Astro_Blog 的静态目录，不自动部署或修改线上环境。
 
 ## 代码路径
 
@@ -27,6 +38,11 @@
 - `src/workbench/pages/UpdatesPage.tsx`
 - `src/workbench/styles-pages.css`
 - `src/workbench/styles-responsive.css`
+- `release-content/manifest.json`
+- `release-content/releases/0.1.0.json`
+- `release-content/help/0.1.0.json`
+- `tools/validate-release-content.mjs`
+- `tools/publish-release-content.mjs`
 
 ## 验收标准
 
@@ -35,4 +51,6 @@
 - [x] 使用帮助页面可在工作台内打开。
 - [x] 版本更新页面沿用项目主题色。
 - [x] 页面不包含自动下载安装或远程执行能力。
+- [x] 版本内容源、静态发布目录和 HTTPS manifest 已建立。
+- [x] 发布内容支持路径、版本、schema 和 SHA-256 校验。
 - [x] typecheck、test、build 通过。
