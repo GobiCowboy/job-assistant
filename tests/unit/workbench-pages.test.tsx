@@ -3,7 +3,9 @@ import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { AiOperationOverlayProvider } from '../../src/workbench/components/AiOperationOverlay';
 import { AnalysisPage } from '../../src/workbench/pages/AnalysisPage';
+import { HelpPage } from '../../src/workbench/pages/HelpPage';
 import { ResumePage } from '../../src/workbench/pages/ResumePage';
+import { UpdatesPage } from '../../src/workbench/pages/UpdatesPage';
 import { createMockWorkbenchData } from '../../src/workbench/services/mock';
 
 function renderWorkbench(element: ReactElement) {
@@ -35,5 +37,16 @@ describe('workbench action hierarchy', () => {
     expect(html).toContain('0/2');
     expect(html).toContain('>全选<');
     expect(html).not.toContain('checked=""');
+  });
+
+  it('keeps help, latest news, and update check as three separate capabilities', () => {
+    const helpHtml = renderWorkbench(<HelpPage />);
+    const updatesHtml = renderWorkbench(<UpdatesPage onNotify={() => undefined} />);
+
+    expect(helpHtml).toContain('帮助目录');
+    expect(helpHtml).toContain('快速开始');
+    expect(updatesHtml).toContain('最新动态');
+    expect(updatesHtml).toContain('检查更新');
+    expect(updatesHtml).not.toContain('0.2.0');
   });
 });
