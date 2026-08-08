@@ -106,7 +106,7 @@ export function App() {
     const notice = {
       claimed: ['新用户体验已到账：赠送 30 次求职助手额度', 'success' as const],
       restored: [`已恢复原有体验钱包${suffix}`, 'info' as const],
-      existing_key: [`已检测到官方凭证${suffix}，不会重复发放体验次数`, 'info' as const],
+      existing_key: [`已检测到官方凭证${suffix}`, 'info' as const],
       denied: ['本设备已经领取过体验次数，当前使用已有官方余额', 'warning' as const],
       limited: ['当前网络的体验领取次数已达上限，请使用已有凭证或购买次数', 'warning' as const],
       unavailable: ['暂未确认体验额度，请到 API 设置点击“测试连接”或“刷新次数”', 'warning' as const]
