@@ -25,6 +25,7 @@ export interface ReleaseManifest {
   appID: string;
   latestVersion: string;
   storeURL: string;
+  feedbackURL?: string;
   channels?: Record<string, { latestVersion: string; downloadURL: string }>;
   releases: ReleaseDescriptor[];
 }
@@ -102,6 +103,7 @@ export function validateVersionManifest(input: unknown): ReleaseManifest {
     throw new Error('版本清单缺少必要字段。');
   }
   if (!manifest.storeURL?.startsWith('https://')) throw new Error('版本下载地址必须使用 HTTPS。');
+  if (manifest.feedbackURL && !manifest.feedbackURL.startsWith('mailto:')) throw new Error('反馈地址必须使用 mailto。');
   if (!manifest.releases.length) throw new Error('版本清单没有发布记录。');
   for (const release of manifest.releases) {
     if (!isSemanticVersion(release.version) || !release.releaseURL || !release.helpURL || !release.helpVersion) {

@@ -6,6 +6,8 @@ import { AnalysisPage } from '../../src/workbench/pages/AnalysisPage';
 import { HelpPage } from '../../src/workbench/pages/HelpPage';
 import { ResumePage } from '../../src/workbench/pages/ResumePage';
 import { UpdatesPage } from '../../src/workbench/pages/UpdatesPage';
+import { SupportCenterPage } from '../../src/workbench/pages/SupportCenterPage';
+import { getBundledVersionContent } from '../../src/shared/services/version-content';
 import { createMockWorkbenchData } from '../../src/workbench/services/mock';
 
 function renderWorkbench(element: ReactElement) {
@@ -49,5 +51,22 @@ describe('workbench action hierarchy', () => {
     expect(updatesHtml).toContain('检查更新');
     expect(updatesHtml).toContain('发现新版本 v0.2.0');
     expect(updatesHtml).toContain('0.2.0');
+  });
+
+  it('groups help, updates, and feedback in one support center', () => {
+    const html = renderWorkbench(
+      <SupportCenterPage
+        versionContent={getBundledVersionContent()}
+        onCheck={async () => getBundledVersionContent()}
+        onNotify={() => undefined}
+        initialTab="feedback"
+      />
+    );
+
+    expect(html).toContain('使用帮助');
+    expect(html).toContain('最新动态');
+    expect(html).toContain('检查更新');
+    expect(html).toContain('意见反馈');
+    expect(html).toContain('https://github.com/GobiCowboy/job-assistant/issues/new');
   });
 });

@@ -2,7 +2,6 @@ import {
   ArrowClockwise,
   ArrowsIn,
   ArrowsOut,
-  BookOpen,
   ChartBar,
   Database,
   FileText,
@@ -48,12 +47,9 @@ export function AppShell(props: AppShellProps) {
             </button>
           ))}
         </nav>
-        <div className="sidebar-bottom" aria-label="帮助与更新">
-          <button aria-label="使用帮助" className={`nav-item ${props.page === 'help' ? 'is-active' : ''}`} onClick={() => props.onNavigate('help')}>
-            <Question size={18} weight={props.page === 'help' ? 'fill' : 'regular'} /><span>使用帮助</span>
-          </button>
-          <button aria-label="版本更新" className={`nav-item ${props.page === 'updates' ? 'is-active' : ''}`} onClick={() => props.onNavigate('updates')}>
-            <BookOpen size={18} weight={props.page === 'updates' ? 'fill' : 'regular'} /><span>版本更新</span>
+        <div className="sidebar-bottom" aria-label="使用说明与更新">
+          <button aria-label="使用说明与更新" className={`nav-item ${props.page === 'support' || props.page === 'help' || props.page === 'updates' ? 'is-active' : ''}`} onClick={() => props.onNavigate('support')}>
+            <Question size={18} weight={props.page === 'support' || props.page === 'help' || props.page === 'updates' ? 'fill' : 'regular'} /><span>使用说明与更新</span>
           </button>
         </div>
       </aside>

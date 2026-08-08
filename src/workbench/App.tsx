@@ -9,6 +9,7 @@ import { ResumePage } from './pages/ResumePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { HelpPage } from './pages/HelpPage';
 import { UpdatesPage } from './pages/UpdatesPage';
+import { SupportCenterPage, type SupportCenterTab } from './pages/SupportCenterPage';
 import { Toast, type ToastMessage, type ToastTone } from './components/Toast';
 import { UpdatePrompt } from './components/UpdatePrompt';
 import { dismissVersionUpdate, loadVersionContent, type VersionContentState } from '../shared/services/version-content';
@@ -26,6 +27,7 @@ export function App() {
   const [versionContent, setVersionContent] = useState<VersionContentState | null>(null);
   const [updatePrompt, setUpdatePrompt] = useState<VersionContentState | null>(null);
   const [updatesInitialTab, setUpdatesInitialTab] = useState<'latest' | 'check'>('latest');
+  const [supportInitialTab, setSupportInitialTab] = useState<SupportCenterTab>('help');
   const [profileDirty, setProfileDirty] = useState(false);
   const analyzingRef = useRef(false);
   const versionCheckStartedRef = useRef(false);
@@ -148,6 +150,7 @@ export function App() {
   if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); return saved; }} onNotify={notify} />;
   if (page === 'help') content = <HelpPage document={versionContent?.currentHelp} />;
   if (page === 'updates') content = <UpdatesPage onNotify={notify} versionContent={versionContent ?? undefined} onCheck={runVersionCheck} initialTab={updatesInitialTab} />;
+  if (page === 'support') content = <SupportCenterPage versionContent={versionContent} onCheck={runVersionCheck} onNotify={notify} initialTab={supportInitialTab} />;
 
   const closeUpdatePrompt = async () => {
     if (!updatePrompt) return;
@@ -156,8 +159,8 @@ export function App() {
   };
   const viewUpdatePrompt = async () => {
     await closeUpdatePrompt();
-    setUpdatesInitialTab('check');
-    navigate('updates');
+    setSupportInitialTab('check');
+    navigate('support');
   };
 
   return (

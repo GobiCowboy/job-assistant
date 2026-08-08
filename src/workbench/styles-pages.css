@@ -1021,3 +1021,37 @@ td.checkbox-cell {
 .update-prompt-actions .button { min-height: 30px; padding-block: 5px; font-size: 12px; }
 .update-prompt-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 24px; height: 24px; border: 0; color: var(--muted); background: transparent; }
 .update-prompt-close:hover { color: var(--text); }
+
+/* Unified help, updates, and feedback center */
+.support-center-layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; min-height: 0; overflow: hidden; }
+.support-center-sidebar { display: flex; flex-direction: column; min-height: 0; padding: 20px 14px 14px; overflow: hidden; }
+.support-center-brand { display: grid; gap: 4px; padding: 4px 10px 24px; }
+.support-center-brand-icon { display: grid; place-items: center; width: 42px; height: 42px; margin-bottom: 8px; border-radius: 12px; color: var(--primary); background: var(--primary-soft); }
+.support-center-brand strong { font-size: 18px; }
+.support-center-brand span { color: var(--muted); font-size: 12px; }
+.support-center-nav { display: grid; gap: 4px; }
+.support-center-nav-item { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 9px 11px; border: 0; border-radius: var(--radius-md); color: var(--muted); background: transparent; text-align: left; font-weight: 700; }
+.support-center-nav-item:hover { color: var(--text); background: var(--surface-subtle); }
+.support-center-nav-item.is-active { color: var(--primary); background: var(--primary-soft); }
+.support-center-version { display: grid; gap: 3px; margin-top: auto; padding: 14px; border-radius: var(--radius-md); background: var(--surface-subtle); }
+.support-center-version span { color: var(--muted); font-size: 11px; }
+.support-center-version strong { font-size: 20px; }
+.support-center-main { min-width: 0; min-height: 0; overflow: auto; }
+.support-center-main > .support-article, .support-center-main > .updates-center { min-height: 100%; }
+.support-embedded-help { overflow: auto; }
+.support-help-cards { display: grid; gap: 14px; margin-top: 24px; }
+.support-help-card { padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-subtle); }
+.support-help-card-heading { display: flex; gap: 12px; align-items: flex-start; }
+.support-help-card-heading > svg { flex: 0 0 auto; color: var(--primary); }
+.support-help-card-heading h3 { margin: 0; font-size: 16px; }
+.support-help-card-heading p { margin: 6px 0 0; color: var(--muted); line-height: 1.55; }
+.support-help-card-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+.support-help-card .support-step { background: var(--surface); }
+.support-feedback { display: grid; align-content: start; justify-items: start; max-width: 680px; min-height: 100%; padding: 32px; }
+.support-feedback-icon { display: grid; place-items: center; width: 58px; height: 58px; margin-bottom: 20px; border-radius: 16px; color: var(--primary); background: var(--primary-soft); }
+.support-feedback h2 { margin: 0; font-size: 24px; }
+.support-feedback > p { max-width: 620px; margin: 10px 0 0; color: var(--muted); line-height: 1.65; }
+.support-feedback-note { display: flex; gap: 9px; align-items: flex-start; max-width: 620px; margin-top: 24px; padding: 13px 14px; border-radius: var(--radius-sm); color: var(--muted); background: var(--primary-soft); font-size: 12px; line-height: 1.55; }
+.support-feedback-note svg { flex: 0 0 auto; color: var(--primary); }
+.support-feedback-action { margin-top: 24px; text-decoration: none; }
+.support-feedback small { margin-top: 10px; color: var(--muted); }

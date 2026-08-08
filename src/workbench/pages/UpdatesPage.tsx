@@ -4,18 +4,22 @@ import { getBundledVersionContent, type VersionContentState } from '../../shared
 import type { Notify } from '../components/Toast';
 import { PageLayout } from '../components/PageLayout';
 
-type UpdatesTab = 'latest' | 'check';
+export type UpdatesTab = 'latest' | 'check';
 
 interface UpdatesPageProps {
   onNotify: Notify;
   versionContent?: VersionContentState;
   onCheck: () => Promise<VersionContentState>;
   initialTab?: UpdatesTab;
+  embedded?: boolean;
 }
 
-export function UpdatesPage({ onNotify, versionContent, onCheck, initialTab = 'latest' }: UpdatesPageProps) {
+export function UpdatesPage({ onNotify, versionContent, onCheck, initialTab = 'latest', embedded = false }: UpdatesPageProps) {
   const [activeTab, setActiveTab] = useState<UpdatesTab>(initialTab);
   const content = versionContent ?? getBundledVersionContent();
+  const updatesContent = <UpdatesContent activeTab={activeTab} setActiveTab={setActiveTab} content={content} onCheck={onCheck} onNotify={onNotify} showTabs={!embedded} />;
+
+  if (embedded) return updatesContent;
 
   return (
     <PageLayout
@@ -23,24 +27,21 @@ export function UpdatesPage({ onNotify, versionContent, onCheck, initialTab = 'l
       actions={<span className="version-label">当前版本 v{content.currentVersion}</span>}
       className="support-page updates-page"
     >
-      <div className="updates-tabs" role="tablist" aria-label="版本信息">
-        <button className={`updates-tab ${activeTab === 'latest' ? 'is-active' : ''}`} type="button" role="tab" aria-selected={activeTab === 'latest'} onClick={() => setActiveTab('latest')}>
-          最新动态
-        </button>
-        <button className={`updates-tab ${activeTab === 'check' ? 'is-active' : ''}`} type="button" role="tab" aria-selected={activeTab === 'check'} onClick={() => setActiveTab('check')}>
-          检查更新
-        </button>
-      </div>
-
-      <div className="updates-center">
-        {activeTab === 'latest' ? (
-          <LatestRelease release={content.latestRelease} releaseHistory={content.releaseHistory} fromCache={content.fromCache} />
-        ) : (
-          <CheckForUpdates content={content} onCheck={onCheck} onNotify={onNotify} />
-        )}
-      </div>
+      {updatesContent}
     </PageLayout>
   );
+}
+
+function UpdatesContent({ activeTab, setActiveTab, content, onCheck, onNotify, showTabs }: { activeTab: UpdatesTab; setActiveTab: (tab: UpdatesTab) => void; content: VersionContentState; onCheck: () => Promise<VersionContentState>; onNotify: Notify; showTabs: boolean }) {
+  return <>
+    {showTabs && <div className="updates-tabs" role="tablist" aria-label="版本信息">
+      <button className={`updates-tab ${activeTab === 'latest' ? 'is-active' : ''}`} type="button" role="tab" aria-selected={activeTab === 'latest'} onClick={() => setActiveTab('latest')}>最新动态</button>
+      <button className={`updates-tab ${activeTab === 'check' ? 'is-active' : ''}`} type="button" role="tab" aria-selected={activeTab === 'check'} onClick={() => setActiveTab('check')}>检查更新</button>
+    </div>}
+    <div className="updates-center">
+      {activeTab === 'latest' ? <LatestRelease release={content.latestRelease} releaseHistory={content.releaseHistory} fromCache={content.fromCache} /> : <CheckForUpdates content={content} onCheck={onCheck} onNotify={onNotify} />}
+    </div>
+  </>;
 }
 
 function LatestRelease({ release, releaseHistory, fromCache }: { release: VersionContentState['latestRelease']; releaseHistory: VersionContentState['releaseHistory']; fromCache: boolean }) {

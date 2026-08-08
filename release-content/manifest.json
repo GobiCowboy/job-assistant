@@ -3,6 +3,7 @@
   "appID": "com.gobicowboy.jobassistant.chrome",
   "latestVersion": "0.2.0",
   "storeURL": "https://gobicowboy.cn/projects/job-assistant/",
+  "feedbackURL": "mailto:https://github.com/GobiCowboy/job-assistant/issues/new",
   "channels": {
     "local": {
       "latestVersion": "0.2.0",
