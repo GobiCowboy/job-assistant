@@ -173,7 +173,10 @@ export function ProfilePage({ profile, onSaved, onNotify, onDirtyChange }: Props
                     <span>自由输入</span>
                     <textarea
                       value={rightText}
-                      onChange={(event) => setRightText(event.target.value)}
+                      onChange={(event) => {
+                        setRightText(event.target.value);
+                        setHasPolished(false);
+                      }}
                       placeholder="在这里自由输入需要润色的内容"
                     />
                   </label>
