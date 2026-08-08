@@ -235,6 +235,17 @@ td.checkbox-cell {
   border-radius: 99px;
   background: var(--primary);
 }
+.analysis-current-action {
+  border-color: #efb39f;
+  color: var(--primary);
+  background: var(--primary-soft);
+  font-weight: 700;
+}
+.analysis-current-action:hover:not(:disabled) {
+  border-color: #e28b70;
+  color: var(--primary-hover);
+  background: #f8ddd3;
+}
 .job-detail {
   background: var(--surface-subtle);
   border-top: 8px solid var(--canvas);

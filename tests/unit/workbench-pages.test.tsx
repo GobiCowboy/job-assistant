@@ -21,6 +21,7 @@ describe('workbench action hierarchy', () => {
 
     expect(html).toContain('分析已选职位（0）');
     expect(html).toContain('分析此职位');
+    expect(html).toContain('analysis-current-action');
     expect(html).not.toContain('分析当前职位');
     expect(html.match(/class="button button-primary"/g)).toHaveLength(1);
   });
