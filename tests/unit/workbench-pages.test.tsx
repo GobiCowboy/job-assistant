@@ -41,12 +41,13 @@ describe('workbench action hierarchy', () => {
 
   it('keeps help, latest news, and update check as three separate capabilities', () => {
     const helpHtml = renderWorkbench(<HelpPage />);
-    const updatesHtml = renderWorkbench(<UpdatesPage onNotify={() => undefined} onCheck={async () => { throw new Error('not used'); }} />);
+    const updatesHtml = renderWorkbench(<UpdatesPage onNotify={() => undefined} onCheck={async () => { throw new Error('not used'); }} initialTab="check" />);
 
     expect(helpHtml).toContain('帮助目录');
     expect(helpHtml).toContain('快速开始');
     expect(updatesHtml).toContain('最新动态');
     expect(updatesHtml).toContain('检查更新');
+    expect(updatesHtml).toContain('发现新版本 v0.2.0');
     expect(updatesHtml).toContain('0.2.0');
   });
 });

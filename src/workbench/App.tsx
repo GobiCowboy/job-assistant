@@ -25,6 +25,7 @@ export function App() {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [versionContent, setVersionContent] = useState<VersionContentState | null>(null);
   const [updatePrompt, setUpdatePrompt] = useState<VersionContentState | null>(null);
+  const [updatesInitialTab, setUpdatesInitialTab] = useState<'latest' | 'check'>('latest');
   const [profileDirty, setProfileDirty] = useState(false);
   const analyzingRef = useRef(false);
   const versionCheckStartedRef = useRef(false);
@@ -146,7 +147,7 @@ export function App() {
   if (page === 'resume') content = <ResumePage data={data} onUpdate={updateData} onNotify={notify} />;
   if (page === 'api') content = <SettingsPage settings={data.settings} onSaved={async (settings) => { const saved = await saveAiSettings(settings); updateData({ settings: saved }); return saved; }} onNotify={notify} />;
   if (page === 'help') content = <HelpPage document={versionContent?.currentHelp} />;
-  if (page === 'updates') content = <UpdatesPage onNotify={notify} versionContent={versionContent ?? undefined} onCheck={runVersionCheck} />;
+  if (page === 'updates') content = <UpdatesPage onNotify={notify} versionContent={versionContent ?? undefined} onCheck={runVersionCheck} initialTab={updatesInitialTab} />;
 
   const closeUpdatePrompt = async () => {
     if (!updatePrompt) return;
@@ -155,6 +156,7 @@ export function App() {
   };
   const viewUpdatePrompt = async () => {
     await closeUpdatePrompt();
+    setUpdatesInitialTab('check');
     navigate('updates');
   };
 

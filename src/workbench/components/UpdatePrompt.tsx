@@ -19,7 +19,7 @@ export function UpdatePrompt({
           <strong id="update-prompt-title">Job助手 v{content.latestVersion}</strong>
           <p>{content.latestRelease.title}</p>
           <div className="update-prompt-actions">
-            <button className="button button-primary" type="button" onClick={onView}>查看更新 <ArrowRight size={15} /></button>
+            <button className="button button-primary" type="button" onClick={onView}>检查更新 <ArrowRight size={15} /></button>
             <button className="button button-quiet" type="button" onClick={onLater}>稍后</button>
           </div>
         </div>

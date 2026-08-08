@@ -10,10 +10,11 @@ interface UpdatesPageProps {
   onNotify: Notify;
   versionContent?: VersionContentState;
   onCheck: () => Promise<VersionContentState>;
+  initialTab?: UpdatesTab;
 }
 
-export function UpdatesPage({ onNotify, versionContent, onCheck }: UpdatesPageProps) {
-  const [activeTab, setActiveTab] = useState<UpdatesTab>('latest');
+export function UpdatesPage({ onNotify, versionContent, onCheck, initialTab = 'latest' }: UpdatesPageProps) {
+  const [activeTab, setActiveTab] = useState<UpdatesTab>(initialTab);
   const content = versionContent ?? getBundledVersionContent();
 
   return (
