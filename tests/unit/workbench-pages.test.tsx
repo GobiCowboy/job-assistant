@@ -67,6 +67,9 @@ describe('workbench action hierarchy', () => {
     expect(html).toContain('最新动态');
     expect(html).toContain('检查更新');
     expect(html).toContain('意见反馈');
-    expect(html).toContain('https://github.com/GobiCowboy/job-assistant/issues/new');
+    expect(html).toContain('功能建议');
+    expect(html).toContain('问题反馈');
+    expect(html).toContain('反馈入口：GitHub Issues');
+    expect(html).toContain('打开反馈入口');
   });
 });

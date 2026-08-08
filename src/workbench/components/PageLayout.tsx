@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 interface PageLayoutProps {
   /** 页面标题 */
   title: string;
+  /** 是否隐藏统一页面标题栏 */
+  hideHeader?: boolean;
   /** 标题右侧主操作（导出、批量分析等） */
   actions?: ReactNode;
   /** 标题下方控制条（开关、筛选、指标等） */
@@ -21,6 +23,7 @@ interface PageLayoutProps {
  */
 export function PageLayout({
   title,
+  hideHeader = false,
   actions,
   toolbar,
   toolbarLayout = 'single',
@@ -29,10 +32,10 @@ export function PageLayout({
 }: PageLayoutProps) {
   return (
     <div className={`workbench-page page-layout ${toolbar ? 'has-toolbar' : ''} ${className}`.trim()}>
-      <header className="page-header page-header-compact">
+      {!hideHeader && <header className="page-header page-header-compact">
         <h1>{title}</h1>
         {actions ? <div className="page-actions">{actions}</div> : null}
-      </header>
+      </header>}
 
       {toolbar ? (
         <div className={`page-toolbar ${toolbarLayout === 'split' ? 'is-split' : ''}`.trim()}>

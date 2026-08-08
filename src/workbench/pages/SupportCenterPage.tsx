@@ -1,5 +1,5 @@
 import { useState, type ComponentType } from 'react';
-import { BookOpen, Lightbulb, Question, Sparkle, Wrench } from '@phosphor-icons/react';
+import { GithubLogo, Lightbulb, PaperPlaneTilt, Question, ShieldCheck, Sparkle, Wrench, X } from '@phosphor-icons/react';
 import type { Notify } from '../components/Toast';
 import { PageLayout } from '../components/PageLayout';
 import { HelpPage } from './HelpPage';
@@ -19,29 +19,25 @@ export function SupportCenterPage({ versionContent, onCheck, onNotify, initialTa
   const [activeTab, setActiveTab] = useState(initialTab);
   const currentHelp = versionContent?.currentHelp;
   const currentVersion = versionContent?.currentVersion ?? '0.1.0';
+  const localFeedbackURL = import.meta.env.VITE_FEEDBACK_URL?.trim();
 
   return (
-    <PageLayout title="帮助与更新" actions={<span className="version-label">当前版本 v{currentVersion}</span>} className="support-page support-center-page">
+    <PageLayout title="帮助与更新" hideHeader className="support-page support-center-page">
       <div className="support-center-layout">
-        <aside className="support-center-sidebar surface" aria-label="帮助与更新目录">
-          <div className="support-center-brand">
-            <div className="support-center-brand-icon"><Question size={21} weight="bold" /></div>
-            <strong>帮助与更新</strong>
-            <span>智聘工作站</span>
-          </div>
-          <nav className="support-center-nav">
+        <div className="support-center-toolbar">
+          <nav className="support-center-nav" aria-label="帮助与更新目录" role="tablist">
             <SupportNavItem active={activeTab === 'help'} icon={Question} label="使用帮助" onClick={() => setActiveTab('help')} />
             <SupportNavItem active={activeTab === 'latest'} icon={Sparkle} label="最新动态" onClick={() => setActiveTab('latest')} />
             <SupportNavItem active={activeTab === 'check'} icon={Wrench} label="检查更新" onClick={() => setActiveTab('check')} />
             <SupportNavItem active={activeTab === 'feedback'} icon={Lightbulb} label="意见反馈" onClick={() => setActiveTab('feedback')} />
           </nav>
-          <div className="support-center-version"><span>当前版本</span><strong>v{currentVersion}</strong></div>
-        </aside>
+          <span className="version-label">当前版本 v{currentVersion}</span>
+        </div>
 
         <main className="support-center-main">
           {activeTab === 'help' && <HelpPage document={currentHelp} embedded />}
           {(activeTab === 'latest' || activeTab === 'check') && <UpdatesPage versionContent={versionContent ?? undefined} onCheck={onCheck} onNotify={onNotify} initialTab={activeTab as UpdatesTab} embedded />}
-          {activeTab === 'feedback' && <FeedbackPanel currentVersion={currentVersion} feedbackURL={versionContent?.manifest.feedbackURL} />}
+          {activeTab === 'feedback' && <FeedbackPanel currentVersion={currentVersion} feedbackURL={localFeedbackURL || versionContent?.manifest.feedbackURL} />}
         </main>
       </div>
     </PageLayout>
@@ -51,23 +47,53 @@ export function SupportCenterPage({ versionContent, onCheck, onNotify, initialTa
 type SupportIcon = ComponentType<{ size?: number; weight?: 'thin' | 'light' | 'regular' | 'bold' | 'fill' | 'duotone' }>;
 
 function SupportNavItem({ active, icon: Icon, label, onClick }: { active: boolean; icon: SupportIcon; label: string; onClick: () => void }) {
-  return <button className={`support-center-nav-item ${active ? 'is-active' : ''}`} type="button" onClick={onClick}><Icon size={18} /><span>{label}</span></button>;
+  return <button className={`support-center-nav-item ${active ? 'is-active' : ''}`} type="button" role="tab" aria-selected={active} onClick={onClick}><Icon size={18} /><span>{label}</span></button>;
 }
 
-function FeedbackPanel({ currentVersion, feedbackURL = 'mailto:https://github.com/GobiCowboy/job-assistant/issues/new' }: { currentVersion: string; feedbackURL?: string }) {
-  const subject = encodeURIComponent(`智聘工作站意见反馈 v${currentVersion}`);
-  const body = encodeURIComponent(`产品：智聘工作站\n版本：v${currentVersion}\n系统平台：\n反馈类型：功能建议 / 问题反馈 / 体验意见\n当前页面/模块：帮助与更新\n\n具体内容：\n`);
-  const href = feedbackURL.startsWith('mailto:') ? `${feedbackURL}?subject=${subject}&body=${body}` : feedbackURL;
+function FeedbackPanel({ currentVersion, feedbackURL = 'https://github.com/GobiCowboy/job-assistant/issues/new' }: { currentVersion: string; feedbackURL?: string }) {
+  const [feedbackType, setFeedbackType] = useState<'功能建议' | '问题反馈' | '体验意见'>('体验意见');
+  const [details, setDetails] = useState('');
+
+  const openFeedback = () => {
+    if (!details.trim()) return;
+    const subject = encodeURIComponent(`智聘工作站${feedbackType} v${currentVersion}`);
+    const body = encodeURIComponent(`产品：智聘工作站\n版本：v${currentVersion}\n系统平台：${getPlatformLabel()}\n反馈类型：${feedbackType}\n当前页面/模块：意见反馈\n\n具体内容：\n${details.trim()}\n`);
+    const href = feedbackURL.startsWith('mailto:')
+      ? `${feedbackURL}?subject=${subject}&body=${body}`
+      : `${feedbackURL}${feedbackURL.includes('?') ? '&' : '?'}title=${subject}&body=${body}`;
+    window.open(href, '_blank', 'noopener,noreferrer');
+  };
 
   return (
     <article className="support-feedback surface">
       <div className="support-feedback-icon"><Lightbulb size={28} weight="bold" /></div>
       <span className="focus-kicker">意见反馈</span>
-      <h2>让智聘工作站变得更好</h2>
-      <p>如果你有功能建议、体验意见，或者发现了还可以改进的地方，可以通过邮件告诉我们。</p>
-      <div className="support-feedback-note"><BookOpen size={18} /><span>邮件会预填产品名称、版本、系统平台、反馈类型和当前模块；不会自动附加日志、截图或其他私人文件。</span></div>
-      <a className="button button-primary support-feedback-action" href={href}>发送邮件反馈</a>
-      <small>收件邮箱：https://github.com/GobiCowboy/job-assistant/issues/new</small>
+      <h2>告诉我们如何变得更好</h2>
+      <div className="support-feedback-field">
+        <label>反馈类型</label>
+        <div className="support-feedback-types" role="radiogroup" aria-label="反馈类型">
+          {(['功能建议', '问题反馈', '体验意见'] as const).map((type) => <button key={type} className={feedbackType === type ? 'is-active' : ''} type="button" role="radio" aria-checked={feedbackType === type} onClick={() => setFeedbackType(type)}>{type}</button>)}
+        </div>
+      </div>
+      <div className="support-feedback-field">
+        <label htmlFor="feedback-details">具体内容</label>
+        <textarea id="feedback-details" value={details} onChange={(event) => setDetails(event.target.value)} placeholder="请描述你的建议、遇到的问题或使用感受…" />
+      </div>
+      <div className="support-feedback-meta">
+        <span><PaperPlaneTilt size={19} /> 当前页面：意见反馈</span>
+        <span><GithubLogo size={19} /> 反馈入口：GitHub Issues</span>
+        <span><ShieldCheck size={19} /> 不会自动附加日志、截图或媒体</span>
+      </div>
+      <div className="support-feedback-actions">
+        <button className="button" type="button" onClick={() => { setFeedbackType('体验意见'); setDetails(''); }}><X size={17} /> 取消</button>
+        <button className="button button-primary" type="button" disabled={!details.trim()} onClick={openFeedback}>打开反馈入口 <GithubLogo size={17} /></button>
+      </div>
+      <small>点击后会打开 GitHub Issues，并预填反馈标题和内容；提交前请自行确认。</small>
     </article>
   );
+}
+
+function getPlatformLabel() {
+  if (typeof navigator === 'undefined') return '未知平台';
+  return navigator.platform || navigator.userAgent || '未知平台';
 }
